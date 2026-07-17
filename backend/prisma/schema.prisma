@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  mahasiswa
+  baak
+  kaprodi
+}
+
+enum JenisSurat {
+  surat_aktif_kuliah
+  skl
+}
+
+enum StatusDokumen {
+  PENDING_VERIFIKASI
+  PENDING_TTD
+  SELESAI
+  DITOLAK
+}
+
+enum StatusSertifikat {
+  AKTIF
+  KADALUARSA
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  name          String
+  password      String
+  role          Role
+  token_version Int       @default(0)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  documents      Document[]
+  certificate    Certificate?
+  audit_logs     AuditLog[]
+
+  @@map("users")
+}
+
+model RootCa {
+  id                    String   @id @default(uuid())
+  common_name           String
+  organization          String
+  valid_from            DateTime
+  valid_to              DateTime
+  serial_number         String   @unique
+  public_key_pem        String
+  private_key_encrypted String
+  created_at            DateTime @default(now())
+
+  certificates Certificate[]
+
+  @@map("root_ca")
+}
+
+model Certificate {
+  id                        String          @id @default(uuid())
+  user_id                   String          @unique
+  root_ca_id                String
+  common_name               String
+  serial_number             String          @unique
+  public_key_pem            String
+  encrypted_private_key_path String
+  status                    StatusSertifikat
+  issued_at                 DateTime
+  expires_at                DateTime
+  created_at                DateTime        @default(now())
+
+  user       User        @relation(fields: [user_id], references: [id])
+  root_ca    RootCa      @relation(fields: [root_ca_id], references: [id])
+  signatures Signature[]
+
+  @@map("certificates")
+}
+
+model Document {
+  id               String        @id @default(uuid())
+  user_id          String
+  jenis_surat      JenisSurat
+  status           StatusDokumen
+  data_fields      Json
+  field_hashes     Json
+  pdf_path         String?
+  rejection_reason String?
+  created_at       DateTime      @default(now())
+  updated_at       DateTime      @updatedAt
+
+  user      User       @relation(fields: [user_id], references: [id])
+  signature Signature?
+
+  @@map("documents")
+}
+
+model Signature {
+  id              String   @id @default(uuid())
+  document_id     String   @unique
+  certificate_id  String
+  root_hash       String
+  signature_value String
+  signed_at       DateTime
+  qr_code_data    String?
+
+  document    Document    @relation(fields: [document_id], references: [id])
+  certificate Certificate @relation(fields: [certificate_id], references: [id])
+
+  @@map("signatures")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  actor_id    String
+  action      String
+  entity_type String
+  entity_id   String
+  details     Json?
+  timestamp   DateTime @default(now())
+  ip_address  String?
+
+  actor User @relation(fields: [actor_id], references: [id])
+
+  @@map("audit_logs")
+}

@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: sivaliddoc-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mysecretpassword
+      POSTGRES_DB: sivaliddoc
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sivaliddoc-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      # Override localhost dari .env menjadi nama container (db)
+      - DATABASE_URL=postgresql://postgres:mysecretpassword@db:5432/sivaliddoc?schema=public
+    ports:
+      - "3001:3001"
+    depends_on:
+      - db
+    # Command diperbarui dengan loop wait-for-db yang otomatis me-retry prisma migrate
+    command: sh -c "until npx prisma migrate deploy; do echo 'Waiting for db...'; sleep 2; done && npm run dev"
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/keys:/app/keys
+      - ./backend/uploads:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: sivaliddoc-frontend
+    restart: unless-stopped
+    environment:
+      - VITE_API_URL=http://localhost:3001/api
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend/src:/app/src
+
+volumes:
+  pgdata:

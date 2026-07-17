@@ -1,0 +1,3 @@
+@echo off
+set TOKEN=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjYyOGM3NGVjLTg4ZDItNDkxNi1hYTdlLWVkYzdiMWE3YzRlMiIsImVtYWlsIjoibWFoYXNpc3dhQHRlc3QuY29tIiwicm9sZSI6Im1haGFzaXN3YSIsInRva2VuX3ZlcnNpb24iOjIsImlhdCI6MTc4NDExMzYyMiwiZXhwIjoxNzg0MTE0NTIyfQ.enQsW6o-nswydViTk6a0OabTeZ4z_lHC9Pwcrs7HGKk
+curl.exe -s -X GET http://localhost:3002/api/applications/ca35f878-bda7-4605-b0c2-787e6f5ce4cf -H "Authorization: Bearer %TOKEN%"

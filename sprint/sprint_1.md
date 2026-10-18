@@ -1,7 +1,7 @@
 # Sprint 1: Foundation & Schema
 
 ## Goal
-Proyek SiValidDoc sudah bisa dijalankan di lokal — Express server menyala, Prisma terkoneksi ke PostgreSQL, semua tabel inti sudah termigrasi, dan data seed siap untuk development.
+Proyek VeriDoc sudah bisa dijalankan di lokal — Express server menyala, Prisma terkoneksi ke PostgreSQL, semua tabel inti sudah termigrasi, dan data seed siap untuk development.
 
 ## Prasyarat
 - Node.js 18+, PostgreSQL 14+ terinstall

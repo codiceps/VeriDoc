@@ -2,6 +2,8 @@ const prisma = require('../config/prisma');
 const { success } = require('../utils/response');
 const AppError = require('../utils/AppError');
 const signingService = require('../services/signingService');
+const notificationService = require('../services/notificationService');
+const { createAuditLog } = require('../utils/auditLogger');
 
 exports.listPendingTTD = async (req, res, next) => {
   try {
@@ -44,15 +46,20 @@ exports.approve = async (req, res, next) => {
       },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        actor_id: userId,
-        action: 'SIGN_APPROVE',
-        entity_type: 'document',
-        entity_id: id,
-        details: { new_status: 'SELESAI', previous_status: document.status },
-        ip_address: req.ip,
-      },
+    await createAuditLog({
+      actorId: userId,
+      action: 'SIGN_APPROVE',
+      entityType: 'document',
+      entityId: id,
+      details: { new_status: 'SELESAI', previous_status: document.status },
+      ipAddress: req.headers['x-forwarded-for'] || req.ip,
+    });
+
+    notificationService.notifyUser(document.user_id, {
+      type: 'status_change',
+      document_id: document.id,
+      new_status: 'SELESAI',
+      timestamp: new Date().toISOString(),
     });
 
     return success(res, { 
@@ -70,10 +77,6 @@ exports.reject = async (req, res, next) => {
     const { id } = req.params;
     const { reason } = req.body;
     const userId = req.user.id;
-
-    if (!reason || reason.trim() === '') {
-      throw new AppError('Alasan penolakan wajib diisi', 400);
-    }
 
     const document = await prisma.document.findUnique({ where: { id } });
     if (!document) {
@@ -94,15 +97,20 @@ exports.reject = async (req, res, next) => {
       },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        actor_id: userId,
-        action: 'SIGN_REJECT',
-        entity_type: 'document',
-        entity_id: id,
-        details: { reason: finalReason, new_status: 'DITOLAK', previous_status: document.status },
-        ip_address: req.ip,
-      },
+    await createAuditLog({
+      actorId: userId,
+      action: 'SIGN_REJECT',
+      entityType: 'document',
+      entityId: id,
+      details: { reason: finalReason, new_status: 'DITOLAK', previous_status: document.status },
+      ipAddress: req.headers['x-forwarded-for'] || req.ip,
+    });
+
+    notificationService.notifyUser(document.user_id, {
+      type: 'status_change',
+      document_id: document.id,
+      new_status: 'DITOLAK',
+      timestamp: new Date().toISOString(),
     });
 
     return success(res, { document: updatedDoc }, 'Permohonan berhasil ditolak');

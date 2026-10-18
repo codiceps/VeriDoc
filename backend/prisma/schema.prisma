@@ -118,7 +118,7 @@ model Signature {
 
 model AuditLog {
   id          String   @id @default(uuid())
-  actor_id    String
+  actor_id    String?
   action      String
   entity_type String
   entity_id   String
@@ -126,7 +126,7 @@ model AuditLog {
   timestamp   DateTime @default(now())
   ip_address  String?
 
-  actor User @relation(fields: [actor_id], references: [id])
+  actor User? @relation(fields: [actor_id], references: [id])
 
   @@map("audit_logs")
 }

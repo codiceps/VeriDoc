@@ -113,7 +113,7 @@ exports.verifyDocument = async (req, res, next) => {
 
     // Check certificate expiry
     const now = new Date();
-    const certValid = now >= new Date(signature.certificate.valid_from) && now <= new Date(signature.certificate.valid_until);
+    const certValid = now >= new Date(signature.certificate.issued_at) && now <= new Date(signature.certificate.expires_at);
 
     // Final verification status
     const allFieldsValid = fieldStatus.every(f => f.status === 'VALID');
@@ -135,10 +135,10 @@ exports.verifyDocument = async (req, res, next) => {
           certificate_status: certValid ? 'AKTIF' : 'EXPIRED'
         },
         certificate_info: {
-          issued_to: signature.certificate.issued_to,
-          issuer: signature.certificate.issuer,
-          valid_from: signature.certificate.valid_from,
-          valid_until: signature.certificate.valid_until
+          issued_to: signature.certificate.common_name,
+          issuer: 'SiValidDoc Root CA',
+          valid_from: signature.certificate.issued_at,
+          valid_until: signature.certificate.expires_at
         }
       }
     });

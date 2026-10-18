@@ -1,5 +1,6 @@
 const { body, validationResult } = require('express-validator');
 const AppError = require('../utils/AppError');
+const sanitizeHtml = require('sanitize-html');
 
 const SURAT_AKTIF_FIELDS = {
   nama_lengkap: { type: 'string', required: true },
@@ -68,6 +69,12 @@ const validateDataFields = (req, _res, next) => {
     if (data_fields[field] !== undefined && data_fields[field] !== null && data_fields[field] !== '') {
       if (rules.type === 'string' && typeof data_fields[field] !== 'string') {
         errorsList.push(`Field ${field} harus berupa teks`);
+      } else if (rules.type === 'string' && typeof data_fields[field] === 'string') {
+        // Sanitize string fields
+        data_fields[field] = sanitizeHtml(data_fields[field], {
+          allowedTags: [], // Strip all tags
+          allowedAttributes: {} // Strip all attributes
+        });
       }
     }
   }

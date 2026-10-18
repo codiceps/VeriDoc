@@ -23,12 +23,13 @@ services:
     environment:
       # Override localhost dari .env menjadi nama container (db)
       - DATABASE_URL=postgresql://postgres:mysecretpassword@db:5432/sivaliddoc?schema=public
+      - NODE_ENV=production
     ports:
       - "3001:3001"
     depends_on:
       - db
     # Command diperbarui dengan loop wait-for-db yang otomatis me-retry prisma migrate
-    command: sh -c "until npx prisma migrate deploy; do echo 'Waiting for db...'; sleep 2; done && npm run dev"
+    command: sh -c "until npx prisma migrate deploy; do echo 'Waiting for db...'; sleep 2; done && npm run seed && npm run dev"
     volumes:
       - ./backend/src:/app/src
       - ./backend/keys:/app/keys

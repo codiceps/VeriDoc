@@ -1,7 +1,7 @@
 {
   "name": "sivaliddoc-backend",
   "version": "1.0.0",
-  "description": "SiValidDoc Backend — Express + Prisma",
+  "description": "VeriDoc Backend — Express + Prisma",
   "main": "src/index.js",
   "scripts": {
     "dev": "nodemon -L src/index.js",
@@ -29,7 +29,8 @@
     "pdf-lib": "^1.17.1",
     "pg": "^8.22.0",
     "prisma": "^6.19.3",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "sanitize-html": "^2.17.6"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

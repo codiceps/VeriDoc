@@ -25,6 +25,16 @@ function encryptPrivateKey(pem, password) {
   return { encrypted, salt: salt.toString('hex'), iv: iv.toString('hex') };
 }
 
+function decryptPrivateKey(encryptedObj, password) {
+  const salt = Buffer.from(encryptedObj.salt, 'hex');
+  const iv = Buffer.from(encryptedObj.iv, 'hex');
+  const key = crypto.pbkdf2Sync(password, salt, 100000, 32, 'sha256');
+  const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv);
+  let decrypted = decipher.update(encryptedObj.encrypted, 'hex', 'utf8');
+  decrypted += decipher.final('utf8');
+  return decrypted;
+}
+
 function generateSelfSignedCert(commonName, organization, keyPair) {
   const serial = crypto.randomBytes(16).toString('hex');
   const now = new Date();
@@ -58,7 +68,7 @@ function generateSignedCert(commonName, subjectKeyPair, issuerKeyPair, issuerSer
   const serial = crypto.randomBytes(16).toString('hex');
   const now = new Date();
   const expires = new Date(now);
-  expires.setFullYear(expires.getFullYear() + 1);
+  expires.setFullYear(expires.getFullYear() + 5);
 
   const certData = JSON.stringify({
     serial,
@@ -136,12 +146,25 @@ async function main() {
   });
   console.log(`  ✅ User Kaprodi: ${kaprodiUser.email}`);
 
-  console.log('  Generating Root CA keys...');
-  const rootCaKeys = crypto.generateKeyPairSync('rsa', {
-    modulusLength: 2048,
-    publicKeyEncoding: { type: 'spki', format: 'pem' },
-    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-  });
+  const rootCaKeyFile = path.join(KEYS_DIR, 'root_ca.key.enc');
+  let rootCaKeys;
+  let rootCaAlreadyExists = false;
+
+  if (fs.existsSync(rootCaKeyFile)) {
+    console.log('  Found existing Root CA key, using it...');
+    const encObj = JSON.parse(fs.readFileSync(rootCaKeyFile, 'utf8'));
+    const privPem = decryptPrivateKey(encObj, ENCRYPTION_KEY || 'dev-encryption-key');
+    const pubPem = crypto.createPublicKey(crypto.createPrivateKey(privPem)).export({ type: 'spki', format: 'pem' });
+    rootCaKeys = { privateKey: privPem, publicKey: pubPem };
+    rootCaAlreadyExists = true;
+  } else {
+    console.log('  Generating Root CA keys...');
+    rootCaKeys = crypto.generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+  }
 
   const rootCaCert = generateSelfSignedCert(
     'SiValidDoc Root CA',
@@ -149,9 +172,10 @@ async function main() {
     rootCaKeys,
   );
 
-  const rootCaEncrypted = encryptPrivateKey(rootCaCert.privateKeyPem, ENCRYPTION_KEY || 'dev-encryption-key');
-  const rootCaKeyFile = path.join(KEYS_DIR, 'root_ca.key.enc');
-  fs.writeFileSync(rootCaKeyFile, JSON.stringify(rootCaEncrypted), 'utf8');
+  if (!rootCaAlreadyExists) {
+    const rootCaEncrypted = encryptPrivateKey(rootCaCert.privateKeyPem, ENCRYPTION_KEY || 'dev-encryption-key');
+    fs.writeFileSync(rootCaKeyFile, JSON.stringify(rootCaEncrypted), 'utf8');
+  }
 
   const rootCa = await prisma.rootCa.create({
     data: {
@@ -166,12 +190,25 @@ async function main() {
   });
   console.log(`  ✅ Root CA: ${rootCa.common_name} (serial: ${rootCa.serial_number})`);
 
-  console.log('  Generating Kaprodi certificate keys...');
-  const kaprodiKeys = crypto.generateKeyPairSync('rsa', {
-    modulusLength: 2048,
-    publicKeyEncoding: { type: 'spki', format: 'pem' },
-    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-  });
+  const kaprodiKeyFile = path.join(KEYS_DIR, 'kaprodi_test.key.enc');
+  let kaprodiKeys;
+  let kaprodiAlreadyExists = false;
+
+  if (fs.existsSync(kaprodiKeyFile)) {
+    console.log('  Found existing Kaprodi keys, using it...');
+    const encObj = JSON.parse(fs.readFileSync(kaprodiKeyFile, 'utf8'));
+    const privPem = decryptPrivateKey(encObj, ENCRYPTION_KEY || 'dev-encryption-key');
+    const pubPem = crypto.createPublicKey(crypto.createPrivateKey(privPem)).export({ type: 'spki', format: 'pem' });
+    kaprodiKeys = { privateKey: privPem, publicKey: pubPem };
+    kaprodiAlreadyExists = true;
+  } else {
+    console.log('  Generating Kaprodi certificate keys...');
+    kaprodiKeys = crypto.generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+  }
 
   const kaprodiCert = generateSignedCert(
     'Kaprodi Test',
@@ -180,9 +217,10 @@ async function main() {
     rootCaCert.serialNumber,
   );
 
-  const kaprodiEncrypted = encryptPrivateKey(kaprodiCert.privateKeyPem, ENCRYPTION_KEY || 'dev-encryption-key');
-  const kaprodiKeyFile = path.join(KEYS_DIR, 'kaprodi_test.key.enc');
-  fs.writeFileSync(kaprodiKeyFile, JSON.stringify(kaprodiEncrypted), 'utf8');
+  if (!kaprodiAlreadyExists) {
+    const kaprodiEncrypted = encryptPrivateKey(kaprodiCert.privateKeyPem, ENCRYPTION_KEY || 'dev-encryption-key');
+    fs.writeFileSync(kaprodiKeyFile, JSON.stringify(kaprodiEncrypted), 'utf8');
+  }
 
   await prisma.certificate.create({
     data: {

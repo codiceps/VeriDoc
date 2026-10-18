@@ -16,7 +16,7 @@ export default function HealthCheck() {
 
   return (
     <div>
-      <h1>SiValidDoc</h1>
+      <h1>VeriDoc</h1>
       <p>Backend status: <strong>{data.status}</strong></p>
       <p>Database: <strong>{data.db}</strong></p>
     </div>

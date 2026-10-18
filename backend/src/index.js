@@ -22,6 +22,7 @@ app.use('/api/verify', require('./routes/verify'));
 app.use('/api/applications', require('./routes/application'));
 app.use('/api/baak/applications', require('./routes/baak'));
 app.use('/api/kaprodi/applications', require('./routes/kaprodi'));
+app.use('/api/notifications', require('./routes/notifications'));
 
 app.use((_req, res) => {
   res.status(404).json({
@@ -34,5 +35,5 @@ app.use((_req, res) => {
 app.use(errorHandler);
 
 app.listen(PORT, () => {
-  console.log(`SiValidDoc backend running on port ${PORT}`);
+  console.log(`VeriDoc backend running on port ${PORT}`);
 });

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Login - Academic Mail MS</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                            "secondary-fixed": "#d8e2ff",
+                            "surface-variant": "#e1e3e4",
+                            "tertiary-fixed-dim": "#c4c7ca",
+                            "on-primary-fixed-variant": "#003dab",
+                            "on-primary-container": "#d4dcff",
+                            "surface-bright": "#f8f9fa",
+                            "on-tertiary": "#ffffff",
+                            "surface-container": "#edeeef",
+                            "on-surface": "#191c1d",
+                            "tertiary-fixed": "#e0e2e6",
+                            "surface-container-high": "#e7e8e9",
+                            "inverse-primary": "#b5c4ff",
+                            "on-primary-fixed": "#00174d",
+                            "inverse-on-surface": "#f0f1f2",
+                            "primary-fixed": "#dbe1ff",
+                            "secondary": "#0057c0",
+                            "on-secondary-fixed-variant": "#004396",
+                            "inverse-surface": "#2e3132",
+                            "primary-fixed-dim": "#b5c4ff",
+                            "surface-container-lowest": "#ffffff",
+                            "primary-container": "#1a56db",
+                            "secondary-fixed-dim": "#aec6ff",
+                            "surface-container-highest": "#e1e3e4",
+                            "on-surface-variant": "#434654",
+                            "error-container": "#ffdad6",
+                            "tertiary": "#474a4d",
+                            "outline-variant": "#c3c5d7",
+                            "on-tertiary-fixed-variant": "#44474a",
+                            "on-tertiary-container": "#dbdee1",
+                            "secondary-container": "#2470e4",
+                            "on-error-container": "#93000a",
+                            "surface-dim": "#d9dadb",
+                            "on-secondary-fixed": "#001a42",
+                            "tertiary-container": "#5f6265",
+                            "on-error": "#ffffff",
+                            "outline": "#737686",
+                            "background": "#f8f9fa",
+                            "on-tertiary-fixed": "#191c1f",
+                            "on-secondary": "#ffffff",
+                            "on-primary": "#ffffff",
+                            "error": "#ba1a1a",
+                            "on-secondary-container": "#fefcff",
+                            "primary": "#003fb1",
+                            "surface": "#f8f9fa",
+                            "surface-tint": "#1353d8",
+                            "on-background": "#191c1d",
+                            "surface-container-low": "#f3f4f5"
+                    },
+                    "borderRadius": {
+                            "DEFAULT": "0.25rem",
+                            "lg": "0.5rem",
+                            "xl": "0.75rem",
+                            "full": "9999px"
+                    },
+                    "spacing": {
+                            "unit-lg": "1.5rem",
+                            "unit-xl": "2.5rem",
+                            "unit-md": "1rem",
+                            "gutter": "1.5rem",
+                            "container-margin": "2rem",
+                            "unit-xs": "0.25rem",
+                            "unit-sm": "0.5rem",
+                            "sidebar-width": "280px",
+                            "header-height": "64px"
+                    },
+                    "fontFamily": {
+                            "title-lg": ["Inter"],
+                            "label-md": ["Inter"],
+                            "headline-sm": ["Inter"],
+                            "body-md": ["Inter"],
+                            "label-sm": ["Inter"],
+                            "headline-lg": ["Inter"],
+                            "body-lg": ["Inter"],
+                            "headline-md": ["Inter"],
+                            "display-lg": ["Inter"]
+                    },
+                    "fontSize": {
+                            "title-lg": ["18px", {"lineHeight": "28px", "fontWeight": "600"}],
+                            "label-md": ["14px", {"lineHeight": "20px", "fontWeight": "500"}],
+                            "headline-sm": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                            "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                            "label-sm": ["12px", {"lineHeight": "16px", "fontWeight": "600"}],
+                            "headline-lg": ["28px", {"lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                            "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                            "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                            "display-lg": ["36px", {"lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700"}]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background font-body-md h-screen w-full flex overflow-hidden">
+<!-- Left Side: Branding / Background -->
+<div class="hidden lg:flex w-[55%] relative flex-col justify-between">
+<!-- Background Image with Overlay -->
+<div class="absolute inset-0 bg-cover bg-center" data-alt="A grand, modern university library interior bathed in warm morning sunlight. Tall architectural pillars and glowing bookshelves line the walls, creating a sense of structured knowledge and academic prestige. The lighting is high-key and soft, emphasizing a pristine, aspirational environment. The overall color palette leans heavily into sophisticated blues, crisp whites, and warm amber tones from reading lamps, conveying trust and institutional excellence." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBuWH-85G3V_CgrZfXnukkb1MYW0wps5sKx3nZuXTRyL4V8eOol3K-5qHxaao-Tpd3SQrWiN1EBX3mOsBnKnrvxdHmagRfP-1ZiT978jCZ9EMC3kyudEeOcnnpiEePsqkDfMGVxGeAyElAWWZ-mEwPyJ7r69wdqv1psETtNGY7EK1gcqcjeEyKozSjjU1Ntgvj7yrz3rV0YQvoQBQepVlicVLAaF_JUFpX8B65GCAjzT1mSOXUpSXmpabryQ6R71jZ8axIaRNFi1_V6')"></div>
+<div class="absolute inset-0 bg-primary-container/85 mix-blend-multiply"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-primary-fixed/40 to-transparent"></div>
+<!-- Content Overlay -->
+<div class="relative z-10 p-16 flex flex-col h-full justify-center">
+<div class="mb-auto">
+<div class="flex items-center gap-3 text-on-primary-container mb-8">
+<span class="material-symbols-outlined text-[40px]" style="font-variation-settings: 'FILL' 1;">school</span>
+<span class="font-headline-md text-headline-md font-bold tracking-tight">Academic Mail MS</span>
+</div>
+</div>
+<div class="max-w-xl">
+<h1 class="font-display-lg text-display-lg text-on-primary-container mb-6 drop-shadow-sm">
+                    Selamat Datang di Sistem Manajemen Surat Akademik
+                </h1>
+<p class="font-headline-sm text-headline-sm text-on-primary-container/90 font-normal leading-relaxed">
+                    Layanan persuratan digital terpadu untuk civitas akademika. Kelola dokumen, persetujuan, dan arsip dengan aman dan efisien.
+                </p>
+</div>
+<div class="mt-auto pt-12">
+<p class="font-label-md text-label-md text-on-primary-container/70">
+                    © 2024 University Academic Registrar. All rights reserved.
+                </p>
+</div>
+</div>
+</div>
+<!-- Right Side: Login Form -->
+<div class="w-full lg:w-[45%] flex flex-col justify-center bg-surface-container-lowest relative overflow-y-auto">
+<!-- Mobile Logo (Hidden on Desktop) -->
+<div class="lg:hidden absolute top-0 left-0 w-full p-6 flex items-center justify-center gap-2 text-primary-container">
+<span class="material-symbols-outlined text-[32px]" style="font-variation-settings: 'FILL' 1;">school</span>
+<span class="font-headline-sm text-headline-sm font-bold">Academic Mail MS</span>
+</div>
+<div class="w-full max-w-[480px] mx-auto px-8 sm:px-12 py-16">
+<div class="mb-10 text-center lg:text-left">
+<h2 class="font-headline-lg text-headline-lg text-on-surface mb-2">Masuk ke Akun Anda</h2>
+<p class="font-body-md text-body-md text-on-surface-variant">Pilih peran dan masukkan kredensial Anda</p>
+</div>
+<!-- Role Selector -->
+<div class="bg-surface-container p-1 rounded-lg flex mb-8">
+<button class="flex-1 py-2.5 font-label-md text-label-md bg-surface-container-lowest shadow-sm rounded-DEFAULT text-primary-container font-semibold transition-all" id="role-mhs">
+                    Mahasiswa
+                </button>
+<button class="flex-1 py-2.5 font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all rounded-DEFAULT" id="role-dsn">
+                    Dosen
+                </button>
+<button class="flex-1 py-2.5 font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all rounded-DEFAULT" id="role-adm">
+                    Admin
+                </button>
+</div>
+<form action="#" class="space-y-6" method="POST">
+<!-- Input: NIM/NIP/Email -->
+<div>
+<label class="block font-label-md text-label-md text-on-surface mb-1.5" for="identifier">NIM / NIP / Email</label>
+<div class="relative">
+<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+<span class="material-symbols-outlined text-outline">person</span>
+</div>
+<input class="block w-full pl-10 pr-3 h-[42px] border border-outline-variant rounded-lg bg-surface-container-lowest font-body-md text-body-md text-on-surface placeholder-outline focus:ring-2 focus:ring-primary-container focus:border-primary-container transition-all" id="identifier" name="identifier" placeholder="Masukkan ID Anda" required="" type="text"/>
+</div>
+</div>
+<!-- Input: Password -->
+<div>
+<label class="block font-label-md text-label-md text-on-surface mb-1.5" for="password">Kata Sandi</label>
+<div class="relative">
+<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+<span class="material-symbols-outlined text-outline">lock</span>
+</div>
+<input class="block w-full pl-10 pr-10 h-[42px] border border-outline-variant rounded-lg bg-surface-container-lowest font-body-md text-body-md text-on-surface placeholder-outline focus:ring-2 focus:ring-primary-container focus:border-primary-container transition-all" id="password" name="password" placeholder="••••••••" required="" type="password"/>
+<button class="absolute inset-y-0 right-0 pr-3 flex items-center text-outline hover:text-on-surface transition-colors focus:outline-none" type="button">
+<span class="material-symbols-outlined">visibility_off</span>
+</button>
+</div>
+</div>
+<!-- Options Row -->
+<div class="flex items-center justify-between">
+<div class="flex items-center">
+<input class="h-4 w-4 text-primary-container focus:ring-primary-container border-outline-variant rounded-[4px] cursor-pointer" id="remember-me" name="remember-me" type="checkbox"/>
+<label class="ml-2 block font-body-md text-body-md text-on-surface-variant cursor-pointer" for="remember-me">
+                            Ingat Saya
+                        </label>
+</div>
+<div class="text-sm">
+<a class="font-label-md text-label-md text-primary-container hover:text-primary-fixed-variant transition-colors hover:underline" href="#">
+                            Lupa Kata Sandi?
+                        </a>
+</div>
+</div>
+<!-- Submit Button -->
+<div>
+<button class="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm font-label-md text-label-md text-on-primary-container bg-primary-container hover:bg-on-primary-fixed-variant focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-container transition-all active:scale-[0.98]" type="submit">
+                        Masuk
+                    </button>
+</div>
+</form>
+<div class="mt-10 text-center">
+<p class="font-body-md text-body-md text-on-surface-variant">
+                    Belum punya akun? <a class="font-label-md text-label-md text-primary-container hover:underline" href="#">Hubungi Admin Tata Usaha</a>
+</p>
+</div>
+</div>
+</div>
+</body></html>

@@ -3,6 +3,7 @@ FROM node:22-bookworm-slim
 WORKDIR /app
 
 # Copy package.json and install dependencies
+RUN apt-get update -y && apt-get install -y openssl
 COPY package*.json ./
 RUN npm install
 

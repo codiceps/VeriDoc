@@ -1,6 +1,8 @@
 const prisma = require('../config/prisma');
 const { success } = require('../utils/response');
 const AppError = require('../utils/AppError');
+const notificationService = require('../services/notificationService');
+const { createAuditLog } = require('../utils/auditLogger');
 
 exports.create = async (req, res, next) => {
   try {
@@ -29,15 +31,20 @@ exports.create = async (req, res, next) => {
       },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        actor_id: userId,
-        action: 'SUBMIT',
-        entity_type: 'document',
-        entity_id: document.id,
-        details: { jenis_surat },
-        ip_address: req.ip,
-      },
+    await createAuditLog({
+      actorId: userId,
+      action: 'SUBMIT',
+      entityType: 'document',
+      entityId: document.id,
+      details: { jenis_surat },
+      ipAddress: req.headers['x-forwarded-for'] || req.ip,
+    });
+
+    notificationService.notifyRole('baak', {
+      type: 'status_change',
+      document_id: document.id,
+      new_status: document.status,
+      timestamp: document.created_at,
     });
 
     return success(res, {
@@ -161,6 +168,16 @@ exports.download = async (req, res, next) => {
 
     const path = require('path');
     const fullPath = path.resolve(document.pdf_path);
+
+    await createAuditLog({
+      actorId: userId,
+      action: 'DOWNLOAD',
+      entityType: 'document',
+      entityId: document.id,
+      details: { pdf_path: document.pdf_path },
+      ipAddress: req.headers['x-forwarded-for'] || req.ip,
+    });
+
     return res.download(fullPath);
   } catch (err) {
     next(err);

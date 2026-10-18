@@ -1,4 +1,4 @@
-# PRD: SiValidDoc — Sistem Validasi Dokumen Akademik Berbasis Digital Signature
+# PRD: VeriDoc — Sistem Validasi Dokumen Akademik Berbasis Digital Signature
 
 **Status:** Draft v1
 **Tipe dokumen:** Working doc untuk development (bukan lampiran formal skripsi)
@@ -8,7 +8,7 @@
 
 ## 1. Objective
 
-SiValidDoc adalah sistem web untuk menerbitkan, mengesahkan, dan memverifikasi keabsahan dokumen akademik (surat) secara digital, menggunakan tanda tangan digital berbasis PKI (RSA-2048 + X.509 certificate) dan verifikasi publik via QR code.
+VeriDoc adalah sistem web untuk menerbitkan, mengesahkan, dan memverifikasi keabsahan dokumen akademik (surat) secara digital, menggunakan tanda tangan digital berbasis PKI (RSA-2048 + X.509 certificate) dan verifikasi publik via QR code.
 
 **Masalah yang diselesaikan:** surat akademik konvensional (cap basah + tanda tangan manual) mudah dipalsukan dan sulit diverifikasi pihak ketiga (misal HRD perusahaan yang menerima surat aktif kuliah/SKL dari mahasiswa).
 

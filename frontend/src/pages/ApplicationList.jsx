@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { useNotifications } from '../context/NotificationContext';
 
 const STATUS_BADGE = {
   PENDING_VERIFIKASI: 'badge-warning',
@@ -27,9 +28,11 @@ export default function ApplicationList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const { lastUpdate } = useNotifications();
+
   useEffect(() => {
     fetchDocuments();
-  }, []);
+  }, [lastUpdate]);
 
   const fetchDocuments = async () => {
     try {

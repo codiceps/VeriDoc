@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { useNotifications } from '../context/NotificationContext';
 
 export default function DashboardKaprodi() {
   const { user, logout } = useAuth();
@@ -30,9 +31,11 @@ export default function DashboardKaprodi() {
     }
   };
 
+  const { lastUpdate } = useNotifications();
+
   useEffect(() => {
     fetchApplications();
-  }, []);
+  }, [lastUpdate]);
 
   const handleLogout = async () => {
     try {

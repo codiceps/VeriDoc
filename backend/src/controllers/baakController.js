@@ -1,6 +1,8 @@
 const prisma = require('../config/prisma');
 const { success } = require('../utils/response');
 const AppError = require('../utils/AppError');
+const notificationService = require('../services/notificationService');
+const { createAuditLog } = require('../utils/auditLogger');
 
 exports.listPending = async (req, res, next) => {
   try {
@@ -53,14 +55,6 @@ exports.verify = async (req, res, next) => {
     const { action, reason } = req.body;
     const userId = req.user.id;
 
-    if (!['forward', 'reject'].includes(action)) {
-      throw new AppError('Action tidak valid (harus forward atau reject)', 400);
-    }
-
-    if (action === 'reject' && (!reason || reason.trim() === '')) {
-      throw new AppError('Alasan penolakan wajib diisi', 400);
-    }
-
     const document = await prisma.document.findUnique({ where: { id } });
     if (!document) {
       throw new AppError('Permohonan tidak ditemukan', 404);
@@ -91,16 +85,30 @@ exports.verify = async (req, res, next) => {
       },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        actor_id: userId,
-        action: actionLabel,
-        entity_type: 'document',
-        entity_id: id,
-        details: { reason: finalReason, previous_status: document.status, new_status: nextStatus },
-        ip_address: req.ip,
-      },
+    await createAuditLog({
+      actorId: userId,
+      action: actionLabel,
+      entityType: 'document',
+      entityId: id,
+      details: { reason: finalReason, previous_status: document.status, new_status: nextStatus },
+      ipAddress: req.headers['x-forwarded-for'] || req.ip,
     });
+
+    if (action === 'forward') {
+      notificationService.notifyRole('kaprodi', {
+        type: 'status_change',
+        document_id: document.id,
+        new_status: nextStatus,
+        timestamp: new Date().toISOString(),
+      });
+    } else if (action === 'reject') {
+      notificationService.notifyUser(document.user_id, {
+        type: 'status_change',
+        document_id: document.id,
+        new_status: nextStatus,
+        timestamp: new Date().toISOString(),
+      });
+    }
 
     return success(res, { document: updatedDoc }, 'Verifikasi permohonan berhasil diproses');
   } catch (err) {

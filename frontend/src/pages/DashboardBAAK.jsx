@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { useNotifications } from '../context/NotificationContext';
 
 export default function DashboardBAAK() {
   const { user, logout } = useAuth();
@@ -13,9 +14,11 @@ export default function DashboardBAAK() {
   const [rejectReason, setRejectReason] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
+  const { lastUpdate } = useNotifications();
+
   useEffect(() => {
     fetchApplications();
-  }, []);
+  }, [lastUpdate]);
 
   const fetchApplications = async () => {
     try {

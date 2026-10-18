@@ -1,4 +1,4 @@
-# SiValidDoc
+# VeriDoc
 
 Sistem Validasi Dokumen Akademik Berbasis Digital Signature.
 
@@ -47,3 +47,6 @@ npm run dev                # http://localhost:5173
 
 - **CommonJS** (`require`/`module.exports`) dipilih untuk backend karena menghindari kompleksitas ESM (perlu `.js` extension di import, `__dirname` workaround) — lebih sederhana untuk proyek skripsi.
 - **Port backend**: 3001, **Port frontend**: 5173 (Vite default).
+
+## Atribusi Aset
+- Gambar latar belakang halaman Login (Modern University Library Interior) difoto oleh [Gabriel Sollmann](https://unsplash.com/@gabrielsollmann) di Unsplash (https://unsplash.com/photos/1568667256549-094345857637).

@@ -3,6 +3,7 @@ const prisma = require('../config/prisma');
 const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require('../utils/jwt');
 const { success } = require('../utils/response');
 const AppError = require('../utils/AppError');
+const { createAuditLog } = require('../utils/auditLogger');
 
 const REFRESH_COOKIE = 'refresh_token';
 const REFRESH_PATH = '/api/auth/refresh';
@@ -36,11 +37,27 @@ exports.login = async (req, res, next) => {
 
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
+      await createAuditLog({
+        actorId: null,
+        action: 'LOGIN_FAILED',
+        entityType: 'auth',
+        entityId: 'unknown',
+        details: { reason: 'Email not found', attempted_email: email },
+        ipAddress: req.headers['x-forwarded-for'] || req.ip,
+      });
       throw new AppError('Invalid credentials', 401);
     }
 
     const valid = await bcrypt.compare(password, user.password);
     if (!valid) {
+      await createAuditLog({
+        actorId: user.id,
+        action: 'LOGIN_FAILED',
+        entityType: 'auth',
+        entityId: user.id,
+        details: { reason: 'Invalid password' },
+        ipAddress: req.headers['x-forwarded-for'] || req.ip,
+      });
       throw new AppError('Invalid credentials', 401);
     }
 
@@ -48,6 +65,15 @@ exports.login = async (req, res, next) => {
     const refreshToken = generateRefreshToken(user);
 
     setRefreshCookie(res, refreshToken);
+
+    await createAuditLog({
+      actorId: user.id,
+      action: 'LOGIN_SUCCESS',
+      entityType: 'auth',
+      entityId: user.id,
+      details: { role: user.role },
+      ipAddress: req.headers['x-forwarded-for'] || req.ip,
+    });
 
     return success(res, {
       accessToken,
@@ -97,6 +123,15 @@ exports.logout = async (req, res, next) => {
     });
 
     clearRefreshCookie(res);
+
+    await createAuditLog({
+      actorId: req.user.id,
+      action: 'LOGOUT',
+      entityType: 'auth',
+      entityId: req.user.id,
+      details: {},
+      ipAddress: req.headers['x-forwarded-for'] || req.ip,
+    });
 
     return success(res, null, 'Logout berhasil');
   } catch (err) {

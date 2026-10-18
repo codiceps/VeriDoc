@@ -14,5 +14,7 @@ const verifyLimiter = rateLimit({
 });
 
 router.get('/:documentId', verifyLimiter, verifyController.verifyDocument);
+router.get('/:documentId/pdf', verifyLimiter, verifyController.viewPdf);
+router.get('/:documentId/download', verifyLimiter, verifyController.downloadPdf);
 
 module.exports = router;

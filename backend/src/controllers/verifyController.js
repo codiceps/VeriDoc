@@ -127,6 +127,8 @@ exports.verifyDocument = async (req, res, next) => {
         message: fullyVerified ? 'Dokumen terverifikasi 100% otentik' : 'Peringatan: Terdapat ketidaksesuaian atau manipulasi pada dokumen',
         document_id: document.id,
         jenis_surat: document.jenis_surat,
+        pdf_url: `/api/verify/${document.id}/pdf`,
+        download_url: `/api/verify/${document.id}/download`,
         fields: fieldStatus,
         verification_details: {
           all_fields_match: allFieldsValid,
@@ -143,6 +145,60 @@ exports.verifyDocument = async (req, res, next) => {
       }
     });
 
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.viewPdf = async (req, res, next) => {
+  try {
+    const { documentId } = req.params;
+    const document = await prisma.document.findUnique({
+      where: { id: documentId }
+    });
+
+    if (!document || !document.pdf_path) {
+      return res.status(404).json({ success: false, message: 'Dokumen belum tersedia atau belum ditandatangani' });
+    }
+
+    const fs = require('fs');
+    const path = require('path');
+    const filePath = path.resolve(document.pdf_path);
+
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ success: false, message: 'File fisik PDF tidak ditemukan di server' });
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="dokumen-${documentId}.pdf"`);
+    fs.createReadStream(filePath).pipe(res);
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.downloadPdf = async (req, res, next) => {
+  try {
+    const { documentId } = req.params;
+    const document = await prisma.document.findUnique({
+      where: { id: documentId }
+    });
+
+    if (!document || !document.pdf_path) {
+      return res.status(404).json({ success: false, message: 'Dokumen belum tersedia atau belum ditandatangani' });
+    }
+
+    const fs = require('fs');
+    const path = require('path');
+    const filePath = path.resolve(document.pdf_path);
+
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ success: false, message: 'File fisik PDF tidak ditemukan di server' });
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="VeriDoc-${document.jenis_surat}-${documentId.slice(0, 8)}.pdf"`);
+    fs.createReadStream(filePath).pipe(res);
   } catch (err) {
     next(err);
   }

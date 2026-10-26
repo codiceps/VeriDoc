@@ -7,8 +7,23 @@ const { createAuditLog } = require('../utils/auditLogger');
 
 exports.listPendingTTD = async (req, res, next) => {
   try {
+    const { status } = req.query;
+    let where = { status: 'PENDING_TTD' };
+
+    if (status === 'all') {
+      where = { status: { in: ['PENDING_TTD', 'SELESAI', 'DITOLAK'] } };
+    } else if (status === 'pending' || status === 'PENDING_TTD') {
+      where = { status: 'PENDING_TTD' };
+    } else if (status === 'signed' || status === 'SELESAI') {
+      where = { status: 'SELESAI' };
+    } else if (status === 'returned' || status === 'rejected' || status === 'DITOLAK') {
+      where = { status: 'DITOLAK' };
+    } else if (['PENDING_VERIFIKASI', 'PENDING_TTD', 'SELESAI', 'DITOLAK'].includes(status)) {
+      where = { status };
+    }
+
     const documents = await prisma.document.findMany({
-      where: { status: 'PENDING_TTD' },
+      where,
       orderBy: { created_at: 'desc' },
       include: {
         user: { select: { name: true, email: true } },

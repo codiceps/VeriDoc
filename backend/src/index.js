@@ -12,7 +12,18 @@ const PORT = config.port;
 
 const path = require('path');
 
-app.use(cors({ origin: config.frontendUrl, credentials: true }));
+const allowedOrigins = config.frontendUrl.split(',').map((o) => o.trim());
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests with no origin (e.g. curl, mobile apps, server-to-server)
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error(`CORS: origin '${origin}' not allowed`));
+    }
+  },
+  credentials: true,
+}));
 app.use(express.json());
 app.use(cookieParser());
 

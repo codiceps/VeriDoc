@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VeriDoc · Dashboard BAAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --primary-color:#1A56DB;
+  --primary-hover:#003fb1;
+  --primary-soft:#E8EFFD;
+  --secondary-color:#3F83F8;
+  --success-color:#2E7D4F;
+  --success-soft:#DCFCE7;
+  --danger-color:#B3261E;
+  --danger-soft:#FEE2E2;
+  --warning-color:#B77E1A;
+  --warning-soft:#FEF3C7;
+  --info-color:#0E7490;
+  --info-soft:#CFFAFE;
+
+  --bg-color:#F5F7FB;
+  --surface-color:#FFFFFF;
+  --surface-container:#F3F4F6;
+  --text-primary:#12151C;
+  --text-secondary:#5A6172;
+  --text-muted:#8A91A3;
+  --border-color:#E5E7EB;
+
+  --glass-bg:rgba(255,255,255,.78);
+  --glass-border:rgba(255,255,255,.55);
+  --hover-row:rgba(243,244,246,.65);
+
+  --shadow-sm:0 1px 2px rgba(16,24,40,.06);
+  --shadow-md:0 4px 12px rgba(16,24,40,.08);
+  --shadow-lg:0 18px 40px -12px rgba(16,24,40,.22),0 6px 14px -6px rgba(16,24,40,.1);
+
+  --radius-sm:.5rem;
+  --radius-md:.75rem;
+  --radius-xl:16px;
+  --radius-full:9999px;
+
+  --sidebar-w:264px;
+  --ease:cubic-bezier(.4,0,.2,1);
+}
+
+[data-theme="dark"]{
+  --primary-color:#5B8DEF;
+  --primary-hover:#7BA5F5;
+  --primary-soft:#1B2740;
+  --secondary-color:#3F83F8;
+  --success-color:#4ADE80;
+  --success-soft:#13301F;
+  --danger-color:#F87171;
+  --danger-soft:#3A1A1A;
+  --warning-color:#FBBF24;
+  --warning-soft:#3A2E12;
+  --info-color:#67E8F9;
+  --info-soft:#0F2E36;
+
+  --bg-color:#0A0E17;
+  --surface-color:#121826;
+  --surface-container:#1A2133;
+  --text-primary:#E9ECF5;
+  --text-secondary:#A2ACC7;
+  --text-muted:#6C7690;
+  --border-color:#242E45;
+
+  --glass-bg:rgba(18,24,38,.78);
+  --glass-border:rgba(255,255,255,.06);
+  --hover-row:rgba(255,255,255,.035);
+
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4);
+  --shadow-md:0 4px 12px rgba(0,0,0,.45);
+  --shadow-lg:0 18px 40px -12px rgba(0,0,0,.7),0 6px 14px -6px rgba(0,0,0,.5);
+}
+
+*,*::before,*::after{box-sizing:border-box;}
+html{-webkit-text-size-adjust:100%;}
+body{
+  margin:0;
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  background:var(--bg-color);
+  color:var(--text-primary);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  transition:background-color .3s var(--ease),color .3s var(--ease);
+}
+h1,h2,h3,h4,h5,h6{margin:0;font-weight:700;letter-spacing:-.02em;}
+p{margin:0;}
+a{color:var(--primary-color);text-decoration:none;}
+button{font-family:inherit;}
+::selection{background:var(--primary-color);color:#fff;}
+
+/* ---------- Scrollbar ---------- */
+::-webkit-scrollbar{width:10px;height:10px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border-color);border-radius:9999px;border:3px solid transparent;background-clip:content-box;}
+::-webkit-scrollbar-thumb:hover{background:var(--text-muted);background-clip:content-box;}
+
+/* ============ APP SHELL ============ */
+.app{display:flex;min-height:100vh;}
+
+/* ---------- Sidebar ---------- */
+.sidebar{
+  width:var(--sidebar-w);
+  flex-shrink:0;
+  position:sticky;top:0;height:100vh;
+  display:flex;flex-direction:column;
+  padding:1.25rem 1rem 1rem;
+  background:var(--surface-color);
+  border-right:1px solid var(--border-color);
+  z-index:70;
+  transition:transform .32s var(--ease),background-color .3s var(--ease),border-color .3s var(--ease);
+}
+.brand{display:flex;align-items:center;gap:.7rem;padding:.35rem .5rem 1.35rem;}
+.brand-mark{
+  width:38px;height:38px;border-radius:11px;flex-shrink:0;
+  display:grid;place-items:center;color:#fff;
+  background:linear-gradient(135deg,#1A56DB,#3F83F8 55%,#22D3EE);
+  box-shadow:0 6px 16px -4px rgba(26,86,219,.55);
+}
+.brand-mark svg{width:21px;height:21px;}
+.brand-name{font-size:1.0625rem;font-weight:800;letter-spacing:-.03em;line-height:1.15;}
+.brand-sub{font-size:.7rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.09em;}
+
+.nav{flex:1;overflow-y:auto;padding-right:2px;}
+.nav-section{margin-bottom:1.35rem;}
+.nav-title{
+  font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--text-muted);padding:0 .75rem;margin-bottom:.5rem;
+}
+.nav-item{
+  display:flex;align-items:center;gap:.75rem;
+  padding:.6rem .75rem;margin-bottom:.15rem;
+  border-radius:10px;
+  color:var(--text-secondary);
+  font-size:.875rem;font-weight:500;
+  cursor:pointer;border:none;background:transparent;width:100%;text-align:left;
+  transition:background-color .18s var(--ease),color .18s var(--ease);
+  position:relative;
+}
+.nav-item svg{width:18px;height:18px;flex-shrink:0;opacity:.85;}
+.nav-item:hover{background:var(--surface-container);color:var(--text-primary);}
+.nav-item.active{
+  background:var(--primary-soft);
+  color:var(--primary-color);
+  font-weight:600;
+}
+[data-theme="dark"] .nav-item.active{background:var(--primary-soft);}
+.nav-item.active svg{opacity:1;}
+.nav-item.active::before{
+  content:"";position:absolute;left:-1rem;top:50%;transform:translateY(-50%);
+  width:3px;height:20px;border-radius:0 4px 4px 0;background:var(--primary-color);
+}
+.nav-badge{
+  margin-left:auto;font-size:.7rem;font-weight:700;
+  background:var(--danger-color);color:#fff;
+  padding:.1rem .45rem;border-radius:9999px;min-width:20px;text-align:center;
+}
+[data-theme="dark"] .nav-badge{color:#1a0f0f;}
+
+.sidebar-foot{
+  border-top:1px solid var(--border-color);
+  padding-top:.85rem;margin-top:.5rem;
+}
+.user-chip{
+  display:flex;align-items:center;gap:.65rem;
+  padding:.55rem;border-radius:12px;
+  background:var(--surface-container);
+  cursor:pointer;transition:background .2s var(--ease);
+}
+.user-chip:hover{background:var(--border-color);}
+.user-chip .avatar{width:34px;height:34px;font-size:.75rem;}
+.user-chip-name{font-size:.8125rem;font-weight:600;line-height:1.2;}
+.user-chip-role{font-size:.7rem;color:var(--text-muted);}
+
+/* ---------- Avatar ---------- */
+.avatar{
+  width:38px;height:38px;border-radius:11px;flex-shrink:0;
+  display:grid;place-items:center;
+  color:#fff;font-weight:700;font-size:.8125rem;letter-spacing:.02em;
+  box-shadow:0 3px 8px -3px rgba(0,0,0,.35);
+}
+
+/* ---------- Main ---------- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;}
+
+.topbar{
+  position:sticky;top:0;z-index:50;
+  display:flex;align-items:center;gap:.75rem;
+  padding:.7rem 1.5rem;
+  background:var(--glass-bg);
+  backdrop-filter:blur(14px) saturate(160%);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);
+  border-bottom:1px solid var(--border-color);
+  transition:background-color .3s var(--ease),border-color .3s var(--ease);
+}
+.icon-btn{
+  width:38px;height:38px;flex-shrink:0;
+  display:grid;place-items:center;
+  border-radius:10px;border:1px solid transparent;
+  background:transparent;color:var(--text-secondary);
+  cursor:pointer;position:relative;
+  transition:background .18s var(--ease),color .18s var(--ease),border-color .18s var(--ease);
+}
+.icon-btn:hover{background:var(--surface-container);color:var(--text-primary);border-color:var(--border-color);}
+.icon-btn svg{width:19px;height:19px;}
+.icon-btn .dot{
+  position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;
+  background:var(--danger-color);border:2px solid var(--surface-color);
+}
+.hamburger{display:none;}
+
+.search-wrap{
+  position:relative;flex:1;max-width:420px;margin-left:.5rem;
+}
+.search-wrap svg{
+  position:absolute;left:.85rem;top:50%;transform:translateY(-50%);
+  width:16px;height:16px;color:var(--text-muted);pointer-events:none;
+}
+.search-input{
+  width:100%;padding:.6rem 3rem .6rem 2.5rem;
+  font-size:.875rem;font-family:inherit;
+  background:var(--surface-container);
+  border:1px solid transparent;
+  border-radius:10px;color:var(--text-primary);
+  transition:border-color .18s var(--ease),background .18s var(--ease),box-shadow .18s var(--ease);
+}
+.search-input::placeholder{color:var(--text-muted);}
+.search-input:focus{
+  outline:none;background:var(--surface-color);
+  border-color:var(--primary-color);
+  box-shadow:0 0 0 3px var(--primary-soft);
+}
+.kbd{
+  position:absolute;right:.6rem;top:50%;transform:translateY(-50%);
+  font-size:.68rem;font-weight:600;color:var(--text-muted);
+  background:var(--surface-color);border:1px solid var(--border-color);
+  border-radius:5px;padding:.1rem .35rem;pointer-events:none;
+}
+.topbar-spacer{flex:1;}
+
+/* ---------- Content ---------- */
+.content{
+  padding:1.75rem 1.5rem 5rem;
+  max-width:1440px;width:100%;margin:0 auto;
+  flex:1;
+}
+.page-head{
+  display:flex;flex-wrap:wrap;gap:1rem;
+  align-items:flex-end;justify-content:space-between;
+  margin-bottom:1.5rem;
+}
+.page-title{font-size:1.6rem;font-weight:800;letter-spacing:-.035em;line-height:1.2;}
+.page-sub{color:var(--text-secondary);font-size:.875rem;margin-top:.3rem;}
+.page-sub strong{color:var(--text-primary);font-weight:600;}
+.head-actions{display:flex;gap:.6rem;flex-wrap:wrap;}
+
+/* ---------- Buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
+  padding:.65rem 1.1rem;
+  font-size:.875rem;font-weight:600;font-family:inherit;
+  border-radius:10px;border:1px solid transparent;
+  cursor:pointer;white-space:nowrap;
+  transition:transform .16s var(--ease),background .18s var(--ease),
+             box-shadow .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease);
+}
+.btn svg{width:16px;height:16px;}
+.btn:active{transform:scale(.97);}
+.btn-primary{
+  background:var(--primary-color);color:#fff;
+  box-shadow:0 4px 12px -4px rgba(26,86,219,.5);
+}
+.btn-primary:hover{background:var(--primary-hover);box-shadow:0 6px 18px -4px rgba(26,86,219,.6);}
+.btn-secondary{
+  background:var(--surface-color);color:var(--text-primary);
+  border-color:var(--border-color);box-shadow:var(--shadow-sm);
+}
+.btn-secondary:hover{background:var(--surface-container);}
+.btn-success{background:var(--success-color);color:#fff;}
+.btn-success:hover{filter:brightness(1.08);}
+.btn-danger{background:var(--danger-color);color:#fff;}
+.btn-danger:hover{filter:brightness(1.08);}
+.btn-ghost{background:transparent;color:var(--text-secondary);}
+.btn-ghost:hover{background:var(--surface-container);color:var(--text-primary);}
+.btn-sm{padding:.42rem .8rem;font-size:.8rem;border-radius:8px;}
+[data-theme="dark"] .btn-primary{color:#08111f;}
+[data-theme="dark"] .btn-success,[data-theme="dark"] .btn-danger{color:#08111f;}
+
+/* ---------- Stat cards ---------- */
+.stat-grid{
+  display:grid;gap:1rem;margin-bottom:1.5rem;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+}
+.stat-card{
+  position:relative;overflow:hidden;
+  background:var(--surface-color);
+  border:1px solid var(--border-color);
+  border-radius:var(--radius-xl);
+  padding:1.15rem 1.25rem;
+  box-shadow:var(--shadow-sm);
+  transition:transform .22s var(--ease),box-shadow .22s var(--ease),border-color .22s var(--ease);
+  cursor:default;
+}
+.stat-card::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 90% at 100% 0%,var(--glow,rgba(26,86,219,.09)),transparent 62%);
+}
+.stat-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-md);}
+.stat-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:.85rem;}
+.stat-label{font-size:.78rem;font-weight:600;color:var(--text-secondary);letter-spacing:.01em;}
+.stat-icon{
+  width:36px;height:36px;border-radius:10px;display:grid;place-items:center;
+  background:var(--tint,var(--primary-soft));color:var(--tonal,var(--primary-color));
+}
+.stat-icon svg{width:18px;height:18px;}
+.stat-value{font-size:1.85rem;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums;}
+.stat-foot{display:flex;align-items:center;gap:.4rem;margin-top:.55rem;font-size:.75rem;color:var(--text-muted);}
+.trend{
+  display:inline-flex;align-items:center;gap:.2rem;font-weight:700;
+  padding:.12rem .42rem;border-radius:6px;font-size:.72rem;
+}
+.trend.up{background:var(--success-soft);color:var(--success-color);}
+.trend.down{background:var(--danger-soft);color:var(--danger-color);}
+.trend.flat{background:var(--surface-container);color:var(--text-secondary);}
+.trend svg{width:12px;height:12px;}
+
+/* ---------- Panel ---------- */
+.panel{
+  background:var(--surface-color);
+  border:1px solid var(--border-color);
+  border-radius:var(--radius-xl);
+  box-shadow:var(--shadow-sm);
+  overflow:hidden;
+}
+.panel-head{
+  display:flex;flex-wrap:wrap;gap:.85rem;
+  align-items:center;justify-content:space-between;
+  padding:1.1rem 1.25rem;
+  border-bottom:1px solid var(--border-color);
+}
+.panel-title{font-size:1rem;font-weight:700;display:flex;align-items:center;gap:.55rem;}
+.panel-title .count-pill{
+  font-size:.72rem;font-weight:700;padding:.15rem .5rem;border-radius:9999px;
+  background:var(--primary-soft);color:var(--primary-color);
+}
+.toolbar{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;}
+
+/* Segmented filter */
+.segmented{
+  display:inline-flex;padding:.2rem;gap:.15rem;
+  background:var(--surface-container);
+  border-radius:10px;
+}
+.seg-btn{
+  border:none;background:transparent;cursor:pointer;
+  padding:.42rem .8rem;border-radius:8px;
+  font-size:.8rem;font-weight:600;color:var(--text-secondary);
+  transition:background .18s var(--ease),color .18s var(--ease),box-shadow .18s var(--ease);
+  display:inline-flex;align-items:center;gap:.35rem;
+}
+.seg-btn:hover{color:var(--text-primary);}
+.seg-btn.active{
+  background:var(--surface-color);color:var(--text-primary);
+  box-shadow:var(--shadow-sm);
+}
+.seg-btn .n{
+  font-size:.7rem;font-weight:700;opacity:.7;font-variant-numeric:tabular-nums;
+}
+.seg-btn.active .n{color:var(--primary-color);opacity:1;}
+
+.select{
+  appearance:none;font-family:inherit;font-size:.8rem;font-weight:600;
+  color:var(--text-secondary);background:var(--surface-color);
+  border:1px solid var(--border-color);border-radius:9px;
+  padding:.45rem 2rem .45rem .7rem;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A91A3' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right .55rem center;background-size:14px;
+}
+.select:focus{outline:none;border-color:var(--primary-color);box-shadow:0 0 0 3px var(--primary-soft);}
+
+/* ---------- Table ---------- */
+.table-scroll{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;min-width:860px;}
+thead th{
+  text-align:left;font-size:.72rem;font-weight:700;
+  letter-spacing:.07em;text-transform:uppercase;
+  color:var(--text-muted);
+  padding:.8rem 1.1rem;
+  background:var(--surface-container);
+  border-bottom:1px solid var(--border-color);
+  white-space:nowrap;
+}
+tbody td{
+  padding:.9rem 1.1rem;
+  border-bottom:1px solid var(--border-color);
+  vertical-align:middle;font-size:.875rem;
+}
+tbody tr{transition:background .15s var(--ease);}
+tbody tr:hover{background:var(--hover-row);}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr.selected{background:var(--primary-soft);}
+[data-theme="dark"] tbody tr.selected{background:rgba(91,141,239,.1);}
+.col-check{width:46px;padding-right:0 !important;}
+.col-action{width:120px;text-align:right;}
+
+input[type="checkbox"]{
+  appearance:none;width:17px;height:17px;flex-shrink:0;
+  border:1.5px solid var(--border-color);border-radius:5px;
+  background:var(--surface-color);cursor:pointer;position:relative;
+  transition:background .16s var(--ease),border-color .16s var(--ease);
+  vertical-align:middle;
+}
+input[type="checkbox"]:hover{border-color:var(--primary-color);}
+input[type="checkbox"]:checked{background:var(--primary-color);border-color:var(--primary-color);}
+input[type="checkbox"]:checked::after{
+  content:"";position:absolute;left:5px;top:1.5px;
+  width:4px;height:9px;border:solid #fff;border-width:0 2px 2px 0;
+  transform:rotate(45deg);
+}
+[data-theme="dark"] input[type="checkbox"]:checked::after{border-color:#08111f;}
+
+.student{display:flex;align-items:center;gap:.75rem;min-width:0;}
+.student-name{font-weight:600;font-size:.875rem;line-height:1.3;white-space:nowrap;}
+.student-meta{font-size:.75rem;color:var(--text-muted);white-space:nowrap;}
+.cell-strong{font-weight:600;font-size:.845rem;line-height:1.35;}
+.cell-sub{font-size:.745rem;color:var(--text-muted);margin-top:.15rem;}
+
+.type-tag{
+  display:inline-flex;align-items:center;gap:.4rem;
+  font-size:.72rem;font-weight:700;letter-spacing:.03em;
+  padding:.28rem .6rem;border-radius:7px;
+  background:var(--surface-container);color:var(--text-secondary);
+  border:1px solid var(--border-color);
+  white-space:nowrap;
+}
+.type-tag svg{width:13px;height:13px;opacity:.8;}
+
+.badge{
+  display:inline-flex;align-items:center;gap:.35rem;
+  padding:.28rem .65rem;border-radius:9999px;
+  font-size:.75rem;font-weight:700;white-space:nowrap;
+}
+.badge .pip{width:6px;height:6px;border-radius:50%;background:currentColor;}
+.badge-warning{background:var(--warning-soft);color:var(--warning-color);}
+.badge-success{background:var(--success-soft);color:var(--success-color);}
+.badge-danger{background:var(--danger-soft);color:var(--danger-color);}
+.badge-info{background:var(--info-soft);color:var(--info-color);}
+.badge-warning .pip{animation:pulse 1.8s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.35;transform:scale(.8);}}
+
+/* ---------- Empty state ---------- */
+.empty{
+  padding:3.5rem 1.5rem;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:.6rem;
+}
+.empty-icon{
+  width:62px;height:62px;border-radius:18px;display:grid;place-items:center;
+  background:var(--surface-container);color:var(--text-muted);margin-bottom:.35rem;
+}
+.empty-icon svg{width:28px;height:28px;}
+.empty h4{font-size:1rem;}
+.empty p{font-size:.845rem;color:var(--text-secondary);max-width:320px;}
+
+/* ---------- Bulk bar ---------- */
+.bulk-bar{
+  position:fixed;left:50%;bottom:1.5rem;transform:translate(-50%,140%);
+  z-index:80;
+  display:flex;align-items:center;gap:.85rem;
+  padding:.6rem .7rem .6rem 1.1rem;
+  background:var(--text-primary);color:var(--bg-color);
+  border-radius:14px;box-shadow:var(--shadow-lg);
+  transition:transform .35s var(--ease);
+  max-width:calc(100vw - 2rem);
+}
+[data-theme="dark"] .bulk-bar{background:#1E2740;color:var(--text-primary);border:1px solid var(--border-color);}
+.bulk-bar.show{transform:translate(-50%,0);}
+.bulk-count{font-size:.845rem;font-weight:600;white-space:nowrap;}
+.bulk-count strong{font-weight:800;}
+.bulk-actions{display:flex;gap:.4rem;}
+.bulk-bar .btn{background:rgba(255,255,255,.12);color:inherit;border:none;}
+.bulk-bar .btn:hover{background:rgba(255,255,255,.22);}
+.bulk-bar .btn-approve{background:var(--success-color);color:#fff;}
+.bulk-bar .btn-approve:hover{filter:brightness(1.1);}
+.bulk-bar .btn-reject{background:var(--danger-color);color:#fff;}
+.bulk-bar .btn-reject:hover{filter:brightness(1.1);}
+.bulk-bar .divider{width:1px;height:22px;background:currentColor;opacity:.18;}
+
+/* ---------- Modal ---------- */
+.modal-overlay{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(9,12,20,.55);
+  backdrop-filter:blur(4px);
+  -webkit-backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;
+  padding:1.25rem;
+  opacity:0;visibility:hidden;
+  transition:opacity .25s var(--ease),visibility .25s var(--ease);
+}
+.modal-overlay.show{opacity:1;visibility:visible;}
+.modal{
+  width:100%;max-width:880px;max-height:92vh;
+  background:var(--surface-color);
+  border-radius:20px;
+  box-shadow:var(--shadow-lg);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+  transform:translateY(14px) scale(.98);
+  transition:transform .3s var(--ease);
+  border:1px solid var(--border-color);
+}
+.modal-overlay.show .modal{transform:translateY(0) scale(1);}
+.modal-head{
+  display:flex;align-items:center;gap:.85rem;
+  padding:1.1rem 1.35rem;
+  border-bottom:1px solid var(--border-color);
+}
+.modal-head h3{font-size:1.05rem;}
+.modal-head p{font-size:.78rem;color:var(--text-muted);margin-top:.15rem;}
+.modal-head .icon-btn{margin-left:auto;}
+.modal-body{
+  padding:1.35rem;
+  overflow-y:auto;
+  display:grid;gap:1.35rem;
+  grid-template-columns:1fr 1fr;
+}
+@media (max-width:720px){.modal-body{grid-template-columns:1fr;}}
+.modal-foot{
+  display:flex;align-items:center;gap:.65rem;
+  padding:1rem 1.35rem;
+  border-top:1px solid var(--border-color);
+  background:var(--surface-container);
+  flex-wrap:wrap;
+}
+.modal-foot .spacer{flex:1;}
+
+.section-label{
+  font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--text-muted);margin-bottom:.7rem;
+}
+.info-list{display:flex;flex-direction:column;gap:.1rem;}
+.info-row{
+  display:flex;justify-content:space-between;gap:1rem;
+  padding:.55rem 0;border-bottom:1px dashed var(--border-color);
+  font-size:.845rem;
+}
+.info-row:last-child{border-bottom:none;}
+.info-row .k{color:var(--text-secondary);}
+.info-row .v{font-weight:600;text-align:right;}
+
+.field-label{display:block;font-size:.8rem;font-weight:600;color:var(--text-secondary);margin-bottom:.4rem;}
+textarea.form-control{
+  width:100%;padding:.7rem .85rem;font-family:inherit;font-size:.845rem;
+  background:var(--surface-container);color:var(--text-primary);
+  border:1px solid var(--border-color);border-radius:10px;
+  resize:vertical;min-height:82px;line-height:1.5;
+  transition:border-color .18s var(--ease),box-shadow .18s var(--ease),background .18s var(--ease);
+}
+textarea.form-control:focus{
+  outline:none;background:var(--surface-color);
+  border-color:var(--primary-color);box-shadow:0 0 0 3px var(--primary-soft);
+}
+
+/* Mock document preview */
+.doc-preview{
+  background:var(--surface-container);
+  border:1px solid var(--border-color);
+  border-radius:12px;
+  padding:1rem;
+  display:grid;place-items:center;
+  min-height:230px;
+}
+.doc-paper{
+  width:100%;max-width:280px;background:#fff;border-radius:6px;
+  padding:1.15rem 1rem;
+  box-shadow:0 8px 22px -10px rgba(0,0,0,.3);
+  position:relative;overflow:hidden;
+}
+[data-theme="dark"] .doc-paper{background:#F4F6FB;}
+.doc-paper .ph{display:flex;align-items:center;gap:.6rem;margin-bottom:1rem;}
+.doc-paper .ph-mark{width:30px;height:30px;border-radius:7px;background:#1A56DB;flex-shrink:0;}
+.doc-paper .bar{height:6px;border-radius:3px;background:#DDE2EC;}
+.doc-paper .bar+.bar{margin-top:.35rem;}
+.doc-paper .bar.w70{width:70%;}
+.doc-paper .bar.w45{width:45%;}
+.doc-paper .bar.w90{width:90%;}
+.doc-paper .bar.w60{width:60%;}
+.doc-paper .bar.dark{background:#B9C2D4;}
+.doc-paper .rule{height:1px;background:#E5E9F0;margin:.9rem 0;}
+.doc-paper .lines{display:flex;flex-direction:column;gap:.45rem;margin-top:.9rem;}
+.doc-paper .stamp{
+  position:absolute;right:.7rem;bottom:.7rem;
+  width:56px;height:56px;border-radius:50%;
+  border:2.5px dashed rgba(46,125,79,.55);
+  display:grid;place-items:center;
+  color:rgba(46,125,79,.75);font-size:.5rem;font-weight:800;
+  letter-spacing:.06em;transform:rotate(-13deg);text-align:center;line-height:1.1;
+}
+
+/* ---------- Toast ---------- */
+.toast-stack{
+  position:fixed;right:1.25rem;bottom:1.25rem;z-index:300;
+  display:flex;flex-direction:column;gap:.6rem;
+  pointer-events:none;
+}
+.toast{
+  display:flex;align-items:center;gap:.7rem;
+  min-width:260px;max-width:360px;
+  padding:.8rem 1rem;
+  background:var(--surface-color);
+  border:1px solid var(--border-color);
+  border-left:3px solid var(--primary-color);
+  border-radius:12px;
+  box-shadow:var(--shadow-lg);
+  font-size:.845rem;font-weight:500;
+  animation:toastIn .35s var(--ease);
+  pointer-events:auto;
+}
+.toast.out{animation:toastOut .3s var(--ease) forwards;}
+.toast.success{border-left-color:var(--success-color);}
+.toast.success .toast-ico{color:var(--success-color);background:var(--success-soft);}
+.toast.danger{border-left-color:var(--danger-color);}
+.toast.danger .toast-ico{color:var(--danger-color);background:var(--danger-soft);}
+.toast.info{border-left-color:var(--primary-color);}
+.toast.info .toast-ico{color:var(--primary-color);background:var(--primary-soft);}
+.toast-ico{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex-shrink:0;}
+.toast-ico svg{width:15px;height:15px;}
+@keyframes toastIn{from{opacity:0;transform:translateX(30px) scale(.96);}to{opacity:1;transform:none;}}
+@keyframes toastOut{to{opacity:0;transform:translateX(30px) scale(.96);}}
+
+/* ---------- Overlay for mobile sidebar ---------- */
+.scrim{
+  position:fixed;inset:0;background:rgba(9,12,20,.5);
+  z-index:65;opacity:0;visibility:hidden;
+  transition:opacity .3s var(--ease),visibility .3s var(--ease);
+  backdrop-filter:blur(2px);
+}
+.scrim.show{opacity:1;visibility:visible;}
+
+/* ---------- Responsive ---------- */
+@media (max-width:1023px){
+  .sidebar{
+    position:fixed;left:0;top:0;bottom:0;
+    transform:translateX(-105%);
+    box-shadow:var(--shadow-lg);
+  }
+  .sidebar.open{transform:translateX(0);}
+  .hamburger{display:grid;}
+  .search-wrap{max-width:none;}
+  .content{padding:1.25rem 1rem 6rem;}
+  .topbar{padding:.65rem 1rem;}
+}
+@media (max-width:640px){
+  .page-title{font-size:1.3rem;}
+  .kbd{display:none;}
+  .search-input{padding-right:.85rem;}
+  .segmented{width:100%;overflow-x:auto;}
+  .panel-head{flex-direction:column;align-items:stretch;}
+  .toolbar{justify-content:space-between;}
+  .bulk-bar{left:1rem;right:1rem;transform:translate(0,140%);max-width:none;}
+  .bulk-bar.show{transform:translate(0,0);}
+}
+
+/* ---------- Entrance animation ---------- */
+@keyframes riseIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
+.animate{animation:riseIn .45s var(--ease) both;}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms !important;transition-duration:.01ms !important;}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">VeriDoc</div>
+        <div class="brand-sub">Panel BAAK</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-section">
+        <div class="nav-title">Utama</div>
+        <button class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          Dashboard
+        </button>
+        <button class="nav-item active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>
+          Antrean Verifikasi
+          <span class="nav-badge" id="navBadge">0</span>
+        </button>
+        <button class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>
+          Riwayat
+        </button>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-title">Kelola</div>
+        <button class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Mahasiswa
+        </button>
+        <button class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M4 9h16"/><path d="M9 20V9"/></svg>
+          Jenis Surat
+        </button>
+        <button class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Pengguna
+        </button>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-title">Sistem</div>
+        <button class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6 1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Pengaturan
+        </button>
+        <button class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          Bantuan
+        </button>
+      </div>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="user-chip">
+        <div class="avatar" style="background:linear-gradient(135deg,#1A56DB,#22D3EE)">BT</div>
+        <div style="min-width:0;flex:1">
+          <div class="user-chip-name">BAAK Test</div>
+          <div class="user-chip-role">Verifikator</div>
+        </div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-muted)"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+    </div>
+  </aside>
+
+  <div class="scrim" id="scrim"></div>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn hamburger" id="hamburger" aria-label="Buka menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" class="search-input" id="searchInput" placeholder="Cari nama mahasiswa, NIM, atau jenis surat…" aria-label="Cari dokumen" />
+        <span class="kbd">/</span>
+      </div>
+
+      <div class="topbar-spacer"></div>
+
+      <button class="icon-btn" id="themeToggle" aria-label="Ganti tema">
+        <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+
+      <button class="icon-btn" aria-label="Notifikasi" id="bellBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="dot"></span>
+      </button>
+
+      <div class="avatar" style="background:linear-gradient(135deg,#1A56DB,#22D3EE);width:36px;height:36px;border-radius:10px;font-size:.75rem" title="BAAK Test">BT</div>
+    </header>
+
+    <main class="content">
+      <!-- Page head -->
+      <div class="page-head animate">
+        <div>
+          <h1 class="page-title">Antrean Verifikasi Dokumen</h1>
+          <p class="page-sub">Halo, <strong>BAAK Test</strong> — ada <strong id="headPending">0</strong> pengajuan menunggu tindakan Anda hari ini.</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-secondary" id="refreshBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/></svg>
+            Muat Ulang
+          </button>
+          <button class="btn btn-primary" id="exportBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Ekspor Laporan
+          </button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stat-grid animate" style="animation-delay:.05s">
+        <div class="stat-card" style="--glow:rgba(183,126,26,.14)">
+          <div class="stat-top">
+            <span class="stat-label">Menunggu Verifikasi</span>
+            <span class="stat-icon" style="--tint:var(--warning-soft);--tonal:var(--warning-color)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+            </span>
+          </div>
+          <div class="stat-value" id="statPending">0</div>
+          <div class="stat-foot"><span class="trend up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>12%</span> vs kemarin</div>
+        </div>
+
+        <div class="stat-card" style="--glow:rgba(46,125,79,.14)">
+          <div class="stat-top">
+            <span class="stat-label">Disetujui Hari Ini</span>
+            <span class="stat-icon" style="--tint:var(--success-soft);--tonal:var(--success-color)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </span>
+          </div>
+          <div class="stat-value" id="statApproved">0</div>
+          <div class="stat-foot"><span class="trend up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>8%</span> vs kemarin</div>
+        </div>
+
+        <div class="stat-card" style="--glow:rgba(179,38,30,.13)">
+          <div class="stat-top">
+            <span class="stat-label">Ditolak</span>
+            <span class="stat-icon" style="--tint:var(--danger-soft);--tonal:var(--danger-color)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            </span>
+          </div>
+          <div class="stat-value" id="statRejected">0</div>
+          <div class="stat-foot"><span class="trend flat">—</span> stabil minggu ini</div>
+        </div>
+
+        <div class="stat-card" style="--glow:rgba(26,86,219,.15)">
+          <div class="stat-top">
+            <span class="stat-label">Rata-rata Waktu Proses</span>
+            <span class="stat-icon" style="--tint:var(--primary-soft);--tonal:var(--primary-color)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            </span>
+          </div>
+          <div class="stat-value">3<span style="font-size:1.1rem;font-weight:700">j</span> 24<span style="font-size:1.1rem;font-weight:700">m</span></div>
+          <div class="stat-foot"><span class="trend up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>18%</span> lebih cepat</div>
+        </div>
+      </div>
+
+      <!-- Panel -->
+      <section class="panel animate" style="animation-delay:.1s">
+        <div class="panel-head">
+          <div class="panel-title">
+            Daftar Pengajuan
+            <span class="count-pill" id="panelCount">0</span>
+          </div>
+          <div class="toolbar">
+            <div class="segmented" id="filterSeg">
+              <button class="seg-btn active" data-filter="all">Semua <span class="n" data-n="all">0</span></button>
+              <button class="seg-btn" data-filter="pending">Menunggu <span class="n" data-n="pending">0</span></button>
+              <button class="seg-btn" data-filter="approved">Disetujui <span class="n" data-n="approved">0</span></button>
+              <button class="seg-btn" data-filter="rejected">Ditolak <span class="n" data-n="rejected">0</span></button>
+            </div>
+            <select class="select" id="sortSelect" aria-label="Urutkan">
+              <option value="newest">Terbaru</option>
+              <option value="oldest">Terlama</option>
+              <option value="name">Nama A–Z</option>
+              <option value="status">Status</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th class="col-check"><input type="checkbox" id="checkAll" aria-label="Pilih semua" /></th>
+                <th>Mahasiswa</th>
+                <th>Jenis Surat</th>
+                <th>Waktu Pengajuan</th>
+                <th>Status</th>
+                <th class="col-action">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+
+        <div id="emptyState" class="empty" style="display:none">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </div>
+          <h4>Tidak ada dokumen ditemukan</h4>
+          <p>Coba ubah kata kunci pencarian atau pilih filter status yang berbeda.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ============ BULK BAR ============ -->
+<div class="bulk-bar" id="bulkBar">
+  <span class="bulk-count"><strong id="bulkCount">0</strong> dokumen dipilih</span>
+  <span class="divider"></span>
+  <div class="bulk-actions">
+    <button class="btn btn-sm btn-approve" id="bulkApprove">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      Setujui
+    </button>
+    <button class="btn btn-sm btn-reject" id="bulkReject">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      Tolak
+    </button>
+    <button class="btn btn-sm" id="bulkClear">Batal</button>
+  </div>
+</div>
+
+<!-- ============ MODAL ============ -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <div class="avatar" id="modalAvatar" style="background:#1A56DB">MT</div>
+      <div style="min-width:0">
+        <h3 id="modalTitle">Nama Mahasiswa</h3>
+        <p id="modalSub">email@test.com</p>
+      </div>
+      <button class="icon-btn" id="modalClose" aria-label="Tutup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div>
+        <div class="section-label">Pratinjau Berkas</div>
+        <div class="doc-preview">
+          <div class="doc-paper">
+            <div class="ph">
+              <div class="ph-mark"></div>
+              <div style="flex:1">
+                <div class="bar dark w70"></div>
+                <div class="bar w45"></div>
+              </div>
+            </div>
+            <div class="bar dark w60" style="margin:0 auto 1rem"></div>
+            <div class="rule"></div>
+            <div class="lines">
+              <div class="bar w90"></div>
+              <div class="bar w90"></div>
+              <div class="bar w60"></div>
+              <div class="bar w90"></div>
+              <div class="bar w45"></div>
+            </div>
+            <div class="stamp">SAH<br/>BAAK</div>
+          </div>
+        </div>
+        <p style="font-size:.75rem;color:var(--text-muted);margin-top:.6rem;text-align:center" id="modalFiles">3 berkas dilampirkan</p>
+      </div>
+
+      <div>
+        <div class="section-label">Detail Pengajuan</div>
+        <div class="info-list" id="modalInfo"></div>
+
+        <div style="margin-top:1.25rem">
+          <label class="field-label" for="noteField">Catatan Verifikator <span style="color:var(--text-muted);font-weight:400">(opsional)</span></label>
+          <textarea class="form-control" id="noteField" placeholder="Tambahkan catatan untuk mahasiswa…"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-foot">
+      <span class="badge badge-info" id="modalStatusBadge"><span class="pip"></span>Menunggu</span>
+      <span class="spacer"></span>
+      <button class="btn btn-secondary" id="modalCancel">Tutup</button>
+      <button class="btn btn-danger" id="modalReject">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        Tolak
+      </button>
+      <button class="btn btn-success" id="modalApprove">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        Setujui
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ TOASTS ============ -->
+<div class="toast-stack" id="toastStack"></div>
+
+<script>
+/* =========================================================
+   DATA
+   ========================================================= */
+const seed = [
+  {
+    id:'VD-2026-0142',
+    name:'Mahasiswa Test',
+    email:'mahasiswa@test.com',
+    nim:'2010114025',
+    prodi:'Teknik Informatika',
+    angkatan:'2020',
+    type:'Surat Aktif Kuliah',
+    submitted:'2026-10-12T11:08:31',
+    files:3,
+    status:'pending'
+  },
+  {
+    id:'VD-2026-0141',
+    name:'Ayu Lestari',
+    email:'ayu.lestari@student.ac.id',
+    nim:'2110120088',
+    prodi:'Sistem Informasi',
+    angkatan:'2021',
+    type:'Surat Keterangan Lulus',
+    submitted:'2026-10-12T09:42:10',
+    files:5,
+    status:'pending'
+  },
+  {
+    id:'VD-2026-0140',
+    name:'Budi Santoso',
+    email:'budi.santoso@student.ac.id',
+    nim:'2010113077',
+    prodi:'Teknik Elektro',
+    angkatan:'2020',
+    type:'Legalisir Ijazah',
+    submitted:'2026-10-12T08:15:52',
+    files:2,
+    status:'pending'
+  },
+  {
+    id:'VD-2026-0139',
+    name:'Citra Dewi',
+    email:'citra.dewi@student.ac.id',
+    nim:'2210130210',
+    prodi:'Manajemen',
+    angkatan:'2022',
+    type:'Surat Cuti Akademik',
+    submitted:'2026-10-11T16:27:44',
+    files:4,
+    status:'approved'
+  },
+  {
+    id:'VD-2026-0138',
+    name:'Dimas Prakoso',
+    email:'dimas.prakoso@student.ac.id',
+    nim:'1910111004',
+    prodi:'Akuntansi',
+    angkatan:'2019',
+    type:'Transkrip Nilai',
+    submitted:'2026-10-11T14:03:19',
+    files:1,
+    status:'rejected'
+  },
+  {
+    id:'VD-2026-0137',
+    name:'Eka Nurhaliza',
+    email:'eka.nurhaliza@student.ac.id',
+    nim:'2210120455',
+    prodi:'Ilmu Komunikasi',
+    angkatan:'2022',
+    type:'Surat Aktif Kuliah',
+    submitted:'2026-10-11T10:51:07',
+    files:3,
+    status:'approved'
+  },
+  {
+    id:'VD-2026-0136',
+    name:'Fajar Ramadhan',
+    email:'fajar.ramadhan@student.ac.id',
+    nim:'2010115099',
+    prodi:'Teknik Mesin',
+    angkatan:'2020',
+    type:'Surat Keterangan Lulus',
+    submitted:'2026-10-10T15:36:28',
+    files:6,
+    status:'pending'
+  }
+];
+
+const state = {
+  items: seed.map(i => ({...i})),
+  filter:'all',
+  query:'',
+  sort:'newest',
+  selected:new Set(),
+  activeId:null
+};
+
+/* =========================================================
+   HELPERS
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+
+const AV_COLORS = ['#1A56DB','#0E7490','#2E7D4F','#B77E1A','#7C3AED','#BE185D','#0F766E','#B45309'];
+function avatarColor(name){
+  let h = 0;
+  for (let i=0;i<name.length;i++) h = (h*31 + name.charCodeAt(i)) >>> 0;
+  return AV_COLORS[h % AV_COLORS.length];
+}
+function initials(name){
+  return name.split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+}
+const MONTHS = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+function fmtDate(iso){
+  const d = new Date(iso);
+  const pad = n => String(n).padStart(2,'0');
+  return `${pad(d.getDate())} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad(d.getHours())}.${pad(d.getMinutes())}`;
+}
+function relTime(iso){
+  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (diff < 3600) return `${Math.max(1,Math.round(diff/60))} menit lalu`;
+  if (diff < 86400) return `${Math.round(diff/3600)} jam lalu`;
+  return `${Math.round(diff/86400)} hari lalu`;
+}
+
+const STATUS_META = {
+  pending:  { label:'Menunggu',  cls:'badge-warning', icon:'clock' },
+  approved: { label:'Disetujui', cls:'badge-success', icon:'check' },
+  rejected: { label:'Ditolak',   cls:'badge-danger',  icon:'x' }
+};
+function statusBadge(status){
+  const m = STATUS_META[status];
+  return `<span class="badge ${m.cls}"><span class="pip"></span>${m.label}</span>`;
+}
+const TYPE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>`;
+
+/* =========================================================
+   RENDER
+   ========================================================= */
+function getVisible(){
+  let list = state.items.slice();
+
+  if (state.filter !== 'all') list = list.filter(i => i.status === state.filter);
+
+  const q = state.query.trim().toLowerCase();
+  if (q) {
+    list = list.filter(i =>
+      i.name.toLowerCase().includes(q) ||
+      i.email.toLowerCase().includes(q) ||
+      i.nim.includes(q) ||
+      i.type.toLowerCase().includes(q) ||
+      i.id.toLowerCase().includes(q)
+    );
+  }
+
+  const order = { pending:0, approved:1, rejected:2 };
+  switch (state.sort) {
+    case 'oldest': list.sort((a,b)=> new Date(a.submitted) - new Date(b.submitted)); break;
+    case 'name':   list.sort((a,b)=> a.name.localeCompare(b.name)); break;
+    case 'status': list.sort((a,b)=> order[a.status] - order[b.status] || new Date(b.submitted)-new Date(a.submitted)); break;
+    default:       list.sort((a,b)=> new Date(b.submitted) - new Date(a.submitted));
+  }
+  return list;
+}
+
+function render(){
+  const visible = getVisible();
+
+  /* --- stats --- */
+  const counts = { pending:0, approved:0, rejected:0 };
+  state.items.forEach(i => counts[i.status]++);
+
+  $('#statPending').textContent  = counts.pending;
+  $('#statApproved').textContent = counts.approved;
+  $('#statRejected').textContent = counts.rejected;
+  $('#headPending').textContent  = counts.pending;
+  $('#panelCount').textContent   = visible.length;
+  $('#navBadge').textContent     = counts.pending;
+
+  $$('.seg-btn .n').forEach(el => { el.textContent = counts[el.dataset.n] ?? 0; });
+  $$('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === state.filter));
+
+  /* --- rows --- */
+  const tbody = $('#tableBody');
+  if (!visible.length) {
+    tbody.innerHTML = '';
+    $('#emptyState').style.display = 'flex';
+  } else {
+    $('#emptyState').style.display = 'none';
+    tbody.innerHTML = visible.map(it => `
+      <tr data-id="${it.id}" class="${state.selected.has(it.id) ? 'selected' : ''}">
+        <td class="col-check">
+          <input type="checkbox" class="row-check" data-id="${it.id}" ${state.selected.has(it.id) ? 'checked' : ''} aria-label="Pilih ${it.name}">
+        </td>
+        <td>
+          <div class="student">
+            <div class="avatar" style="background:${avatarColor(it.name)}">${initials(it.name)}</div>
+            <div style="min-width:0">
+              <div class="student-name">${it.name}</div>
+              <div class="student-meta">${it.email}</div>
+            </div>
+          </div>
+        </td>
+        <td>
+          <span class="type-tag">${TYPE_ICON}${it.type}</span>
+          <div class="cell-sub" style="margin-top:.3rem">${it.nim} · ${it.prodi}</div>
+        </td>
+        <td>
+          <div class="cell-strong">${fmtDate(it.submitted)}</div>
+          <div class="cell-sub">${relTime(it.submitted)} · ${it.files} berkas</div>
+        </td>
+        <td>${statusBadge(it.status)}</td>
+        <td class="col-action">
+          <button class="btn btn-primary btn-sm review-btn" data-id="${it.id}">
+            ${it.status === 'pending' ? 'Tinjau' : 'Lihat'}
+          </button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  /* --- select-all state --- */
+  const visibleIds = visible.map(i => i.id);
+  const allChecked = visibleIds.length > 0 && visibleIds.every(id => state.selected.has(id));
+  const checkAll = $('#checkAll');
+  checkAll.checked = allChecked;
+  checkAll.indeterminate = !allChecked && visibleIds.some(id => state.selected.has(id));
+
+  renderBulk();
+}
+
+function renderBulk(){
+  const bar = $('#bulkBar');
+  const n = state.selected.size;
+  $('#bulkCount').textContent = n;
+  bar.classList.toggle('show', n > 0);
+}
+
+/* =========================================================
+   ACTIONS
+   ========================================================= */
+function setStatus(ids, status){
+  let changed = 0;
+  ids.forEach(id => {
+    const item = state.items.find(i => i.id === id);
+    if (item && item.status !== status) { item.status = status; changed++; }
+  });
+  if (!changed) return;
+  state.selected.clear();
+  render();
+  toast(`${changed} dokumen berhasil di${status === 'approved' ? 'setujui' : 'tolak'}.`, status === 'approved' ? 'success' : 'danger');
+}
+
+/* --- Modal --- */
+function openModal(id){
+  const it = state.items.find(i => i.id === id);
+  if (!it) return;
+  state.activeId = id;
+
+  $('#modalAvatar').textContent = initials(it.name);
+  $('#modalAvatar').style.background = avatarColor(it.name);
+  $('#modalTitle').textContent = it.name;
+  $('#modalSub').textContent = `${it.email} · ${it.nim}`;
+  $('#modalFiles').textContent = `${it.files} berkas dilampirkan`;
+  $('#noteField').value = '';
+
+  $('#modalInfo').innerHTML = `
+    <div class="info-row"><span class="k">ID Pengajuan</span><span class="v">${it.id}</span></div>
+    <div class="info-row"><span class="k">Jenis Surat</span><span class="v">${it.type}</span></div>
+    <div class="info-row"><span class="k">Program Studi</span><span class="v">${it.prodi}</span></div>
+    <div class="info-row"><span class="k">Angkatan</span><span class="v">${it.angkatan}</span></div>
+    <div class="info-row"><span class="k">Waktu Pengajuan</span><span class="v">${fmtDate(it.submitted)}</span></div>
+  `;
+
+  const badge = $('#modalStatusBadge');
+  badge.className = 'badge ' + STATUS_META[it.status].cls;
+  badge.innerHTML = `<span class="pip"></span>${STATUS_META[it.status].label}`;
+
+  const isPending = it.status === 'pending';
+  $('#modalApprove').style.display = isPending ? '' : 'none';
+  $('#modalReject').style.display  = isPending ? '' : 'none';
+
+  $('#modalOverlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(){
+  $('#modalOverlay').classList.remove('show');
+  document.body.style.overflow = '';
+  state.activeId = null;
+}
+
+/* --- Toast --- */
+const TOAST_ICONS = {
+  success:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+  danger:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+};
+function toast(message, type = 'info'){
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span class="toast-ico">${TOAST_ICONS[type] || TOAST_ICONS.info}</span><span>${message}</span>`;
+  $('#toastStack').appendChild(el);
+  setTimeout(() => {
+    el.classList.add('out');
+    el.addEventListener('animationend', () => el.remove(), { once:true });
+  }, 3200);
+}
+
+/* =========================================================
+   EVENT WIRING
+   ========================================================= */
+/* Search */
+$('#searchInput').addEventListener('input', e => {
+  state.query = e.target.value;
+  render();
+});
+
+/* Filter */
+$('#filterSeg').addEventListener('click', e => {
+  const btn = e.target.closest('.seg-btn');
+  if (!btn) return;
+  state.filter = btn.dataset.filter;
+  render();
+});
+
+/* Sort */
+$('#sortSelect').addEventListener('change', e => {
+  state.sort = e.target.value;
+  render();
+});
+
+/* Table interactions */
+$('#tableBody').addEventListener('click', e => {
+  const check = e.target.closest('.row-check');
+  if (check) {
+    const id = check.dataset.id;
+    check.checked ? state.selected.add(id) : state.selected.delete(id);
+    render();
+    return;
+  }
+  const btn = e.target.closest('.review-btn');
+  if (btn) openModal(btn.dataset.id);
+});
+
+/* Select all */
+$('#checkAll').addEventListener('change', e => {
+  const visibleIds = getVisible().map(i => i.id);
+  if (e.target.checked) visibleIds.forEach(id => state.selected.add(id));
+  else visibleIds.forEach(id => state.selected.delete(id));
+  render();
+});
+
+/* Bulk */
+$('#bulkApprove').addEventListener('click', () => setStatus([...state.selected], 'approved'));
+$('#bulkReject').addEventListener('click',  () => setStatus([...state.selected], 'rejected'));
+$('#bulkClear').addEventListener('click',   () => { state.selected.clear(); render(); });
+
+/* Modal */
+$('#modalClose').addEventListener('click', closeModal);
+$('#modalCancel').addEventListener('click', closeModal);
+$('#modalOverlay').addEventListener('click', e => {
+  if (e.target === $('#modalOverlay')) closeModal();
+});
+$('#modalApprove').addEventListener('click', () => {
+  if (state.activeId) setStatus([state.activeId], 'approved');
+  closeModal();
+});
+$('#modalReject').addEventListener('click', () => {
+  if (state.activeId) setStatus([state.activeId], 'rejected');
+  closeModal();
+});
+
+/* Keyboard */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeModal();
+    closeSidebar();
+  }
+  const tag = document.activeElement.tagName;
+  if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+    e.preventDefault();
+    $('#searchInput').focus();
+  }
+});
+
+/* Sidebar (mobile) */
+const sidebar = $('#sidebar'), scrim = $('#scrim');
+function openSidebar(){ sidebar.classList.add('open'); scrim.classList.add('show'); }
+function closeSidebar(){ sidebar.classList.remove('open'); scrim.classList.remove('show'); }
+$('#hamburger').addEventListener('click', openSidebar);
+scrim.addEventListener('click', closeSidebar);
+
+/* Theme */
+$('#themeToggle').addEventListener('click', () => {
+  const root = document.documentElement;
+  const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  root.dataset.theme = next;
+  $('#themeIcon').innerHTML = next === 'dark'
+    ? '<circle cx="12" cy="12" r="4.5"/><line x1="12" y1="1.5" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22.5"/><line x1="4.2" y1="4.2" x2="6" y2="6"/><line x1="18" y1="18" x2="19.8" y2="19.8"/><line x1="1.5" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22.5" y2="12"/><line x1="4.2" y1="19.8" x2="6" y2="18"/><line x1="18" y1="6" x2="19.8" y2="4.2"/>'
+    : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  toast(`Mode ${next === 'dark' ? 'gelap' : 'terang'} diaktifkan.`, 'info');
+});
+
+/* Misc buttons */
+$('#refreshBtn').addEventListener('click', () => {
+  render();
+  toast('Antrean berhasil dimuat ulang.', 'success');
+});
+$('#exportBtn').addEventListener('click', () => {
+  toast('Laporan sedang disiapkan — cek email Anda.', 'info');
+});
+$('#bellBtn').addEventListener('click', () => {
+  toast('3 notifikasi baru: 3 pengajuan menunggu verifikasi.', 'info');
+});
+
+/* =========================================================
+   INIT
+   ========================================================= */
+render();
+</script>
+</body>
+</html>

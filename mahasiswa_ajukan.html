@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VeriDoc — Dashboard Mahasiswa</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════════════════════════
+   VeriDoc — Minimal Design System + Animated QR
+   ══════════════════════════════════════════════════════════════ */
+
+:root{
+  --bg:#f7f7f8;
+  --surface:#ffffff;
+  --surface-2:#fafafa;
+  --text:#18181b;
+  --text-2:#52525b;
+  --text-3:#a1a1aa;
+  --line:#ececef;
+  --line-2:#e4e4e7;
+  --brand:#4f46e5;
+  --brand-hover:#4338ca;
+  --brand-soft:#eef2ff;
+  --ok:#059669; --ok-soft:#ecfdf5;
+  --warn:#d97706; --warn-soft:#fffbeb;
+  --err:#dc2626; --err-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff;
+  --shadow-xs:0 1px 2px rgba(24,24,27,.04);
+  --shadow-sm:0 1px 3px rgba(24,24,27,.06), 0 1px 2px rgba(24,24,27,.04);
+  --r:10px; --r-lg:14px; --r-xl:18px;
+  --font:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono:ui-monospace, 'SF Mono', Consolas, monospace;
+  --header-bg:#ffffff;
+  --header-border:#ececef;
+}
+
+[data-theme="dark"]{
+  --bg:#0f0f11;
+  --surface:#18181b;
+  --surface-2:#1f1f23;
+  --text:#f4f4f5;
+  --text-2:#a1a1aa;
+  --text-3:#71717a;
+  --line:#27272a;
+  --line-2:#333338;
+  --brand:#818cf8;
+  --brand-hover:#a5b4fc;
+  --brand-soft:#1e1b4b;
+  --ok:#34d399; --ok-soft:#052e22;
+  --warn:#fbbf24; --warn-soft:#2a1e05;
+  --err:#f87171; --err-soft:#2a0e0e;
+  --info:#60a5fa; --info-soft:#0c1a2e;
+  --shadow-xs:0 1px 2px rgba(0,0,0,.3);
+  --shadow-sm:0 1px 3px rgba(0,0,0,.4);
+  --header-bg:#18181b;
+  --header-border:#27272a;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  font-family:var(--font);
+  font-size:14.5px;
+  line-height:1.6;
+  background:var(--bg);
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+  transition:background .2s ease,color .2s ease;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+h1,h2,h3,h4{margin:0;font-weight:600;line-height:1.3;letter-spacing:-.015em}
+p{margin:0}
+a{color:var(--brand);text-decoration:none}
+button{font-family:inherit}
+svg{display:block;flex-shrink:0}
+::selection{background:var(--brand-soft);color:var(--brand)}
+*:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
+
+/* ── Header ── */
+.svd-header{
+  position:sticky;top:0;z-index:80;
+  background:var(--header-bg);
+  border-bottom:1px solid var(--header-border);
+}
+.svd-header-inner{
+  max-width:1140px;margin:0 auto;height:60px;
+  display:flex;align-items:center;gap:14px;padding:0 24px;
+}
+.svd-logo{
+  display:flex;align-items:center;gap:9px;
+  font-weight:600;font-size:15px;letter-spacing:-.02em;
+  color:var(--text);white-space:nowrap;
+}
+.svd-logo-mark{
+  width:28px;height:28px;border-radius:7px;
+  display:grid;place-items:center;
+  background:var(--text);color:var(--bg);
+}
+.svd-nav{display:flex;align-items:center;gap:2px;margin-left:14px}
+.svd-nav a{
+  color:var(--text-2);font-size:13.5px;font-weight:500;
+  padding:7px 12px;border-radius:7px;transition:background .15s,color .15s;
+}
+.svd-nav a:hover,.svd-nav a.active{color:var(--text);background:var(--surface-2)}
+.svd-header-right{margin-left:auto;display:flex;align-items:center;gap:4px}
+
+.svd-search{
+  display:flex;align-items:center;gap:8px;
+  height:34px;padding:0 10px 0 12px;border-radius:8px;
+  background:var(--surface-2);border:1px solid var(--line);
+  color:var(--text-3);font-size:13px;cursor:pointer;transition:.15s;
+}
+.svd-search:hover{border-color:var(--line-2);color:var(--text-2)}
+.svd-kbd{
+  font-family:var(--mono);font-size:10.5px;font-weight:500;
+  padding:2px 5px;border-radius:5px;
+  background:var(--surface);border:1px solid var(--line);
+  color:var(--text-3);letter-spacing:.02em;
+}
+.svd-iconbtn{
+  position:relative;width:34px;height:34px;border:none;border-radius:8px;
+  display:grid;place-items:center;
+  background:transparent;color:var(--text-2);cursor:pointer;transition:.15s;
+}
+.svd-iconbtn:hover{background:var(--surface-2);color:var(--text)}
+.svd-iconbtn .svd-dot{
+  position:absolute;top:8px;right:8px;
+  width:6px;height:6px;border-radius:50%;
+  background:var(--err);box-shadow:0 0 0 2px var(--header-bg);
+}
+.svd-avatar{
+  width:32px;height:32px;border-radius:8px;
+  display:grid;place-items:center;
+  font-size:12px;font-weight:600;color:#fff;
+  background:var(--text-2);cursor:pointer;transition:.15s;
+}
+.svd-avatar:hover{background:var(--text)}
+
+/* ── Layout ── */
+.svd-container{max-width:1140px;margin:0 auto;padding:32px 24px 72px}
+.svd-layout{
+  display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);
+  gap:20px;align-items:start;
+}
+.svd-col{display:flex;flex-direction:column;gap:20px}
+
+/* ── Reveal ── */
+.svd-reveal{
+  opacity:0;transform:translateY(8px);
+  animation:svd-rise .55s cubic-bezier(.22,1,.36,1) forwards;
+  animation-delay:var(--d,0s);
+}
+@keyframes svd-rise{to{opacity:1;transform:none}}
+
+/* ── Hero ── */
+.svd-hero{
+  border-radius:var(--r-xl);
+  padding:32px;margin-bottom:20px;
+  background:var(--surface);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;
+  gap:32px;
+}
+.svd-hero-content{min-width:0;flex:1}
+.svd-eyebrow{
+  display:inline-flex;align-items:center;gap:7px;
+  font-size:12px;font-weight:500;color:var(--text-2);
+  margin-bottom:14px;
+}
+.svd-dot{
+  width:6px;height:6px;border-radius:50%;background:var(--ok);
+  box-shadow:0 0 0 3px var(--ok-soft);
+}
+.svd-hero h1{
+  font-size:clamp(22px,3vw,28px);
+  font-weight:600;letter-spacing:-.025em;margin-bottom:8px;color:var(--text);
+}
+.svd-hero h1 em{font-style:normal;font-weight:600;color:var(--brand)}
+.svd-hero p{
+  font-size:14px;color:var(--text-2);
+  max-width:50ch;margin-bottom:22px;line-height:1.65;
+}
+.svd-hero-actions{display:flex;flex-wrap:wrap;gap:8px}
+
+/* ── Hero QR card + ANIMATION ── */
+.svd-hero-art{
+  width:170px;flex-shrink:0;
+  border-radius:var(--r-lg);
+  padding:14px;
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  transition:border-color .25s ease;
+}
+.svd-hero-art:hover{border-color:var(--line-2)}
+.svd-hero-art-top{
+  display:flex;align-items:center;gap:6px;
+  font-size:11px;font-weight:500;color:var(--text-2);
+  margin-bottom:12px;padding-bottom:10px;
+  border-bottom:1px solid var(--line);
+}
+.svd-hero-art-top .svd-live-dot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--ok);
+  margin-left:auto;
+  animation:svd-blink 1.8s ease-in-out infinite;
+}
+@keyframes svd-blink{
+  0%,100%{opacity:1;box-shadow:0 0 0 0 var(--ok-soft)}
+  50%{opacity:.4;box-shadow:0 0 0 4px transparent}
+}
+
+/* QR container */
+.svd-qr{
+  position:relative;
+  display:grid;
+  grid-template-columns:repeat(13,1fr);
+  gap:2px;
+  aspect-ratio:1;
+  padding:8px;
+  border-radius:8px;
+  background:#fff;
+  overflow:hidden;
+  isolation:isolate;
+}
+
+.svd-qr i{
+  display:block;border-radius:1.5px;
+  background:transparent;
+  transition:background .2s ease;
+}
+.svd-qr i.on{background:#18181b}
+
+/* Scanning beam */
+.svd-qr-scan{
+  position:absolute;
+  left:0;right:0;
+  height:36px;
+  top:-36px;
+  pointer-events:none;
+  z-index:2;
+  opacity:0;
+  background:linear-gradient(180deg,
+    rgba(79,70,229,0) 0%,
+    rgba(79,70,229,.10) 40%,
+    rgba(79,70,229,.22) 50%,
+    rgba(79,70,229,.10) 60%,
+    rgba(79,70,229,0) 100%);
+  animation:svd-qr-scan 3.4s cubic-bezier(.55,0,.45,1) infinite;
+}
+.svd-qr-scan::after{
+  content:'';position:absolute;
+  left:10px;right:10px;top:50%;
+  height:1.5px;
+  background:linear-gradient(90deg,
+    transparent,
+    var(--brand) 20%,
+    var(--brand) 80%,
+    transparent);
+  box-shadow:0 0 10px rgba(79,70,229,.7);
+  opacity:.85;
+}
+@keyframes svd-qr-scan{
+  0%   { top:-36px; opacity:0 }
+  10%  { opacity:1 }
+  85%  { opacity:1 }
+  100% { top:100%; opacity:0 }
+}
+
+/* Cell pulse (verifying) */
+.svd-qr i.pulse{
+  animation:svd-qr-cell .75s ease-out;
+}
+@keyframes svd-qr-cell{
+  0%   { background:#18181b }
+  35%  { background:var(--brand);
+         box-shadow:0 0 4px rgba(79,70,229,.6) }
+  100% { background:#18181b }
+}
+
+/* Corner brackets (focus frame) */
+.svd-qr-frame{
+  position:absolute;
+  inset:4px;
+  pointer-events:none;
+  z-index:3;
+  opacity:.45;
+}
+.svd-qr-frame::before,
+.svd-qr-frame::after,
+.svd-qr-frame span::before,
+.svd-qr-frame span::after{
+  content:'';position:absolute;
+  width:9px;height:9px;
+  border-color:var(--brand);
+  border-style:solid;
+  border-width:0;
+}
+.svd-qr-frame::before{ top:0;left:0;border-top-width:1.5px;border-left-width:1.5px;border-top-left-radius:3px }
+.svd-qr-frame::after{ top:0;right:0;border-top-width:1.5px;border-right-width:1.5px;border-top-right-radius:3px }
+.svd-qr-frame span::before{ bottom:0;left:0;border-bottom-width:1.5px;border-left-width:1.5px;border-bottom-left-radius:3px }
+.svd-qr-frame span::after{ bottom:0;right:0;border-bottom-width:1.5px;border-right-width:1.5px;border-bottom-right-radius:3px }
+
+.svd-hero-art-foot{
+  margin-top:10px;font-size:10.5px;line-height:1.5;
+  color:var(--text-3);text-align:center;
+  min-height:15px;
+  transition:color .25s;
+}
+.svd-hero-art-foot.syncing{color:var(--brand)}
+
+/* ── Buttons ── */
+.svd-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  font-size:13.5px;font-weight:500;line-height:1;
+  padding:11px 16px;border-radius:9px;
+  border:1px solid transparent;cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s,transform .1s;
+  white-space:nowrap;
+}
+.svd-btn:active{transform:scale(.985)}
+.svd-btn-primary{background:var(--text);color:var(--bg)}
+.svd-btn-primary:hover{background:var(--text-2)}
+.svd-btn-outline{
+  background:var(--surface);color:var(--text);border-color:var(--line-2);
+}
+.svd-btn-outline:hover{background:var(--surface-2);border-color:var(--text-3)}
+.svd-btn-sm{padding:8px 12px;font-size:13px;border-radius:8px}
+
+/* ── Stat cards ── */
+.svd-stats{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;margin-bottom:20px;
+}
+.svd-stat{
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r-lg);padding:18px;
+  transition:border-color .15s;
+}
+.svd-stat:hover{border-color:var(--line-2)}
+.svd-stat-top{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:16px;
+}
+.svd-stat-ico{
+  width:32px;height:32px;border-radius:8px;
+  display:grid;place-items:center;
+  background:var(--surface-2);color:var(--text-2);
+}
+.svd-stat-lbl-top{
+  font-size:11px;font-weight:500;color:var(--text-3);
+  text-transform:uppercase;letter-spacing:.05em;
+}
+.svd-stat-num{
+  font-size:26px;font-weight:600;letter-spacing:-.03em;
+  line-height:1;color:var(--text);
+  font-variant-numeric:tabular-nums;
+}
+.svd-stat-lbl{
+  font-size:12.5px;font-weight:400;color:var(--text-2);margin-top:6px;
+}
+
+/* ── Section head ── */
+.svd-sec-head{
+  display:flex;align-items:baseline;justify-content:space-between;
+  gap:12px;margin-bottom:12px;
+}
+.svd-sec-title{font-size:13px;font-weight:600;color:var(--text)}
+.svd-sec-link{
+  font-size:12.5px;font-weight:500;color:var(--text-2);
+  display:inline-flex;align-items:center;gap:4px;
+  transition:color .15s,gap .15s;
+}
+.svd-sec-link:hover{color:var(--brand);gap:7px}
+
+/* ── Quick actions ── */
+.svd-actions{display:flex;flex-direction:column;gap:8px}
+.svd-action{
+  display:flex;align-items:center;gap:14px;
+  padding:14px 16px;
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r-lg);color:inherit;
+  transition:border-color .15s,background .15s;
+}
+.svd-action:hover{border-color:var(--line-2);background:var(--surface-2)}
+.svd-action-ico{
+  width:38px;height:38px;border-radius:9px;
+  display:grid;place-items:center;flex-shrink:0;
+  background:var(--surface-2);color:var(--text-2);
+  border:1px solid var(--line);
+  transition:color .15s,border-color .15s;
+}
+.svd-action:hover .svd-action-ico{color:var(--brand);border-color:var(--brand-soft)}
+.svd-action-body{flex:1;min-width:0}
+.svd-action-body strong{display:block;font-size:14px;font-weight:500;color:var(--text)}
+.svd-action-body span{display:block;font-size:12.5px;color:var(--text-3);margin-top:1px}
+.svd-action-arrow{
+  color:var(--text-3);transition:transform .15s,color .15s;
+}
+.svd-action:hover .svd-action-arrow{transform:translateX(3px);color:var(--text-2)}
+
+/* ── Card ── */
+.svd-card{
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r-lg);padding:20px;
+}
+
+/* ── Empty state ── */
+.svd-empty{
+  display:flex;flex-direction:column;align-items:center;
+  text-align:center;padding:44px 24px;
+  border:1px solid var(--line);border-radius:var(--r-lg);
+  background:var(--surface);
+}
+.svd-empty-art{
+  width:52px;height:52px;border-radius:13px;
+  display:grid;place-items:center;margin-bottom:16px;
+  background:var(--surface-2);border:1px solid var(--line);
+  color:var(--text-3);
+}
+.svd-empty h3{font-size:15px;margin-bottom:6px;color:var(--text)}
+.svd-empty p{
+  font-size:13.5px;color:var(--text-2);
+  max-width:38ch;margin-bottom:20px;line-height:1.6;
+}
+
+/* ── Onboarding ── */
+.svd-onboard-top{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:16px;margin-bottom:18px;
+}
+.svd-onboard h3{font-size:14.5px;margin-bottom:3px}
+.svd-onboard-sub{font-size:12.5px;color:var(--text-3)}
+.svd-ring{position:relative;width:56px;height:56px;flex-shrink:0}
+.svd-ring svg{transform:rotate(-90deg)}
+.svd-ring circle{fill:none;stroke-width:5;stroke-linecap:round}
+.svd-ring .track{stroke:var(--line)}
+.svd-ring .prog{
+  stroke:var(--brand);
+  stroke-dasharray:138.2;stroke-dashoffset:138.2;
+  transition:stroke-dashoffset 1.2s cubic-bezier(.22,1,.36,1) .25s;
+}
+.svd-ring-val{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-size:12px;font-weight:600;letter-spacing:-.02em;color:var(--text-2);
+}
+.svd-checklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.svd-checklist li{
+  display:flex;align-items:center;gap:11px;
+  padding:8px 0;font-size:13.5px;color:var(--text-2);
+}
+.svd-checklist li + li{border-top:1px solid var(--line)}
+.svd-check{
+  width:17px;height:17px;border-radius:50%;flex-shrink:0;
+  display:grid;place-items:center;
+  border:1.5px solid var(--line-2);background:transparent;
+  transition:.2s;
+}
+.svd-checklist li.done .svd-check{background:var(--ok);border-color:var(--ok);color:#fff}
+.svd-checklist li.done span{color:var(--text-3);text-decoration:line-through;text-decoration-color:var(--line-2)}
+.svd-checklist li.current .svd-check{
+  border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft);
+}
+.svd-checklist li.current span{color:var(--text);font-weight:500}
+
+/* ── Service ── */
+.svd-service-row{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:10px;margin-bottom:16px;
+}
+.svd-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:11.5px;font-weight:500;
+  padding:4px 10px;border-radius:6px;
+}
+.svd-pill.open{background:var(--ok-soft);color:var(--ok)}
+.svd-pill.closed{background:var(--err-soft);color:var(--err)}
+.svd-pill-dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+.svd-clock{
+  font-family:var(--mono);font-size:12.5px;font-weight:500;
+  color:var(--text-3);letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;
+}
+.svd-service h3{font-size:14.5px;margin-bottom:3px}
+.svd-service-sub{font-size:12.5px;color:var(--text-3);margin-bottom:16px}
+.svd-bar{
+  height:4px;border-radius:999px;background:var(--surface-2);
+  overflow:hidden;margin-bottom:10px;border:1px solid var(--line);
+}
+.svd-bar span{
+  display:block;height:100%;width:0;border-radius:999px;
+  background:var(--brand);
+  transition:width 1s cubic-bezier(.22,1,.36,1) .35s;
+}
+.svd-service-meta{
+  display:flex;justify-content:space-between;font-size:12px;
+  color:var(--text-3);margin-bottom:16px;
+}
+.svd-service-meta strong{color:var(--text-2);font-weight:500}
+.svd-service-foot{
+  padding-top:14px;border-top:1px solid var(--line);
+  font-size:12.5px;color:var(--text-3);line-height:1.6;
+}
+.svd-service-foot strong{color:var(--text-2);font-weight:500}
+
+/* ── Help ── */
+.svd-help{display:flex;flex-direction:column}
+.svd-help a{
+  display:flex;align-items:center;gap:11px;
+  padding:10px 0;font-size:13.5px;color:var(--text-2);
+  transition:color .15s;
+}
+.svd-help a + a{border-top:1px solid var(--line)}
+.svd-help a:hover{color:var(--text)}
+.svd-help a svg{color:var(--text-3)}
+.svd-help a:hover svg{color:var(--text-2)}
+.svd-help a .go{margin-left:auto;opacity:0;transition:opacity .15s}
+.svd-help a:hover .go{opacity:1}
+
+/* ── Command palette ── */
+.svd-cmdk{
+  position:fixed;inset:0;z-index:200;
+  display:none;align-items:flex-start;justify-content:center;
+  padding:14vh 16px 16px;
+  background:rgba(24,24,27,.4);
+  backdrop-filter:blur(3px);
+  -webkit-backdrop-filter:blur(3px);
+}
+.svd-cmdk.open{display:flex;animation:svd-fade .15s ease}
+@keyframes svd-fade{from{opacity:0}to{opacity:1}}
+.svd-cmdk-box{
+  width:100%;max-width:520px;
+  background:var(--surface);border:1px solid var(--line-2);
+  border-radius:var(--r-lg);
+  box-shadow:0 16px 48px -12px rgba(24,24,27,.24);
+  overflow:hidden;
+  animation:svd-pop .2s cubic-bezier(.22,1,.36,1);
+}
+@keyframes svd-pop{from{opacity:0;transform:translateY(-6px) scale(.99)}to{opacity:1;transform:none}}
+.svd-cmdk-input{
+  display:flex;align-items:center;gap:11px;
+  padding:15px 18px;border-bottom:1px solid var(--line);
+  color:var(--text-3);
+}
+.svd-cmdk-input input{
+  flex:1;border:none;outline:none;background:transparent;
+  font-family:inherit;font-size:14.5px;color:var(--text);
+}
+.svd-cmdk-input input::placeholder{color:var(--text-3)}
+.svd-cmdk-list{max-height:320px;overflow-y:auto;padding:6px}
+.svd-cmdk-item{
+  display:flex;align-items:center;gap:11px;
+  padding:10px 12px;border-radius:8px;
+  font-size:13.5px;color:var(--text-2);cursor:pointer;
+  transition:background .1s,color .1s;
+}
+.svd-cmdk-item .ico{
+  width:28px;height:28px;border-radius:7px;flex-shrink:0;
+  display:grid;place-items:center;
+  background:var(--surface-2);color:var(--text-3);
+  border:1px solid var(--line);
+}
+.svd-cmdk-item[aria-selected="true"]{background:var(--surface-2);color:var(--text)}
+.svd-cmdk-item[aria-selected="true"] .ico{color:var(--brand);border-color:var(--brand-soft)}
+.svd-cmdk-item .hint{margin-left:auto;font-size:11px;color:var(--text-3);font-family:var(--mono)}
+.svd-cmdk-empty{padding:32px;text-align:center;font-size:13.5px;color:var(--text-3)}
+.svd-cmdk-foot{
+  display:flex;gap:16px;align-items:center;
+  padding:10px 18px;border-top:1px solid var(--line);
+  font-size:11.5px;color:var(--text-3);background:var(--surface-2);
+}
+.svd-cmdk-foot kbd{
+  font-family:var(--mono);font-size:10.5px;padding:1px 5px;
+  border-radius:4px;background:var(--surface);
+  border:1px solid var(--line);color:var(--text-2);
+}
+
+/* ── Toasts ── */
+.svd-toasts{
+  position:fixed;bottom:20px;right:20px;z-index:300;
+  display:flex;flex-direction:column;gap:8px;
+  pointer-events:none;
+}
+.svd-toast{
+  display:flex;align-items:center;gap:10px;
+  min-width:240px;max-width:340px;
+  padding:12px 14px;border-radius:10px;
+  background:var(--surface);border:1px solid var(--line-2);
+  box-shadow:0 8px 24px -8px rgba(24,24,27,.16);
+  font-size:13.5px;color:var(--text);
+  pointer-events:auto;
+  animation:svd-toast-in .3s cubic-bezier(.22,1,.36,1);
+}
+.svd-toast.out{animation:svd-toast-out .25s ease forwards}
+@keyframes svd-toast-in{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@keyframes svd-toast-out{to{opacity:0;transform:translateX(16px)}}
+.svd-toast .ico{
+  width:24px;height:24px;border-radius:7px;flex-shrink:0;
+  display:grid;place-items:center;
+  background:var(--ok-soft);color:var(--ok);
+}
+.svd-toast .ico.info{background:var(--info-soft);color:var(--info)}
+
+/* ── Mobile bottom nav ── */
+.svd-mobilenav{display:none}
+
+/* ── Responsive ── */
+@media (max-width:1024px){ .svd-layout{grid-template-columns:1fr} }
+@media (max-width:860px){
+  .svd-hero{padding:26px 22px;flex-direction:column;align-items:flex-start;gap:20px}
+  .svd-hero-art{width:150px;align-self:center}
+  .svd-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:720px){
+  .svd-nav,.svd-search{display:none}
+  .svd-header-inner{height:56px;padding:0 16px}
+  .svd-container{padding:20px 14px 104px}
+  .svd-hero{border-radius:var(--r-lg);padding:22px 20px}
+  .svd-hero p{font-size:13.5px}
+  .svd-btn{flex:1}
+  .svd-stat{padding:15px}
+  .svd-stat-num{font-size:23px}
+  .svd-card{padding:17px}
+  .svd-toasts{left:14px;right:14px;bottom:84px}
+  .svd-toast{min-width:0;max-width:none}
+
+  .svd-mobilenav{
+    display:flex;align-items:center;justify-content:space-around;
+    position:fixed;left:12px;right:12px;bottom:12px;z-index:90;
+    height:60px;padding:0 8px;
+    background:var(--surface);border:1px solid var(--line);
+    border-radius:16px;
+    box-shadow:0 8px 24px -8px rgba(24,24,27,.12);
+  }
+  .svd-mn{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    font-size:10px;font-weight:500;color:var(--text-3);
+    padding:6px 12px;border-radius:10px;transition:.15s;
+  }
+  .svd-mn.active{color:var(--text);background:var(--surface-2)}
+  .svd-mn-fab{
+    width:44px;height:44px;border-radius:12px;flex-shrink:0;
+    display:grid;place-items:center;color:var(--bg);
+    background:var(--text);transition:transform .15s;
+  }
+  .svd-mn-fab:active{transform:scale(.94)}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+    scroll-behavior:auto !important;
+  }
+  .svd-reveal{opacity:1;transform:none}
+  .svd-qr-scan{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ Header ══ -->
+<header class="svd-header">
+  <div class="svd-header-inner">
+    <a class="svd-logo" href="/">
+      <span class="svd-logo-mark">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+      </span>
+      VeriDoc
+    </a>
+
+    <nav class="svd-nav">
+      <a href="#" class="active">Dashboard</a>
+      <a href="#">Permohonan</a>
+      <a href="#">Ajukan</a>
+    </nav>
+
+    <div class="svd-header-right">
+      <button class="svd-search" id="searchBtn" type="button" aria-label="Buka pencarian">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/>
+        </svg>
+        <span>Cari…</span>
+        <span class="svd-kbd">⌘K</span>
+      </button>
+
+      <button class="svd-iconbtn" id="themeBtn" type="button" aria-label="Ganti tema">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+
+      <button class="svd-iconbtn" id="bellBtn" type="button" aria-label="Notifikasi">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <span class="svd-dot"></span>
+      </button>
+
+      <div class="svd-avatar" id="avatarBtn" role="button" tabindex="0" aria-label="Menu akun">MT</div>
+    </div>
+  </div>
+</header>
+
+<!-- ══ Main ══ -->
+<main class="svd-container">
+
+  <!-- Hero -->
+  <section class="svd-hero svd-reveal" style="--d:.02s">
+    <div class="svd-hero-content">
+      <div class="svd-eyebrow">
+        <span class="svd-dot"></span>
+        Layanan Akademik
+        <span style="color:var(--text-3)">•</span>
+        <span id="heroClock">—</span>
+      </div>
+      <h1 id="greeting">Selamat datang, <em>Mahasiswa Test</em></h1>
+      <p>Ajukan Surat Aktif Kuliah atau SKL, pantau statusnya secara real-time, dan unduh dokumen digital bertanda tangan — semuanya dari satu tempat.</p>
+      <div class="svd-hero-actions">
+        <a href="#" class="svd-btn svd-btn-primary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          Ajukan Surat Baru
+        </a>
+        <a href="#" class="svd-btn svd-btn-outline">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/>
+          </svg>
+          Lacak Permohonan
+        </a>
+      </div>
+    </div>
+
+    <!-- Animated QR -->
+    <div class="svd-hero-art" aria-hidden="true">
+      <div class="svd-hero-art-top">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>
+        </svg>
+        Dokumen Terverifikasi
+        <span class="svd-live-dot"></span>
+      </div>
+      <div class="svd-qr" id="qrGrid">
+        <div class="svd-qr-frame" aria-hidden="true"><span></span></div>
+        <div class="svd-qr-scan" aria-hidden="true"></div>
+      </div>
+      <div class="svd-hero-art-foot" id="qrStatus">QR untuk validasi keaslian</div>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <section class="svd-stats">
+    <article class="svd-stat svd-reveal" style="--d:.06s">
+      <div class="svd-stat-top">
+        <div class="svd-stat-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <path d="M14 2v6h6M9 13h6M9 17h4"/>
+          </svg>
+        </div>
+        <span class="svd-stat-lbl-top">Semua</span>
+      </div>
+      <div class="svd-stat-num" data-count="0">0</div>
+      <div class="svd-stat-lbl">Total Permohonan</div>
+    </article>
+
+    <article class="svd-stat svd-reveal" style="--d:.10s">
+      <div class="svd-stat-top">
+        <div class="svd-stat-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 1.9"/>
+          </svg>
+        </div>
+        <span class="svd-stat-lbl-top">Antrian</span>
+      </div>
+      <div class="svd-stat-num" data-count="0">0</div>
+      <div class="svd-stat-lbl">Menunggu</div>
+    </article>
+
+    <article class="svd-stat svd-reveal" style="--d:.14s">
+      <div class="svd-stat-top">
+        <div class="svd-stat-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M9 11l3 3L22 4"/>
+          </svg>
+        </div>
+        <span class="svd-stat-lbl-top">Terbit</span>
+      </div>
+      <div class="svd-stat-num" data-count="0">0</div>
+      <div class="svd-stat-lbl">Selesai</div>
+    </article>
+
+    <article class="svd-stat svd-reveal" style="--d:.18s">
+      <div class="svd-stat-top">
+        <div class="svd-stat-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/>
+          </svg>
+        </div>
+        <span class="svd-stat-lbl-top">Revisi</span>
+      </div>
+      <div class="svd-stat-num" data-count="0">0</div>
+      <div class="svd-stat-lbl">Ditolak</div>
+    </article>
+  </section>
+
+  <!-- Two-column layout -->
+  <div class="svd-layout">
+
+    <!-- Left column -->
+    <div class="svd-col">
+
+      <section class="svd-reveal" style="--d:.22s">
+        <div class="svd-sec-head">
+          <h2 class="svd-sec-title">Tindakan Cepat</h2>
+        </div>
+        <div class="svd-actions">
+          <a class="svd-action" href="#">
+            <div class="svd-action-ico">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <path d="M14 2v6h6M9 13h6M9 17h4"/>
+              </svg>
+            </div>
+            <div class="svd-action-body">
+              <strong>Surat Aktif Kuliah</strong>
+              <span>Untuk beasiswa, bank, atau instansi eksternal</span>
+            </div>
+            <svg class="svd-action-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6"/>
+            </svg>
+          </a>
+
+          <a class="svd-action" href="#">
+            <div class="svd-action-ico">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/>
+              </svg>
+            </div>
+            <div class="svd-action-body">
+              <strong>Surat Keterangan Lulus</strong>
+              <span>SKL sementara untuk melamar kerja</span>
+            </div>
+            <svg class="svd-action-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6"/>
+            </svg>
+          </a>
+
+          <a class="svd-action" href="#">
+            <div class="svd-action-ico">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <path d="M7 10l5 5 5-5M12 15V3"/>
+              </svg>
+            </div>
+            <div class="svd-action-body">
+              <strong>Lacak &amp; Unduh Dokumen</strong>
+              <span>Cek status dan unduh PDF yang sudah terbit</span>
+            </div>
+            <svg class="svd-action-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6"/>
+            </svg>
+          </a>
+        </div>
+      </section>
+
+      <section class="svd-reveal" style="--d:.28s">
+        <div class="svd-sec-head">
+          <h2 class="svd-sec-title">Permohonan Terbaru</h2>
+          <a class="svd-sec-link" href="#">Lihat semua
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6"/>
+            </svg>
+          </a>
+        </div>
+
+        <div class="svd-empty">
+          <div class="svd-empty-art">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <path d="M14 2v6h6M12 12v6M9 15h6"/>
+            </svg>
+          </div>
+          <h3>Belum ada permohonan</h3>
+          <p>Mulai dengan mengajukan surat pertama Anda. Proses pengisian hanya butuh sekitar 3 menit.</p>
+          <a href="#" class="svd-btn svd-btn-primary svd-btn-sm" style="flex:0 0 auto">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            Ajukan Surat Pertama
+          </a>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Right column -->
+    <aside class="svd-col">
+
+      <section class="svd-card svd-onboard svd-reveal" style="--d:.24s">
+        <div class="svd-onboard-top">
+          <div>
+            <h3>Persiapan Akun</h3>
+            <div class="svd-onboard-sub" id="onboardSub">2 dari 4 langkah selesai</div>
+          </div>
+          <div class="svd-ring">
+            <svg width="56" height="56" viewBox="0 0 56 56">
+              <circle class="track" cx="28" cy="28" r="22"/>
+              <circle class="prog" id="ringProg" cx="28" cy="28" r="22"/>
+            </svg>
+            <div class="svd-ring-val" id="ringVal">0%</div>
+          </div>
+        </div>
+
+        <ul class="svd-checklist">
+          <li class="done">
+            <span class="svd-check">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+            </span>
+            <span>Lengkapi data profil</span>
+          </li>
+          <li class="done">
+            <span class="svd-check">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+            </span>
+            <span>Verifikasi email kampus</span>
+          </li>
+          <li class="current">
+            <span class="svd-check"></span>
+            <span>Ajukan surat pertama</span>
+          </li>
+          <li>
+            <span class="svd-check"></span>
+            <span>Unduh dokumen PDF</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="svd-card svd-service svd-reveal" style="--d:.30s">
+        <div class="svd-service-row">
+          <span class="svd-pill open" id="svcPill">
+            <span class="svd-pill-dot"></span>
+            <span id="svcLabel">Memuat…</span>
+          </span>
+          <span class="svd-clock" id="liveClock">--:--:--</span>
+        </div>
+
+        <h3>Layanan Akademik</h3>
+        <p class="svd-service-sub">Senin–Jumat, 08.00–16.00 WIB</p>
+
+        <div class="svd-bar"><span id="svcBar"></span></div>
+        <div class="svd-service-meta">
+          <span>Jam operasional</span>
+          <strong id="svcPercent">—</strong>
+        </div>
+
+        <div class="svd-service-foot">
+          Antrian saat ini <strong>3 permohonan</strong> · estimasi penyelesaian
+          <strong>1–2 hari kerja</strong>.
+        </div>
+      </section>
+
+      <section class="svd-card svd-reveal" style="--d:.34s">
+        <div class="svd-sec-head" style="margin-bottom:4px">
+          <h2 class="svd-sec-title">Butuh Bantuan?</h2>
+        </div>
+        <div class="svd-help">
+          <a href="#">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4"/><path d="M12 17.5h.01"/>
+            </svg>
+            Panduan pengajuan surat
+            <svg class="go" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </a>
+          <a href="#">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.1A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/>
+            </svg>
+            Hubungi admin akademik
+            <svg class="go" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </a>
+          <a href="#">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>
+            </svg>
+            Syarat &amp; ketentuan layanan
+            <svg class="go" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </a>
+        </div>
+      </section>
+
+    </aside>
+  </div>
+</main>
+
+<!-- ══ Mobile bottom nav ══ -->
+<nav class="svd-mobilenav" aria-label="Navigasi utama">
+  <a class="svd-mn active" href="#">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>
+    </svg>
+    Beranda
+  </a>
+  <a class="svd-mn" href="#">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+    </svg>
+    Riwayat
+  </a>
+  <a class="svd-mn-fab" href="#" aria-label="Ajukan surat baru">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+      <path d="M12 5v14M5 12h14"/>
+    </svg>
+  </a>
+  <a class="svd-mn" href="#" id="mnSearch">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/>
+    </svg>
+    Cari
+  </a>
+  <a class="svd-mn" href="#">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
+    </svg>
+    Profil
+  </a>
+</nav>
+
+<!-- ══ Command palette ══ -->
+<div class="svd-cmdk" id="cmdk" role="dialog" aria-modal="true" aria-label="Pencarian cepat">
+  <div class="svd-cmdk-box">
+    <div class="svd-cmdk-input">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/>
+      </svg>
+      <input id="cmdkInput" type="text" placeholder="Cari aksi, halaman, atau dokumen…" autocomplete="off" spellcheck="false">
+      <span class="svd-kbd">ESC</span>
+    </div>
+    <div class="svd-cmdk-list" id="cmdkList" role="listbox"></div>
+    <div class="svd-cmdk-foot">
+      <span><kbd>↑</kbd> <kbd>↓</kbd> navigasi</span>
+      <span><kbd>↵</kbd> pilih</span>
+      <span><kbd>esc</kbd> tutup</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Toasts ══ -->
+<div class="svd-toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const $  = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  const REDUCED = window.matchMedia &&
+                  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ─────────────────────────────────────────────
+     1. Tema
+     ───────────────────────────────────────────── */
+  const root = document.documentElement;
+  const themeBtn = $('#themeBtn');
+  const SUN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const MOON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+  function applyTheme(t) {
+    root.setAttribute('data-theme', t);
+    themeBtn.innerHTML = t === 'dark' ? SUN : MOON;
+    try { localStorage.setItem('svd-theme', t); } catch (e) {}
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('svd-theme'); } catch (e) {}
+  if (!saved) {
+    saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  applyTheme(saved);
+
+  themeBtn.addEventListener('click', () => {
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    toast(next === 'dark' ? 'Mode gelap aktif' : 'Mode terang aktif', 'info');
+  });
+
+  /* ─────────────────────────────────────────────
+     2. Salam
+     ───────────────────────────────────────────── */
+  function greetingFor(h) {
+    if (h < 11) return 'Selamat pagi';
+    if (h < 15) return 'Selamat siang';
+    if (h < 18) return 'Selamat sore';
+    return 'Selamat malam';
+  }
+  function renderGreeting() {
+    const h = new Date().getHours();
+    $('#greeting').innerHTML = greetingFor(h) + ', <em>Mahasiswa Test</em>';
+  }
+
+  /* ─────────────────────────────────────────────
+     3. Jam & status layanan
+     ───────────────────────────────────────────── */
+  const OPEN_H = 8, CLOSE_H = 16;
+  const pad = n => String(n).padStart(2, '0');
+
+  function tick() {
+    const now = new Date();
+    const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+
+    const clockEl = $('#liveClock');
+    const heroClockEl = $('#heroClock');
+    if (clockEl) clockEl.textContent = pad(h) + ':' + pad(m) + ':' + pad(s) + ' WIB';
+    if (heroClockEl) {
+      heroClockEl.textContent = now.toLocaleDateString('id-ID', {
+        weekday: 'long', day: 'numeric', month: 'long'
+      });
+    }
+
+    const day = now.getDay();
+    const weekday = day >= 1 && day <= 5;
+    const open = weekday && h >= OPEN_H && h < CLOSE_H;
+
+    const pill = $('#svcPill');
+    if (pill) {
+      pill.className = 'svd-pill ' + (open ? 'open' : 'closed');
+      $('#svcLabel').textContent = open ? 'Layanan Buka' : 'Layanan Tutup';
+    }
+
+    let pct = 0;
+    if (weekday) {
+      const totalMin = (CLOSE_H - OPEN_H) * 60;
+      const curMin = h * 60 + m;
+      pct = Math.min(100, Math.max(0, ((curMin - OPEN_H * 60) / totalMin) * 100));
+    }
+    const bar = $('#svcBar');
+    if (bar) bar.style.width = pct.toFixed(1) + '%';
+    const pctEl = $('#svcPercent');
+    if (pctEl) pctEl.textContent = open ? Math.round(pct) + '% hari kerja' : 'Di luar jam kerja';
+  }
+
+  renderGreeting();
+  tick();
+  setInterval(tick, 1000);
+  setInterval(renderGreeting, 5 * 60 * 1000);
+
+  /* ─────────────────────────────────────────────
+     4. QR + ANIMASI (scanning + pulse)
+     ───────────────────────────────────────────── */
+  const qrStatus = $('#qrStatus');
+  const QR_PHRASES = [
+    'QR untuk validasi keaslian',
+    'Memverifikasi tanda tangan digital…',
+    'Tanda tangan cocok ✓',
+    'QR untuk validasi keaslian'
+  ];
+  let phraseIdx = 0;
+
+  (function buildQR() {
+    const grid = $('#qrGrid');
+    if (!grid) return;
+    const N = 13;
+    let seed = 20240611;
+    const rnd = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    const finder = (r, c) => {
+      const inTL = r < 4 && c < 4;
+      const inTR = r < 4 && c >= N - 4;
+      const inBL = r >= N - 4 && c < 4;
+      if (!inTL && !inTR && !inBL) return null;
+      const rr = inTL ? r : (inTR ? r : r - (N - 4));
+      const cc = inTL ? c : (inTR ? c - (N - 4) : c);
+      const ring = rr === 0 || rr === 3 || cc === 0 || cc === 3;
+      const core = (rr === 1 || rr === 2) && (cc === 1 || cc === 2);
+      return ring || core;
+    };
+
+    // Susun semua cell (termasuk frame & scan yang sudah ada di HTML)
+    // Kita hanya append <i> ke grid; frame & scan tetap di posisi mereka (absolute).
+    const frag = document.createDocumentFragment();
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const cell = document.createElement('i');
+        const f = finder(r, c);
+        const on = f === null ? rnd() > 0.52 : f;
+        if (on) cell.className = 'on';
+        cell.dataset.r = r;
+        cell.dataset.c = c;
+        frag.appendChild(cell);
+      }
+    }
+    grid.appendChild(frag);
+
+    // ── Animasikan: cell "on" berdenyut acak + status teks bergantian ──
+    if (!REDUCED) {
+      const allOn = () => $$('.svd-qr i.on', grid);
+
+      function pulseRandom() {
+        const cells = allOn();
+        if (!cells.length) return;
+        const count = 3 + Math.floor(Math.random() * 3);
+        const picked = new Set();
+        for (let i = 0; i < count; i++) {
+          picked.add(cells[Math.floor(Math.random() * cells.length)]);
+        }
+        picked.forEach(c => {
+          c.classList.remove('pulse');
+          // force reflow untuk restart animasi
+          void c.offsetWidth;
+          c.classList.add('pulse');
+          c.addEventListener('animationend', () => c.classList.remove('pulse'), { once: true });
+        });
+      }
+
+      // Pulse cepat selama scan; jeda setelahnya
+      setInterval(pulseRandom, 900);
+
+      // Status teks bergantian dengan scan
+      const statusTimer = setInterval(() => {
+        phraseIdx = (phraseIdx + 1) % QR_PHRASES.length;
+        if (!qrStatus) return;
+        qrStatus.textContent = QR_PHRASES[phraseIdx];
+        qrStatus.classList.toggle('syncing', phraseIdx !== 0);
+      }, 3400);
+      // Membersihkan ketika tab disembunyikan (opsional — biarkan)
+      document.addEventListener('visibilitychange', () => {
+        // No-op; browser otomatis throttling
+      });
+    }
+  })();
+
+  /* ─────────────────────────────────────────────
+     5. Counter
+     ───────────────────────────────────────────── */
+  (function animateCounters() {
+    $$('[data-count]').forEach(el => {
+      const target = parseInt(el.dataset.count, 10) || 0;
+      if (target === 0) { el.textContent = '0'; return; }
+      const dur = 900;
+      const start = performance.now();
+      const step = now => {
+        const p = Math.min(1, (now - start) / dur);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = Math.round(target * eased).toLocaleString('id-ID');
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  })();
+
+  /* ─────────────────────────────────────────────
+     6. Progress ring
+     ───────────────────────────────────────────── */
+  (function initRing() {
+    const total = 4, done = 2;
+    const pct = Math.round((done / total) * 100);
+    const C = 2 * Math.PI * 22;
+    const ring = $('#ringProg');
+    const val = $('#ringVal');
+    const sub = $('#onboardSub');
+    if (ring) {
+      ring.style.strokeDasharray = C.toFixed(2);
+      ring.style.strokeDashoffset = C.toFixed(2);
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          ring.style.strokeDashoffset = (C * (1 - pct / 100)).toFixed(2);
+        }, 220);
+      });
+    }
+    if (sub) sub.textContent = done + ' dari ' + total + ' langkah selesai';
+
+    let cur = 0;
+    const t0 = performance.now();
+    const run = now => {
+      const p = Math.min(1, (now - t0) / 1000);
+      cur = Math.round(pct * (1 - Math.pow(1 - p, 3)));
+      if (val) val.textContent = cur + '%';
+      if (p < 1) requestAnimationFrame(run);
+    };
+    setTimeout(() => requestAnimationFrame(run), 260);
+  })();
+
+  /* ─────────────────────────────────────────────
+     7. Toast
+     ───────────────────────────────────────────── */
+  function toast(message, kind) {
+    const wrap = $('#toasts');
+    if (!wrap) return;
+    const el = document.createElement('div');
+    el.className = 'svd-toast';
+    const iconCls = kind === 'info' ? 'ico info' : 'ico';
+    const icon = kind === 'info'
+      ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 16v-5M12 8h.01"/><circle cx="12" cy="12" r="9"/></svg>'
+      : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+    el.innerHTML = '<span class="' + iconCls + '">' + icon + '</span><span>' + message + '</span>';
+    wrap.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('out');
+      el.addEventListener('animationend', () => el.remove(), { once: true });
+    }, 2500);
+  }
+
+  /* ─────────────────────────────────────────────
+     8. Command palette
+     ───────────────────────────────────────────── */
+  const COMMANDS = [
+    { icon: 'plus',   label: 'Ajukan Surat Aktif Kuliah', hint: 'Baru',     run: () => toast('Membuka formulir Surat Aktif Kuliah…', 'info') },
+    { icon: 'cap',    label: 'Ajukan Surat Keterangan Lulus', hint: 'SKL',  run: () => toast('Membuka formulir SKL…', 'info') },
+    { icon: 'list',   label: 'Lihat daftar permohonan',   hint: 'Halaman',  run: () => toast('Membuka daftar permohonan…', 'info') },
+    { icon: 'down',   label: 'Unduh dokumen terakhir',    hint: 'Berkas',   run: () => toast('Belum ada dokumen untuk diunduh', 'info') },
+    { icon: 'help',   label: 'Buka panduan pengajuan',    hint: 'Bantuan',  run: () => toast('Membuka panduan…', 'info') },
+    { icon: 'theme',  label: 'Ganti tema terang / gelap', hint: 'Tampilan', run: () => themeBtn.click() },
+    { icon: 'out',    label: 'Keluar dari akun',          hint: 'Akun',     run: () => toast('Sesi diakhiri (demo)', 'info') }
+  ];
+
+  const ICONS = {
+    plus:  '<path d="M12 5v14M5 12h14"/>',
+    cap:   '<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/>',
+    list:  '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    down:  '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/>',
+    help:  '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4"/><path d="M12 17.5h.01"/>',
+    theme: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+    out:   '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>'
+  };
+
+  const cmdk = $('#cmdk');
+  const cmdkInput = $('#cmdkInput');
+  const cmdkList = $('#cmdkList');
+  let filtered = COMMANDS.slice();
+  let selected = 0;
+
+  function renderList() {
+    if (!filtered.length) {
+      cmdkList.innerHTML = '<div class="svd-cmdk-empty">Tidak ada hasil untuk pencarianmu</div>';
+      return;
+    }
+    cmdkList.innerHTML = filtered.map((c, i) => {
+      const ico = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + ICONS[c.icon] + '</svg>';
+      return '<div class="svd-cmdk-item" role="option" data-i="' + i + '" aria-selected="' + (i === selected) + '">' +
+             '<span class="ico">' + ico + '</span>' +
+             '<span>' + c.label + '</span>' +
+             '<span class="hint">' + c.hint + '</span>' +
+             '</div>';
+    }).join('');
+  }
+
+  function openCmdk() {
+    cmdk.classList.add('open');
+    cmdkInput.value = '';
+    filtered = COMMANDS.slice();
+    selected = 0;
+    renderList();
+    setTimeout(() => cmdkInput.focus(), 30);
+  }
+  function closeCmdk() { cmdk.classList.remove('open'); }
+  function runSelected() {
+    const cmd = filtered[selected];
+    if (!cmd) return;
+    closeCmdk();
+    setTimeout(cmd.run, 120);
+  }
+
+  $('#searchBtn')?.addEventListener('click', openCmdk);
+  $('#mnSearch')?.addEventListener('click', e => { e.preventDefault(); openCmdk(); });
+  cmdk.addEventListener('click', e => { if (e.target === cmdk) closeCmdk(); });
+
+  cmdkInput.addEventListener('input', () => {
+    const q = cmdkInput.value.trim().toLowerCase();
+    filtered = q ? COMMANDS.filter(c => c.label.toLowerCase().includes(q)) : COMMANDS.slice();
+    selected = 0;
+    renderList();
+  });
+
+  cmdkList.addEventListener('mousemove', e => {
+    const item = e.target.closest('.svd-cmdk-item');
+    if (!item) return;
+    const i = Number(item.dataset.i);
+    if (i !== selected) { selected = i; renderList(); }
+  });
+  cmdkList.addEventListener('click', e => {
+    const item = e.target.closest('.svd-cmdk-item');
+    if (!item) return;
+    selected = Number(item.dataset.i);
+    runSelected();
+  });
+
+  document.addEventListener('keydown', e => {
+    const isOpen = cmdk.classList.contains('open');
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      isOpen ? closeCmdk() : openCmdk();
+      return;
+    }
+    if (!isOpen) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeCmdk(); }
+    else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      selected = (selected + 1) % Math.max(1, filtered.length);
+      renderList();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      selected = (selected - 1 + filtered.length) % Math.max(1, filtered.length);
+      renderList();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      runSelected();
+    }
+  });
+
+  /* ─────────────────────────────────────────────
+     9. Aksi header
+     ───────────────────────────────────────────── */
+  $('#bellBtn')?.addEventListener('click', () => toast('Tidak ada notifikasi baru', 'info'));
+  $('#avatarBtn')?.addEventListener('click', () => toast('Menu akun segera hadir', 'info'));
+
+  /* ─────────────────────────────────────────────
+     10. Stagger reveal untuk action items
+     ───────────────────────────────────────────── */
+  $$('.svd-action').forEach((el, i) => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(6px)';
+    el.style.transition = 'opacity .45s cubic-bezier(.22,1,.36,1) ' + (0.28 + i * 0.05) + 's, transform .45s cubic-bezier(.22,1,.36,1) ' + (0.28 + i * 0.05) + 's, border-color .15s, background .15s';
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        el.style.opacity = '';
+        el.style.transform = '';
+      });
+    });
+  });
+
+})();
+</script>
+</body>
+</html>

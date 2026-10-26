@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VeriDoc — Ajukan Surat</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════════════════════════
+   VeriDoc — Ajukan (Minimal Wizard)
+   ══════════════════════════════════════════════════════════════ */
+
+:root{
+  --bg:#f7f7f8;
+  --surface:#ffffff;
+  --surface-2:#fafafa;
+  --text:#18181b;
+  --text-2:#52525b;
+  --text-3:#a1a1aa;
+  --line:#ececef;
+  --line-2:#e4e4e7;
+  --brand:#4f46e5;
+  --brand-hover:#4338ca;
+  --brand-soft:#eef2ff;
+  --ok:#059669; --ok-soft:#ecfdf5;
+  --warn:#d97706; --warn-soft:#fffbeb;
+  --err:#dc2626; --err-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff;
+  --shadow-xs:0 1px 2px rgba(24,24,27,.04);
+  --shadow-sm:0 1px 3px rgba(24,24,27,.06), 0 1px 2px rgba(24,24,27,.04);
+  --r:10px; --r-lg:14px; --r-xl:18px;
+  --font:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono:ui-monospace, 'SF Mono', Consolas, monospace;
+  --header-bg:#ffffff;
+  --header-border:#ececef;
+}
+
+[data-theme="dark"]{
+  --bg:#0f0f11;
+  --surface:#18181b;
+  --surface-2:#1f1f23;
+  --text:#f4f4f5;
+  --text-2:#a1a1aa;
+  --text-3:#71717a;
+  --line:#27272a;
+  --line-2:#333338;
+  --brand:#818cf8;
+  --brand-hover:#a5b4fc;
+  --brand-soft:#1e1b4b;
+  --ok:#34d399; --ok-soft:#052e22;
+  --warn:#fbbf24; --warn-soft:#2a1e05;
+  --err:#f87171; --err-soft:#2a0e0e;
+  --info:#60a5fa; --info-soft:#0c1a2e;
+  --shadow-xs:0 1px 2px rgba(0,0,0,.3);
+  --shadow-sm:0 1px 3px rgba(0,0,0,.4);
+  --header-bg:#18181b;
+  --header-border:#27272a;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  font-family:var(--font);
+  font-size:14.5px;
+  line-height:1.6;
+  background:var(--bg);
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+  transition:background .2s ease,color .2s ease;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+h1,h2,h3,h4{margin:0;font-weight:600;line-height:1.3;letter-spacing:-.015em}
+p{margin:0}
+a{color:var(--brand);text-decoration:none}
+button{font-family:inherit}
+svg{display:block;flex-shrink:0}
+::selection{background:var(--brand-soft);color:var(--brand)}
+*:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
+
+/* ── Header ── */
+.svd-header{
+  position:sticky;top:0;z-index:80;
+  background:var(--header-bg);
+  border-bottom:1px solid var(--header-border);
+}
+.svd-header-inner{
+  max-width:1140px;margin:0 auto;height:60px;
+  display:flex;align-items:center;gap:14px;padding:0 24px;
+}
+.svd-logo{
+  display:flex;align-items:center;gap:9px;
+  font-weight:600;font-size:15px;letter-spacing:-.02em;
+  color:var(--text);white-space:nowrap;
+}
+.svd-logo-mark{
+  width:28px;height:28px;border-radius:7px;
+  display:grid;place-items:center;
+  background:var(--text);color:var(--bg);
+}
+.svd-nav{display:flex;align-items:center;gap:2px;margin-left:14px}
+.svd-nav a{
+  color:var(--text-2);font-size:13.5px;font-weight:500;
+  padding:7px 12px;border-radius:7px;transition:background .15s,color .15s;
+}
+.svd-nav a:hover,.svd-nav a.active{color:var(--text);background:var(--surface-2)}
+.svd-header-right{margin-left:auto;display:flex;align-items:center;gap:4px}
+
+.svd-search-btn{
+  display:flex;align-items:center;gap:8px;
+  height:34px;padding:0 10px 0 12px;border-radius:8px;
+  background:var(--surface-2);border:1px solid var(--line);
+  color:var(--text-3);font-size:13px;cursor:pointer;transition:.15s;
+}
+.svd-search-btn:hover{border-color:var(--line-2);color:var(--text-2)}
+.svd-kbd{
+  font-family:var(--mono);font-size:10.5px;font-weight:500;
+  padding:2px 5px;border-radius:5px;
+  background:var(--surface);border:1px solid var(--line);
+  color:var(--text-3);letter-spacing:.02em;
+}
+.svd-iconbtn{
+  position:relative;width:34px;height:34px;border:none;border-radius:8px;
+  display:grid;place-items:center;
+  background:transparent;color:var(--text-2);cursor:pointer;transition:.15s;
+}
+.svd-iconbtn:hover{background:var(--surface-2);color:var(--text)}
+.svd-iconbtn .svd-dot{
+  position:absolute;top:8px;right:8px;
+  width:6px;height:6px;border-radius:50%;
+  background:var(--err);box-shadow:0 0 0 2px var(--header-bg);
+}
+.svd-avatar{
+  width:32px;height:32px;border-radius:8px;
+  display:grid;place-items:center;
+  font-size:12px;font-weight:600;color:#fff;
+  background:var(--text-2);cursor:pointer;transition:.15s;
+}
+.svd-avatar:hover{background:var(--text)}
+
+/* ── Container ── */
+.svd-container{max-width:1140px;margin:0 auto;padding:28px 24px 72px}
+
+/* ── Page head ── */
+.svd-page-head{margin-bottom:22px}
+.svd-back{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:13px;color:var(--text-2);
+  margin-bottom:12px;transition:color .15s;
+}
+.svd-back:hover{color:var(--text)}
+.svd-page-title{
+  font-size:22px;font-weight:600;letter-spacing:-.025em;
+  margin-bottom:5px;
+}
+.svd-page-sub{font-size:13.5px;color:var(--text-2);max-width:60ch}
+
+/* ── Layout ── */
+.svd-layout{
+  display:grid;
+  grid-template-columns:260px minmax(0,1fr);
+  gap:24px;
+  align-items:start;
+}
+
+/* ── Step sidebar ── */
+.svd-steps{
+  position:sticky;top:80px;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--r-lg);
+  padding:8px;
+}
+.svd-step{
+  display:flex;align-items:flex-start;gap:12px;
+  padding:12px;border-radius:10px;
+  color:var(--text-3);
+  background:transparent;border:none;
+  width:100%;text-align:left;cursor:pointer;
+  transition:background .15s,color .15s;
+}
+.svd-step:hover{background:var(--surface-2)}
+.svd-step.active{background:var(--brand-soft);color:var(--brand)}
+.svd-step.done{color:var(--text-2)}
+
+.svd-step-num{
+  width:26px;height:26px;border-radius:50%;
+  display:grid;place-items:center;flex-shrink:0;
+  font-size:12px;font-weight:600;
+  border:1.5px solid var(--line-2);
+  background:var(--surface);
+  transition:.2s;
+  font-variant-numeric:tabular-nums;
+}
+.svd-step.active .svd-step-num{
+  border-color:var(--brand);
+  background:var(--brand);color:#fff;
+  box-shadow:0 0 0 4px var(--brand-soft);
+}
+.svd-step.done .svd-step-num{
+  border-color:var(--ok);background:var(--ok);color:#fff;
+}
+.svd-step-body{min-width:0;padding-top:1px}
+.svd-step-label{
+  font-size:13px;font-weight:500;color:inherit;line-height:1.3;
+}
+.svd-step.active .svd-step-label{color:var(--brand)}
+.svd-step.done .svd-step-label{color:var(--text)}
+.svd-step-hint{
+  font-size:11.5px;color:var(--text-3);
+  margin-top:2px;line-height:1.4;
+}
+
+/* Step connector line */
+.svd-step:not(:last-child){
+  position:relative;
+}
+.svd-step:not(:last-child)::after{
+  content:'';position:absolute;
+  left:24px;top:38px;
+  width:1.5px;height:calc(100% - 14px);
+  background:var(--line);
+}
+.svd-step.done:not(:last-child)::after{background:var(--ok)}
+
+/* ── Form card ── */
+.svd-card{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--r-lg);
+  overflow:hidden;
+}
+.svd-card-body{padding:28px 30px}
+
+.svd-form-step{display:none}
+.svd-form-step.active{display:block;animation:svd-fadein .35s cubic-bezier(.22,1,.36,1)}
+@keyframes svd-fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.svd-form-head{margin-bottom:24px}
+.svd-form-step-title{
+  font-size:19px;font-weight:600;letter-spacing:-.02em;
+  margin-bottom:6px;
+}
+.svd-form-step-desc{
+  font-size:13.5px;color:var(--text-2);
+  max-width:56ch;line-height:1.6;
+}
+
+/* ── Form field ── */
+.svd-field{margin-bottom:20px}
+.svd-field:last-child{margin-bottom:0}
+.svd-label{
+  display:block;
+  font-size:13px;font-weight:500;
+  color:var(--text);margin-bottom:7px;
+}
+.svd-label .req{color:var(--err);margin-left:3px}
+.svd-hint{
+  font-size:12px;color:var(--text-3);
+  margin-top:6px;line-height:1.5;
+}
+
+.svd-input,.svd-textarea,.svd-select{
+  width:100%;
+  font-family:inherit;font-size:14px;
+  color:var(--text);background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:9px;
+  padding:11px 13px;
+  transition:border-color .15s,box-shadow .15s,background .15s;
+  outline:none;
+}
+.svd-input:hover,.svd-textarea:hover,.svd-select:hover{border-color:var(--line-2)}
+.svd-input:focus,.svd-textarea:focus,.svd-select:focus{
+  border-color:var(--brand);
+  box-shadow:0 0 0 3px var(--brand-soft);
+}
+.svd-input::placeholder,.svd-textarea::placeholder{color:var(--text-3)}
+.svd-textarea{resize:vertical;min-height:96px;line-height:1.6}
+
+.svd-select{
+  -webkit-appearance:none;appearance:none;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>");
+  background-repeat:no-repeat;
+  background-position:right 13px center;
+  padding-right:38px;
+  cursor:pointer;
+}
+
+.svd-input.error,.svd-textarea.error,.svd-select.error{
+  border-color:var(--err);
+  box-shadow:0 0 0 3px var(--err-soft);
+}
+.svd-err-msg{
+  display:none;
+  font-size:12px;color:var(--err);
+  margin-top:6px;
+}
+.svd-input.error ~ .svd-err-msg,
+.svd-textarea.error ~ .svd-err-msg,
+.svd-select.error ~ .svd-err-msg{display:block}
+
+/* ── Radio cards (letter type selection) ── */
+.svd-radio-list{display:flex;flex-direction:column;gap:10px}
+.svd-radio{
+  display:flex;align-items:flex-start;gap:14px;
+  padding:16px;border-radius:var(--r-lg);
+  background:var(--surface);border:1px solid var(--line);
+  cursor:pointer;transition:.18s;
+}
+.svd-radio:hover{border-color:var(--line-2);background:var(--surface-2)}
+.svd-radio input{
+  position:absolute;opacity:0;pointer-events:none;
+}
+.svd-radio-check{
+  width:18px;height:18px;border-radius:50%;
+  border:1.5px solid var(--line-2);
+  display:grid;place-items:center;
+  flex-shrink:0;margin-top:2px;
+  transition:.2s;
+}
+.svd-radio input:checked ~ .svd-radio-check{
+  border-color:var(--brand);background:var(--brand);
+}
+.svd-radio input:checked ~ .svd-radio-check::after{
+  content:'';width:6px;height:6px;border-radius:50%;
+  background:#fff;
+}
+.svd-radio input:checked ~ .svd-radio-body .svd-radio-title{color:var(--brand)}
+.svd-radio:has(input:checked){
+  border-color:var(--brand);
+  background:var(--brand-soft);
+}
+.svd-radio-body{flex:1;min-width:0}
+.svd-radio-title{
+  font-size:14.5px;font-weight:500;color:var(--text);
+  margin-bottom:3px;transition:color .2s;
+}
+.svd-radio-desc{
+  font-size:12.5px;color:var(--text-2);line-height:1.55;
+}
+.svd-radio-ico{
+  width:38px;height:38px;border-radius:10px;
+  display:grid;place-items:center;flex-shrink:0;
+  background:var(--surface-2);color:var(--text-2);
+  border:1px solid var(--line);
+  transition:.2s;
+}
+.svd-radio:has(input:checked) .svd-radio-ico{
+  background:var(--surface);color:var(--brand);border-color:var(--brand-soft);
+}
+
+/* ── Dropzone ── */
+.svd-drop{
+  display:flex;flex-direction:column;align-items:center;
+  text-align:center;gap:6px;
+  padding:32px 20px;
+  border:1.5px dashed var(--line-2);
+  border-radius:var(--r-lg);
+  background:var(--surface-2);
+  cursor:pointer;transition:.18s;
+}
+.svd-drop:hover,.svd-drop.dragover{
+  border-color:var(--brand);
+  background:var(--brand-soft);
+}
+.svd-drop-ico{
+  width:44px;height:44px;border-radius:12px;
+  display:grid;place-items:center;
+  background:var(--surface);color:var(--text-3);
+  border:1px solid var(--line);
+  margin-bottom:4px;
+  transition:.18s;
+}
+.svd-drop:hover .svd-drop-ico,
+.svd-drop.dragover .svd-drop-ico{color:var(--brand);border-color:var(--brand-soft)}
+.svd-drop-title{font-size:13.5px;font-weight:500;color:var(--text)}
+.svd-drop-title em{font-style:normal;color:var(--brand)}
+.svd-drop-hint{font-size:12px;color:var(--text-3)}
+
+.svd-files{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.svd-file{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 14px;border-radius:10px;
+  background:var(--surface);border:1px solid var(--line);
+  animation:svd-fadein .3s cubic-bezier(.22,1,.36,1);
+}
+.svd-file-ico{
+  width:34px;height:34px;border-radius:9px;
+  display:grid;place-items:center;flex-shrink:0;
+  background:var(--brand-soft);color:var(--brand);
+}
+.svd-file-body{flex:1;min-width:0}
+.svd-file-name{
+  font-size:13.5px;font-weight:500;color:var(--text);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.svd-file-meta{font-size:11.5px;color:var(--text-3);margin-top:1px}
+.svd-file-x{
+  width:28px;height:28px;border-radius:7px;
+  border:none;background:transparent;color:var(--text-3);
+  cursor:pointer;display:grid;place-items:center;
+  transition:.15s;flex-shrink:0;
+}
+.svd-file-x:hover{background:var(--err-soft);color:var(--err)}
+
+/* ── Review ── */
+.svd-review{
+  display:flex;flex-direction:column;gap:16px;
+}
+.svd-review-block{
+  border:1px solid var(--line);
+  border-radius:var(--r-lg);
+  overflow:hidden;
+}
+.svd-review-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:11px 16px;
+  background:var(--surface-2);
+  border-bottom:1px solid var(--line);
+}
+.svd-review-head-t{
+  font-size:12px;font-weight:600;color:var(--text-2);
+  letter-spacing:.03em;text-transform:uppercase;
+}
+.svd-review-edit{
+  font-size:12px;color:var(--brand);font-weight:500;
+  background:none;border:none;cursor:pointer;padding:0;
+}
+.svd-review-edit:hover{text-decoration:underline}
+.svd-review-body{padding:14px 16px}
+.svd-review-row{
+  display:flex;justify-content:space-between;gap:16px;
+  padding:7px 0;font-size:13.5px;
+}
+.svd-review-row + .svd-review-row{border-top:1px solid var(--line)}
+.svd-review-row span:first-child{color:var(--text-3);flex-shrink:0}
+.svd-review-row span:last-child{
+  color:var(--text);text-align:right;font-weight:500;
+  overflow-wrap:anywhere;
+}
+
+.svd-review-attachments{
+  display:flex;flex-direction:column;gap:8px;
+}
+.svd-review-attach{
+  display:flex;align-items:center;gap:10px;
+  font-size:13px;color:var(--text-2);
+}
+.svd-review-attach .ico{
+  width:28px;height:28px;border-radius:8px;
+  display:grid;place-items:center;flex-shrink:0;
+  background:var(--brand-soft);color:var(--brand);
+}
+
+.svd-notice{
+  display:flex;gap:12px;
+  padding:14px 16px;border-radius:var(--r-lg);
+  background:var(--info-soft);
+  border:1px solid transparent;
+  color:var(--text-2);
+  font-size:13px;line-height:1.6;
+}
+.svd-notice svg{color:var(--info);flex-shrink:0;margin-top:1px}
+.svd-notice strong{color:var(--text);font-weight:500}
+
+/* ── Footer bar ── */
+.svd-card-foot{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;
+  padding:16px 30px;
+  border-top:1px solid var(--line);
+  background:var(--surface-2);
+}
+.svd-progress-text{
+  font-size:12.5px;color:var(--text-3);
+  font-variant-numeric:tabular-nums;
+}
+.svd-progress-text strong{color:var(--text-2);font-weight:500}
+.svd-actions{display:flex;gap:8px}
+
+/* ── Buttons ── */
+.svd-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  font-size:13.5px;font-weight:500;line-height:1;
+  padding:11px 18px;border-radius:9px;
+  border:1px solid transparent;cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s,transform .1s;
+  white-space:nowrap;
+}
+.svd-btn:active{transform:scale(.985)}
+.svd-btn-primary{background:var(--text);color:var(--bg)}
+.svd-btn-primary:hover{background:var(--text-2)}
+.svd-btn-outline{background:var(--surface);color:var(--text);border-color:var(--line-2)}
+.svd-btn-outline:hover{background:var(--bg);border-color:var(--text-3)}
+.svd-btn-ghost{background:transparent;color:var(--text-2)}
+.svd-btn-ghost:hover{background:var(--surface);color:var(--text)}
+.svd-btn-sm{padding:8px 12px;font-size:13px;border-radius:8px}
+
+/* ── Success screen ── */
+.svd-success{
+  display:none;
+  flex-direction:column;align-items:center;
+  text-align:center;
+  padding:56px 32px 48px;
+}
+.svd-success.show{display:flex;animation:svd-fadein .45s cubic-bezier(.22,1,.36,1)}
+.svd-success-art{
+  position:relative;
+  width:80px;height:80px;border-radius:24px;
+  display:grid;place-items:center;
+  background:var(--ok-soft);color:var(--ok);
+  margin-bottom:22px;
+}
+.svd-success-art::after{
+  content:'';position:absolute;inset:-8px;
+  border-radius:32px;
+  border:1px solid var(--ok-soft);
+  animation:svd-pulse-ring 2.2s cubic-bezier(.22,1,.36,1) infinite;
+}
+@keyframes svd-pulse-ring{
+  0%{opacity:1;transform:scale(.9)}
+  70%{opacity:0;transform:scale(1.25)}
+  100%{opacity:0;transform:scale(1.25)}
+}
+.svd-success h2{
+  font-size:22px;font-weight:600;letter-spacing:-.02em;
+  margin-bottom:8px;
+}
+.svd-success p{
+  font-size:14px;color:var(--text-2);
+  max-width:44ch;line-height:1.65;margin-bottom:8px;
+}
+.svd-success-id{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:var(--mono);font-size:12.5px;
+  padding:6px 12px;border-radius:8px;
+  background:var(--surface-2);border:1px solid var(--line);
+  color:var(--text-2);
+  margin-bottom:26px;
+}
+.svd-success-id strong{color:var(--text);font-weight:600}
+.svd-success-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+
+/* ── Toasts ── */
+.svd-toasts{
+  position:fixed;bottom:20px;right:20px;z-index:300;
+  display:flex;flex-direction:column;gap:8px;
+  pointer-events:none;
+}
+.svd-toast{
+  display:flex;align-items:center;gap:10px;
+  min-width:240px;max-width:340px;
+  padding:12px 14px;border-radius:10px;
+  background:var(--surface);border:1px solid var(--line-2);
+  box-shadow:0 8px 24px -8px rgba(24,24,27,.16);
+  font-size:13.5px;color:var(--text);
+  pointer-events:auto;
+  animation:svd-toast-in .3s cubic-bezier(.22,1,.36,1);
+}
+.svd-toast.out{animation:svd-toast-out .25s ease forwards}
+@keyframes svd-toast-in{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@keyframes svd-toast-out{to{opacity:0;transform:translateX(16px)}}
+.svd-toast .ico{
+  width:24px;height:24px;border-radius:7px;flex-shrink:0;
+  display:grid;place-items:center;
+  background:var(--ok-soft);color:var(--ok);
+}
+.svd-toast .ico.info{background:var(--info-soft);color:var(--info)}
+
+/* ── Command palette ── */
+.svd-cmdk{
+  position:fixed;inset:0;z-index:200;
+  display:none;align-items:flex-start;justify-content:center;
+  padding:14vh 16px 16px;
+  background:rgba(24,24,27,.4);
+  backdrop-filter:blur(3px);
+  -webkit-backdrop-filter:blur(3px);
+}
+.svd-cmdk.open{display:flex;animation:svd-fade .15s ease}
+@keyframes svd-fade{from{opacity:0}to{opacity:1}}
+.svd-cmdk-box{
+  width:100%;max-width:520px;
+  background:var(--surface);border:1px solid var(--line-2);
+  border-radius:var(--r-lg);
+  box-shadow:0 16px 48px -12px rgba(24,24,27,.24);
+  overflow:hidden;
+  animation:svd-pop .2s cubic-bezier(.22,1,.36,1);
+}
+@keyframes svd-pop{from{opacity:0;transform:translateY(-6px) scale(.99)}to{opacity:1;transform:none}}
+.svd-cmdk-input{
+  display:flex;align-items:center;gap:11px;
+  padding:15px 18px;border-bottom:1px solid var(--line);
+  color:var(--text-3);
+}
+.svd-cmdk-input input{
+  flex:1;border:none;outline:none;background:transparent;
+  font-family:inherit;font-size:14.5px;color:var(--text);
+}
+.svd-cmdk-input input::placeholder{color:var(--text-3)}
+.svd-cmdk-list{max-height:320px;overflow-y:auto;padding:6px}
+.svd-cmdk-item{
+  display:flex;align-items:center;gap:11px;
+  padding:10px 12px;border-radius:8px;
+  font-size:13.5px;color:var(--text-2);cursor:pointer;
+  transition:background .1s,color .1s;
+}
+.svd-cmdk-item .ico{
+  width:28px;height:28px;border-radius:7px;flex-shrink:0;
+  display:grid;place-items:center;
+  background:var(--surface-2);color:var(--text-3);
+  border:1px solid var(--line);
+}
+.svd-cmdk-item[aria-selected="true"]{background:var(--surface-2);color:var(--text)}
+.svd-cmdk-item[aria-selected="true"] .ico{color:var(--brand);border-color:var(--brand-soft)}
+.svd-cmdk-item .hint{margin-left:auto;font-size:11px;color:var(--text-3);font-family:var(--mono)}
+.svd-cmdk-empty{padding:32px;text-align:center;font-size:13.5px;color:var(--text-3)}
+.svd-cmdk-foot{
+  display:flex;gap:16px;align-items:center;
+  padding:10px 18px;border-top:1px solid var(--line);
+  font-size:11.5px;color:var(--text-3);background:var(--surface-2);
+}
+.svd-cmdk-foot kbd{
+  font-family:var(--mono);font-size:10.5px;padding:1px 5px;
+  border-radius:4px;background:var(--surface);
+  border:1px solid var(--line);color:var(--text-2);
+}
+
+/* ── Mobile bottom nav ── */
+.svd-mobilenav{display:none}
+
+/* ── Responsive ── */
+@media (max-width:900px){
+  .svd-layout{grid-template-columns:1fr;gap:16px}
+  .svd-steps{
+    position:static;
+    display:flex;flex-direction:row;
+    gap:4px;padding:6px;
+    overflow-x:auto;
+    scrollbar-width:none;
+  }
+  .svd-steps::-webkit-scrollbar{display:none}
+  .svd-step{
+    flex:1 1 0;
+    min-width:150px;
+    padding:10px;
+    flex-direction:column;gap:6px;
+    align-items:flex-start;
+  }
+  .svd-step:not(:last-child)::after{display:none}
+  .svd-step-hint{display:none}
+}
+
+@media (max-width:720px){
+  .svd-nav,.svd-search-btn{display:none}
+  .svd-header-inner{height:56px;padding:0 16px}
+  .svd-container{padding:20px 14px 104px}
+
+  .svd-card-body{padding:20px 18px}
+  .svd-card-foot{
+    padding:14px 18px;
+    flex-direction:column-reverse;align-items:stretch;
+  }
+  .svd-card-foot .svd-actions{width:100%}
+  .svd-card-foot .svd-actions .svd-btn{flex:1}
+  .svd-progress-text{text-align:center}
+
+  .svd-success{padding:40px 22px}
+  .svd-success-actions{flex-direction:column;width:100%}
+  .svd-success-actions .svd-btn{width:100%}
+
+  .svd-toasts{left:14px;right:14px;bottom:84px}
+  .svd-toast{min-width:0;max-width:none}
+
+  .svd-mobilenav{
+    display:flex;align-items:center;justify-content:space-around;
+    position:fixed;left:12px;right:12px;bottom:12px;z-index:90;
+    height:60px;padding:0 8px;
+    background:var(--surface);border:1px solid var(--line);
+    border-radius:16px;
+    box-shadow:0 8px 24px -8px rgba(24,24,27,.12);
+  }
+  .svd-mn{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    font-size:10px;font-weight:500;color:var(--text-3);
+    padding:6px 12px;border-radius:10px;transition:.15s;
+  }
+  .svd-mn.active{color:var(--text);background:var(--surface-2)}
+  .svd-mn-fab{
+    width:44px;height:44px;border-radius:12px;flex-shrink:0;
+    display:grid;place-items:center;color:var(--bg);
+    background:var(--text);transition:transform .15s;
+  }
+  .svd-mn-fab:active{transform:scale(.94)}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+  .svd-success-art::after{animation:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ Header ══ -->
+<header class="svd-header">
+  <div class="svd-header-inner">
+    <a class="svd-logo" href="/">
+      <span class="svd-logo-mark">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+      </span>
+      VeriDoc
+    </a>
+
+    <nav class="svd-nav">
+      <a href="#">Dashboard</a>
+      <a href="#">Permohonan</a>
+      <a href="#" class="active">Ajukan</a>
+    </nav>
+
+    <div class="svd-header-right">
+      <button class="svd-search-btn" id="searchBtn" type="button" aria-label="Buka pencarian">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/>
+        </svg>
+        <span>Cari…</span>
+        <span class="svd-kbd">⌘K</span>
+      </button>
+
+      <button class="svd-iconbtn" id="themeBtn" type="button" aria-label="Ganti tema">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+
+      <button class="svd-iconbtn" id="bellBtn" type="button" aria-label="Notifikasi">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <span class="svd-dot"></span>
+      </button>
+
+      <div class="svd-avatar" id="avatarBtn" role="button" tabindex="0" aria-label="Menu akun">MT</div>
+    </div>
+  </div>
+</header>
+
+<!-- ══ Main ══ -->
+<main class="svd-container">
+
+  <!-- Page head -->
+  <div class="svd-page-head">
+    <a class="svd-back" href="#">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 12H5M11 6l-6 6 6 6"/>
+      </svg>
+      Kembali ke Permohonan
+    </a>
+    <h1 class="svd-page-title">Ajukan Surat Baru</h1>
+    <p class="svd-page-sub">Ikuti langkah-langkah di bawah ini. Proses pengisian hanya butuh sekitar 3 menit, dan Anda dapat memantau statusnya setelah dikirim.</p>
+  </div>
+
+  <!-- Wizard -->
+  <div class="svd-layout" id="wizard">
+
+    <!-- ── Step sidebar ── -->
+    <aside class="svd-steps" aria-label="Langkah pengajuan">
+      <button class="svd-step active" data-step="1" type="button">
+        <span class="svd-step-num">1</span>
+        <span class="svd-step-body">
+          <span class="svd-step-label">Jenis Surat</span>
+          <span class="svd-step-hint">Pilih surat yang dibutuhkan</span>
+        </span>
+      </button>
+      <button class="svd-step" data-step="2" type="button">
+        <span class="svd-step-num">2</span>
+        <span class="svd-step-body">
+          <span class="svd-step-label">Detail Permohonan</span>
+          <span class="svd-step-hint">Keperluan & kontak</span>
+        </span>
+      </button>
+      <button class="svd-step" data-step="3" type="button">
+        <span class="svd-step-num">3</span>
+        <span class="svd-step-body">
+          <span class="svd-step-label">Lampiran</span>
+          <span class="svd-step-hint">Dokumen pendukung</span>
+        </span>
+      </button>
+      <button class="svd-step" data-step="4" type="button">
+        <span class="svd-step-num">4</span>
+        <span class="svd-step-body">
+          <span class="svd-step-label">Tinjau & Kirim</span>
+          <span class="svd-step-hint">Periksa sebelum kirim</span>
+        </span>
+      </button>
+    </aside>
+
+    <!-- ── Form card ── -->
+    <form class="svd-card" id="ajukanForm" novalidate>
+
+      <div class="svd-card-body" id="formBody">
+
+        <!-- ═══ STEP 1 — Jenis Surat ═══ -->
+        <div class="svd-form-step active" data-step="1">
+          <div class="svd-form-head">
+            <h2 class="svd-form-step-title">Pilih jenis surat</h2>
+            <p class="svd-form-step-desc">Tentukan surat apa yang ingin Anda ajukan. Pastikan jenis surat sesuai dengan keperluan Anda.</p>
+          </div>
+
+          <div class="svd-radio-list">
+            <label class="svd-radio">
+              <input type="radio" name="letterType" value="aktif" required checked>
+              <span class="svd-radio-check"></span>
+              <span class="svd-radio-ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <path d="M14 2v6h6M9 13h6M9 17h4"/>
+                </svg>
+              </span>
+              <span class="svd-radio-body">
+                <span class="svd-radio-title">Surat Aktif Kuliah</span>
+                <span class="svd-radio-desc">Menerangkan bahwa Anda masih aktif sebagai mahasiswa. Digunakan untuk beasiswa, bank, atau instansi eksternal.</span>
+              </span>
+            </label>
+
+            <label class="svd-radio">
+              <input type="radio" name="letterType" value="skl">
+              <span class="svd-radio-check"></span>
+              <span class="svd-radio-ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/>
+                </svg>
+              </span>
+              <span class="svd-radio-body">
+                <span class="svd-radio-title">Surat Keterangan Lulus (SKL)</span>
+                <span class="svd-radio-desc">Surat sementara untuk mahasiswa yang telah menyelesaikan studi namun ijazah belum terbit. Cocok untuk melamar kerja.</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- ═══ STEP 2 — Detail Permohonan ═══ -->
+        <div class="svd-form-step" data-step="2">
+          <div class="svd-form-head">
+            <h2 class="svd-form-step-title">Detail permohonan</h2>
+            <p class="svd-form-step-desc">Berikan informasi yang jelas agar admin dapat memproses permohonan Anda dengan cepat dan tepat.</p>
+          </div>
+
+          <div class="svd-field">
+            <label class="svd-label" for="purpose">Keperluan pengajuan<span class="req">*</span></label>
+            <input class="svd-input" type="text" id="purpose" name="purpose" placeholder="Contoh: Pengajuan beasiswa Bank Indonesia 2025" required>
+            <p class="svd-err-msg">Mohon isi keperluan pengajuan.</p>
+          </div>
+
+          <div class="svd-field">
+            <label class="svd-label" for="instansi">Ditujukan kepada / instansi penerima<span class="req">*</span></label>
+            <input class="svd-input" type="text" id="instansi" name="instansi" placeholder="Contoh: Bank Indonesia Cabang Jakarta" required>
+            <p class="svd-err-msg">Mohon isi instansi penerima surat.</p>
+            <p class="svd-hint">Nama instansi ini akan dicantumkan pada bagian perihal surat.</p>
+          </div>
+
+          <div class="svd-field">
+            <label class="svd-label" for="deadline">Batas waktu (opsional)</label>
+            <input class="svd-input" type="date" id="deadline" name="deadline">
+            <p class="svd-hint">Kosongkan jika tidak ada tenggat tertentu.</p>
+          </div>
+
+          <div class="svd-field">
+            <label class="svd-label" for="contact">Nomor WhatsApp aktif<span class="req">*</span></label>
+            <input class="svd-input" type="tel" id="contact" name="contact" placeholder="0812-3456-7890" inputmode="tel" required>
+            <p class="svd-err-msg">Mohon isi nomor yang dapat dihubungi.</p>
+          </div>
+
+          <div class="svd-field">
+            <label class="svd-label" for="notes">Catatan tambahan (opsional)</label>
+            <textarea class="svd-textarea" id="notes" name="notes" placeholder="Tuliskan informasi tambahan bila diperlukan, misalnya format khusus yang diminta instansi."></textarea>
+          </div>
+        </div>
+
+        <!-- ═══ STEP 3 — Lampiran ═══ -->
+        <div class="svd-form-step" data-step="3">
+          <div class="svd-form-head">
+            <h2 class="svd-form-step-title">Lampiran dokumen</h2>
+            <p class="svd-form-step-desc">Unggah dokumen pendukung yang diperlukan. Untuk Surat Keterangan Lulus, KHS/transkrip wajib dilampirkan.</p>
+          </div>
+
+          <label class="svd-drop" id="dropzone" for="fileInput">
+            <span class="svd-drop-ico">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <path d="M7 10l5-5 5 5M12 5v13"/>
+              </svg>
+            </span>
+            <span class="svd-drop-title"><em>Pilih file</em> atau tarik ke sini</span>
+            <span class="svd-drop-hint">PDF, JPG, atau PNG — maks 5 MB per file</span>
+            <input type="file" id="fileInput" multiple accept=".pdf,.jpg,.jpeg,.png" style="display:none">
+          </label>
+
+          <div class="svd-files" id="fileList"></div>
+        </div>
+
+        <!-- ═══ STEP 4 — Tinjau ═══ -->
+        <div class="svd-form-step" data-step="4">
+          <div class="svd-form-head">
+            <h2 class="svd-form-step-title">Tinjau & kirim</h2>
+            <p class="svd-form-step-desc">Periksa kembali data di bawah ini. Setelah dikirim, permohonan akan masuk ke antrian admin akademik.</p>
+          </div>
+
+          <div class="svd-review" id="reviewBox"></div>
+
+          <div class="svd-notice" style="margin-top:20px">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/>
+            </svg>
+            <span>Dengan mengirim, Anda menyatakan bahwa informasi yang diisi adalah <strong>benar dan dapat dipertanggungjawabkan</strong>. Estimasi proses: <strong>1–2 hari kerja</strong>.</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Success screen -->
+      <div class="svd-success" id="successScreen">
+        <div class="svd-success-art">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 6L9 17l-5-5"/>
+          </svg>
+        </div>
+        <h2>Permohonan terkirim</h2>
+        <p>Terima kasih! Permohonan Anda sudah kami terima dan sedang masuk ke antrian admin akademik.</p>
+        <div class="svd-success-id">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <path d="M14 2v6h6"/>
+          </svg>
+          <span>Nomor permohonan: <strong id="successId">SVD-2025-0043</strong></span>
+        </div>
+        <div class="svd-success-actions">
+          <a href="#" class="svd-btn svd-btn-outline">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+            </svg>
+            Lihat Permohonan
+          </a>
+          <button type="button" class="svd-btn svd-btn-primary" id="newAgainBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            Ajukan Surat Lain
+          </button>
+        </div>
+      </div>
+
+      <!-- Footer bar -->
+      <div class="svd-card-foot" id="cardFoot">
+        <div class="svd-progress-text">Langkah <strong><span id="curStep">1</span> dari 4</strong></div>
+        <div class="svd-actions">
+          <button type="button" class="svd-btn svd-btn-outline" id="backBtn" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 12H5M11 6l-6 6 6 6"/>
+            </svg>
+            Kembali
+          </button>
+          <button type="button" class="svd-btn svd-btn-primary" id="nextBtn">
+            Lanjut
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+    </form>
+  </div>
+</main>
+
+<!-- ══ Mobile bottom nav ══ -->
+<nav class="svd-mobilenav" aria-label="Navigasi utama">
+  <a class="svd-mn" href="#">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>
+    </svg>
+    Beranda
+  </a>
+  <a class="svd-mn" href="#">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+    </svg>
+    Riwayat
+  </a>
+  <a class="svd-mn-fab active" href="#" aria-label="Ajukan surat baru">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+      <path d="M12 5v14M5 12h14"/>
+    </svg>
+  </a>
+  <a class="svd-mn" href="#" id="mnSearch">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/>
+    </svg>
+    Cari
+  </a>
+  <a class="svd-mn" href="#">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
+    </svg>
+    Profil
+  </a>
+</nav>
+
+<!-- ══ Command palette ══ -->
+<div class="svd-cmdk" id="cmdk" role="dialog" aria-modal="true" aria-label="Pencarian cepat">
+  <div class="svd-cmdk-box">
+    <div class="svd-cmdk-input">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/>
+      </svg>
+      <input id="cmdkInput" type="text" placeholder="Cari aksi, halaman, atau dokumen…" autocomplete="off" spellcheck="false">
+      <span class="svd-kbd">ESC</span>
+    </div>
+    <div class="svd-cmdk-list" id="cmdkList" role="listbox"></div>
+    <div class="svd-cmdk-foot">
+      <span><kbd>↑</kbd> <kbd>↓</kbd> navigasi</span>
+      <span><kbd>↵</kbd> pilih</span>
+      <span><kbd>esc</kbd> tutup</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Toasts ══ -->
+<div class="svd-toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const $  = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  /* ─────────────────────────────────────────────
+     THEME
+     ───────────────────────────────────────────── */
+  const root = document.documentElement;
+  const themeBtn = $('#themeBtn');
+  const SUN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const MOON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+  function applyTheme(t) {
+    root.setAttribute('data-theme', t);
+    themeBtn.innerHTML = t === 'dark' ? SUN : MOON;
+    try { localStorage.setItem('svd-theme', t); } catch (e) {}
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('svd-theme'); } catch (e) {}
+  if (!saved) {
+    saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  applyTheme(saved);
+  themeBtn.addEventListener('click', () => {
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    toast(next === 'dark' ? 'Mode gelap aktif' : 'Mode terang aktif', 'info');
+  });
+
+  /* ─────────────────────────────────────────────
+     TOAST
+     ───────────────────────────────────────────── */
+  function toast(message, kind) {
+    const wrap = $('#toasts');
+    if (!wrap) return;
+    const el = document.createElement('div');
+    el.className = 'svd-toast';
+    const iconCls = kind === 'info' ? 'ico info' : 'ico';
+    const icon = kind === 'info'
+      ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 16v-5M12 8h.01"/><circle cx="12" cy="12" r="9"/></svg>'
+      : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+    el.innerHTML = '<span class="' + iconCls + '">' + icon + '</span><span>' + message + '</span>';
+    wrap.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('out');
+      el.addEventListener('animationend', () => el.remove(), { once: true });
+    }, 2500);
+  }
+
+  /* ─────────────────────────────────────────────
+     WIZARD STATE
+     ───────────────────────────────────────────── */
+  const wizard = $('#wizard');
+  const steps = $$('.svd-step');
+  const formSteps = $$('.svd-form-step');
+  const backBtn = $('#backBtn');
+  const nextBtn = $('#nextBtn');
+  const curStepEl = $('#curStep');
+  const cardFoot = $('#cardFoot');
+  const successScreen = $('#successScreen');
+  const formBody = $('#formBody');
+
+  let current = 1;
+  const TOTAL = 4;
+  const formData = {
+    letterType: 'aktif',
+    purpose: '',
+    instansi: '',
+    deadline: '',
+    contact: '',
+    notes: '',
+    files: []
+  };
+
+  function setStep(n) {
+    if (n < 1 || n > TOTAL) return;
+    current = n;
+
+    // Sidebar steps
+    steps.forEach(s => {
+      const num = Number(s.dataset.step);
+      s.classList.toggle('active', num === n);
+      s.classList.toggle('done', num < n);
+    });
+
+    // Form steps
+    formSteps.forEach(fs => {
+      fs.classList.toggle('active', Number(fs.dataset.step) === n);
+    });
+
+    // Footer buttons
+    backBtn.disabled = n === 1;
+    curStepEl.textContent = n;
+
+    if (n === TOTAL) {
+      nextBtn.innerHTML = 'Kirim Permohonan ' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>';
+      renderReview();
+    } else {
+      nextBtn.innerHTML = 'Lanjut ' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+    }
+
+    // Scroll card into view on mobile
+    if (window.innerWidth <= 900) {
+      const top = wizard.getBoundingClientRect().top + window.scrollY - 70;
+      window.scrollTo({ top, behavior: 'smooth' });
+    }
+  }
+
+  /* ─────────────────────────────────────────────
+     VALIDATION
+     ───────────────────────────────────────────── */
+  function validateStep(n) {
+    let ok = true;
+
+    if (n === 2) {
+      const fields = ['purpose', 'instansi', 'contact'];
+      fields.forEach(id => {
+        const el = $('#' + id);
+        el.classList.remove('error');
+        if (!el.value.trim()) {
+          el.classList.add('error');
+          ok = false;
+        }
+      });
+      if (!ok) toast('Mohon lengkapi kolom yang wajib diisi', 'info');
+    }
+
+    return ok;
+  }
+
+  /* ─────────────────────────────────────────────
+     READ FORM INTO STATE
+     ───────────────────────────────────────────── */
+  function syncForm() {
+    const type = $('input[name="letterType"]:checked');
+    formData.letterType = type ? type.value : 'aktif';
+    formData.purpose   = $('#purpose').value.trim();
+    formData.instansi  = $('#instansi').value.trim();
+    formData.deadline  = $('#deadline').value;
+    formData.contact   = $('#contact').value.trim();
+    formData.notes     = $('#notes').value.trim();
+  }
+
+  /* ─────────────────────────────────────────────
+     REVIEW RENDER
+     ───────────────────────────────────────────── */
+  function renderReview() {
+    syncForm();
+
+    const typeLabel = formData.letterType === 'skl'
+      ? 'Surat Keterangan Lulus (SKL)'
+      : 'Surat Aktif Kuliah';
+
+    const deadline = formData.deadline
+      ? new Date(formData.deadline).toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' })
+      : '—';
+
+    const attachmentsHTML = formData.files.length
+      ? '<div class="svd-review-attachments">' +
+          formData.files.map(f =>
+            '<div class="svd-review-attach">' +
+              '<span class="ico">' +
+                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+                  '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>' +
+                '</svg>' +
+              '</span>' +
+              '<span>' + escapeHTML(f.name) + ' · ' + formatSize(f.size) + '</span>' +
+            '</div>'
+          ).join('') +
+        '</div>'
+      : '<div style="font-size:13px;color:var(--text-3)">Tidak ada lampiran</div>';
+
+    const notes = formData.notes
+      ? '<div class="svd-review-row"><span>Catatan</span><span>' + escapeHTML(formData.notes) + '</span></div>'
+      : '';
+
+    $('#reviewBox').innerHTML =
+      '<div class="svd-review-block">' +
+        '<div class="svd-review-head">' +
+          '<div class="svd-review-head-t">Jenis Surat</div>' +
+          '<button type="button" class="svd-review-edit" data-goto="1">Ubah</button>' +
+        '</div>' +
+        '<div class="svd-review-body">' +
+          '<div class="svd-review-row"><span>Jenis</span><span>' + typeLabel + '</span></div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="svd-review-block">' +
+        '<div class="svd-review-head">' +
+          '<div class="svd-review-head-t">Detail Permohonan</div>' +
+          '<button type="button" class="svd-review-edit" data-goto="2">Ubah</button>' +
+        '</div>' +
+        '<div class="svd-review-body">' +
+          '<div class="svd-review-row"><span>Keperluan</span><span>' + (escapeHTML(formData.purpose) || '—') + '</span></div>' +
+          '<div class="svd-review-row"><span>Instansi</span><span>' + (escapeHTML(formData.instansi) || '—') + '</span></div>' +
+          '<div class="svd-review-row"><span>Batas waktu</span><span>' + deadline + '</span></div>' +
+          '<div class="svd-review-row"><span>Kontak</span><span>' + (escapeHTML(formData.contact) || '—') + '</span></div>' +
+          notes +
+        '</div>' +
+      '</div>' +
+
+      '<div class="svd-review-block">' +
+        '<div class="svd-review-head">' +
+          '<div class="svd-review-head-t">Lampiran (' + formData.files.length + ')</div>' +
+          '<button type="button" class="svd-review-edit" data-goto="3">Ubah</button>' +
+        '</div>' +
+        '<div class="svd-review-body">' + attachmentsHTML + '</div>' +
+      '</div>';
+  }
+
+  function escapeHTML(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[c]));
+  }
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+    return (bytes/1024/1024).toFixed(1) + ' MB';
+  }
+
+  // Delegate "Ubah" buttons in review
+  $('#reviewBox').addEventListener('click', e => {
+    const btn = e.target.closest('[data-goto]');
+    if (!btn) return;
+    setStep(Number(btn.dataset.goto));
+  });
+
+  /* ─────────────────────────────────────────────
+     NAVIGATION
+     ───────────────────────────────────────────── */
+  nextBtn.addEventListener('click', () => {
+    if (current === TOTAL) {
+      // SUBMIT
+      submit();
+      return;
+    }
+    if (!validateStep(current)) return;
+    setStep(current + 1);
+  });
+
+  backBtn.addEventListener('click', () => {
+    if (current > 1) setStep(current - 1);
+  });
+
+  steps.forEach(s => {
+    s.addEventListener('click', () => {
+      const n = Number(s.dataset.step);
+      // Allow jumping back freely; forward requires passing validation on current step
+      if (n > current) {
+        if (!validateStep(current)) return;
+      }
+      setStep(n);
+    });
+  });
+
+  /* ─────────────────────────────────────────────
+     FILE UPLOAD
+     ───────────────────────────────────────────── */
+  const dropzone = $('#dropzone');
+  const fileInput = $('#fileInput');
+  const fileListEl = $('#fileList');
+
+  const MAX_SIZE = 5 * 1024 * 1024;
+
+  fileInput.addEventListener('change', () => {
+    addFiles(fileInput.files);
+    fileInput.value = '';
+  });
+
+  ['dragenter', 'dragover'].forEach(evt => {
+    dropzone.addEventListener(evt, e => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach(evt => {
+    dropzone.addEventListener(evt, e => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+    });
+  });
+  dropzone.addEventListener('drop', e => {
+    if (e.dataTransfer && e.dataTransfer.files) {
+      addFiles(e.dataTransfer.files);
+    }
+  });
+
+  function addFiles(list) {
+    const incoming = Array.from(list);
+    incoming.forEach(f => {
+      if (f.size > MAX_SIZE) {
+        toast('File "' + f.name + '" melebihi 5 MB', 'info');
+        return;
+      }
+      formData.files.push({ name: f.name, size: f.size, id: Date.now() + Math.random() });
+    });
+    renderFiles();
+  }
+
+  function renderFiles() {
+    if (!formData.files.length) {
+      fileListEl.innerHTML = '';
+      return;
+    }
+    fileListEl.innerHTML = formData.files.map(f =>
+      '<div class="svd-file" data-id="' + f.id + '">' +
+        '<span class="svd-file-ico">' +
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>' +
+          '</svg>' +
+        '</span>' +
+        '<span class="svd-file-body">' +
+          '<span class="svd-file-name">' + escapeHTML(f.name) + '</span>' +
+          '<span class="svd-file-meta">' + formatSize(f.size) + '</span>' +
+        '</span>' +
+        '<button type="button" class="svd-file-x" aria-label="Hapus file">' +
+          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
+        '</button>' +
+      '</div>'
+    ).join('');
+  }
+
+  fileListEl.addEventListener('click', e => {
+    const btn = e.target.closest('.svd-file-x');
+    if (!btn) return;
+    const row = btn.closest('.svd-file');
+    const id = row.dataset.id;
+    formData.files = formData.files.filter(f => String(f.id) !== String(id));
+    renderFiles();
+  });
+
+  /* ─────────────────────────────────────────────
+     SUBMIT
+     ───────────────────────────────────────────── */
+  function submit() {
+    if (!validateStep(2)) { setStep(2); return; }
+
+    nextBtn.disabled = true;
+    const orig = nextBtn.innerHTML;
+    nextBtn.innerHTML = 'Mengirim…';
+
+    setTimeout(() => {
+      // Random ID
+      const rand = String(Math.floor(Math.random() * 900) + 100);
+      $('#successId').textContent = 'SVD-2025-' + rand;
+
+      formBody.style.display = 'none';
+      cardFoot.style.display = 'none';
+      successScreen.classList.add('show');
+      toast('Permohonan berhasil dikirim', 'ok');
+    }, 900);
+  }
+
+  /* ─────────────────────────────────────────────
+     SUCCESS ACTIONS
+     ───────────────────────────────────────────── */
+  $('#newAgainBtn').addEventListener('click', () => {
+    // Reset everything
+    formData.files = [];
+    formData.purpose = '';
+    formData.instansi = '';
+    formData.deadline = '';
+    formData.contact = '';
+    formData.notes = '';
+    formData.letterType = 'aktif';
+    $('#ajukanForm').reset();
+    renderFiles();
+
+    // Reset UI
+    successScreen.classList.remove('show');
+    formBody.style.display = '';
+    cardFoot.style.display = '';
+    nextBtn.disabled = false;
+    setStep(1);
+  });
+
+  /* ─────────────────────────────────────────────
+     COMMAND PALETTE
+     ───────────────────────────────────────────── */
+  const COMMANDS = [
+    { icon: 'plus',   label: 'Mulai pengajuan baru',      hint: 'Aksi',     run: () => { $('#newAgainBtn').click(); } },
+    { icon: 'list',   label: 'Lihat daftar permohonan',   hint: 'Halaman',  run: () => toast('Membuka daftar permohonan…', 'info') },
+    { icon: 'home',   label: 'Kembali ke Dashboard',      hint: 'Halaman',  run: () => toast('Membuka dashboard…', 'info') },
+    { icon: 'help',   label: 'Buka panduan pengajuan',    hint: 'Bantuan',  run: () => toast('Membuka panduan…', 'info') },
+    { icon: 'theme',  label: 'Ganti tema terang / gelap', hint: 'Tampilan', run: () => themeBtn.click() },
+    { icon: 'out',    label: 'Keluar dari akun',          hint: 'Akun',     run: () => toast('Sesi diakhiri (demo)', 'info') }
+  ];
+  const ICONS = {
+    plus:  '<path d="M12 5v14M5 12h14"/>',
+    list:  '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    home:  '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
+    help:  '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4"/><path d="M12 17.5h.01"/>',
+    theme: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+    out:   '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>'
+  };
+
+  const cmdk = $('#cmdk');
+  const cmdkInput = $('#cmdkInput');
+  const cmdkList = $('#cmdkList');
+  let filtered = COMMANDS.slice();
+  let selected = 0;
+
+  function renderCmdk() {
+    if (!filtered.length) {
+      cmdkList.innerHTML = '<div class="svd-cmdk-empty">Tidak ada hasil</div>';
+      return;
+    }
+    cmdkList.innerHTML = filtered.map((c, i) => {
+      const ico = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + ICONS[c.icon] + '</svg>';
+      return '<div class="svd-cmdk-item" role="option" data-i="' + i + '" aria-selected="' + (i === selected) + '">' +
+             '<span class="ico">' + ico + '</span>' +
+             '<span>' + c.label + '</span>' +
+             '<span class="hint">' + c.hint + '</span>' +
+             '</div>';
+    }).join('');
+  }
+
+  function openCmdk() {
+    cmdk.classList.add('open');
+    cmdkInput.value = '';
+    filtered = COMMANDS.slice();
+    selected = 0;
+    renderCmdk();
+    setTimeout(() => cmdkInput.focus(), 30);
+  }
+  function closeCmdk() { cmdk.classList.remove('open'); }
+  function runSelected() {
+    const cmd = filtered[selected];
+    if (!cmd) return;
+    closeCmdk();
+    setTimeout(cmd.run, 120);
+  }
+
+  $('#searchBtn')?.addEventListener('click', openCmdk);
+  $('#mnSearch')?.addEventListener('click', e => { e.preventDefault(); openCmdk(); });
+  cmdk.addEventListener('click', e => { if (e.target === cmdk) closeCmdk(); });
+
+  cmdkInput.addEventListener('input', () => {
+    const q = cmdkInput.value.toLowerCase();
+    filtered = q ? COMMANDS.filter(c => c.label.toLowerCase().includes(q)) : COMMANDS.slice();
+    selected = 0;
+    renderCmdk();
+  });
+  cmdkList.addEventListener('mousemove', e => {
+    const item = e.target.closest('.svd-cmdk-item');
+    if (!item) return;
+    const i = Number(item.dataset.i);
+    if (i !== selected) { selected = i; renderCmdk(); }
+  });
+  cmdkList.addEventListener('click', e => {
+    const item = e.target.closest('.svd-cmdk-item');
+    if (!item) return;
+    selected = Number(item.dataset.i);
+    runSelected();
+  });
+
+  document.addEventListener('keydown', e => {
+    const isOpen = cmdk.classList.contains('open');
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      isOpen ? closeCmdk() : openCmdk();
+      return;
+    }
+    if (!isOpen) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeCmdk(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); selected = (selected + 1) % Math.max(1, filtered.length); renderCmdk(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); selected = (selected - 1 + filtered.length) % Math.max(1, filtered.length); renderCmdk(); }
+    else if (e.key === 'Enter') { e.preventDefault(); runSelected(); }
+  });
+
+  /* ─────────────────────────────────────────────
+     HEADER ACTIONS
+     ───────────────────────────────────────────── */
+  $('#bellBtn')?.addEventListener('click', () => toast('Tidak ada notifikasi baru', 'info'));
+  $('#avatarBtn')?.addEventListener('click', () => toast('Menu akun segera hadir', 'info'));
+
+  /* ─────────────────────────────────────────────
+     INIT
+     ───────────────────────────────────────────── */
+  setStep(1);
+
+  // Entrance animation
+  $$('.svd-page-head, .svd-steps, .svd-card').forEach((el, i) => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(6px)';
+    el.style.transition = 'opacity .5s cubic-bezier(.22,1,.36,1) ' + (i * .09) + 's, transform .5s cubic-bezier(.22,1,.36,1) ' + (i * .09) + 's';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      el.style.opacity = '';
+      el.style.transform = '';
+    }));
+  });
+
+})();
+</script>
+</body>
+</html>

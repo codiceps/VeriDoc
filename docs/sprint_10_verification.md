@@ -555,3 +555,199 @@ Karena g2 mendarat di tab Profil (bukan Beranda), tidak ada perbaikan tambahan y
 ### Yang masih menunggu
 
 Uji deep link dengan skema **`veridoc://`** langsung di perangkat (mis. `adb shell am start -a android.intent.action.VIEW -d "veridoc://pengajuan"`) baru bisa dilakukan pada build standalone/APK — **menunggu Sprint 13**. Sampai itu dijalankan, perilaku deep link pada APK belum terbukti.
+
+---
+
+# Task 10.3 — Layar profil mahasiswa
+
+Branch: `feature/android-mobile`. Tidak ada perubahan backend, Docker, frontend web, maupun `client.ts`. Tidak ada dependency baru (`expo-constants` sudah terpasang: `~58.0.14`, installed `58.0.14`).
+
+## 10.3.1 Temuan Langkah 1
+
+**Field `GET /api/auth/me`** — `backend/src/controllers/authController.js`:
+```js
+const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+return success(res, { user: sanitizeUser(user) });   // sanitizeUser membuang `password`
+```
+`model User` (`backend/prisma/schema.prisma`): `id, email, name, password, role, token_version, created_at, updated_at`. **Tidak ada `nim` dan `program_studi`.**
+
+SELECT read-only akun uji (PG15 Docker, tanpa mengubah data) sebagai pembanding tampilan:
+
+```text
+$ docker exec sivaliddoc-db psql -U postgres -d sivaliddoc -c "SELECT name, email, role FROM users WHERE role = 'mahasiswa' ORDER BY email;"
+        name        |        email        |   role    
+--------------------+---------------------+-----------
+ Mahasiswa Dua Test | mahasiswa2@test.com | mahasiswa
+ Mahasiswa Test     | mahasiswa@test.com  | mahasiswa
+(2 rows)
+```
+
+**NIM / program studi tidak tersedia sebagai data profil.** Hasil penelusuran:
+- Tidak ada route profil mahasiswa di `backend/src/routes/`. `grep nim|program_studi` di `backend/src` hanya menemukan `services/signingService.js` (template PDF) dan `validators/applicationValidator.js`.
+- NIM/prodi hanya ada di `documents.data_fields` (JSON per pengajuan) yang diisi mahasiswa di form (`frontend/src/pages/CreateApplication.jsx`) dan ditampilkan per dokumen (`ApplicationList.jsx`, `DashboardBAAK.jsx`). Nilainya bisa berbeda antar pengajuan → bukan sumber data profil.
+- Web tidak punya halaman profil; `DashboardMahasiswa.jsx` tidak membaca NIM/prodi dari user.
+
+**Versi aplikasi:** `expo-constants` terpasang sejak template; `app.json` → `expo.version = "1.0.0"`.
+
+## 10.3.2 Keputusan & perubahan
+
+- Profil menampilkan **hanya** field yang benar-benar ada: Nama (`user.name`), Email (`user.email`), Role (dipetakan `mahasiswa` → "Mahasiswa"). Nilai kosong tampil `-`. Tidak menampilkan `id`, `token_version`, `created_at`, `updated_at`.
+- **NIM & program studi tidak ditampilkan** (tidak ada sumber di model `User`/`/auth/me`). Dicatat di Isu Terbuka sebagai keputusan yang menunggu, termasuk opsi menambah kolom/endpoint profil di backend.
+- Tombol **Keluar dipindah dari Beranda ke Profil**, dengan dialog `Alert.alert('Keluar dari akun?', 'Anda akan keluar dari sesi ini.', [Batal, Keluar])`. Beranda kini hanya sapaan `Halo, <nama>` + email.
+- Versi aplikasi di bagian bawah dari `Constants.expoConfig?.version`.
+- Pull-to-refresh memakai `refreshUser()` baru di `AuthContext` (diff terpisah di §10.3.3).
+
+| File | Aksi |
+|---|---|
+| `mobile/src/app/(tabs)/profil.tsx` | ditulis ulang: data user, error refresh, dialog Keluar, versi, `RefreshControl` |
+| `mobile/src/app/(tabs)/index.tsx` | tombol/state logout dihapus; jadi sapaan nama + email |
+| `mobile/src/auth/AuthContext.tsx` | + `refreshUser()` dan tipenya (diff §10.3.3) |
+| `mobile/README.md` | rute Profil, sumber data, pull-to-refresh |
+
+**Perilaku yang dijaga**
+1. `refreshUser()` **tidak** mengubah `status` (tetap `authenticated`), hanya `setUser` — root layout early-return pada `loading` tidak terpicu.
+2. Guard unmount: `mountedRef` di provider; `setUser`/`resetToGuest` hanya dipanggil bila masih mounted.
+3. Bila `me()` sukses tetapi `role !== 'mahasiswa'`: `clearTokens()` + `resetToGuest()` (sama seperti bootstrap), lalu melempar `MOBILE_ROLE_ERROR_MESSAGE`.
+4. Pull-to-refresh ganda dicegah `refreshInFlightRef` (pemicu kedua diabaikan); pesan error dihapus saat refresh berikutnya berhasil.
+5. Double tap Keluar dicegah `logoutInFlightRef` + tombol `disabled` + spinner; dialog hanya memanggil logout sekali.
+6. Refresh gagal karena jaringan → pesan `Tidak dapat terhubung ke server. Periksa koneksi Anda.`, sesi tidak dihapus. Ditolak server (401 setelah refresh gagal) → `sessionExpiredHandler` AuthContext yang menangani, Profil tidak menambah pesan. Error lain → pesan generik.
+
+## 10.3.3 Diff `mobile/src/auth/AuthContext.tsx` (terpisah)
+
+Hanya penambahan `refreshUser` + tipenya + `mountedRef` pendukung; alur bootstrap/login/logout tidak berubah.
+
+```diff
+diff --git a/mobile/src/auth/AuthContext.tsx b/mobile/src/auth/AuthContext.tsx
+index cc7db8a..03e2ad7 100644
+--- a/mobile/src/auth/AuthContext.tsx
++++ b/mobile/src/auth/AuthContext.tsx
+@@ -1,4 +1,4 @@
+-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
++import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+ 
+ import { refreshAccessToken, setSessionExpiredHandler } from '@/api/client';
+ import { login as apiLogin, logout as apiLogout, me, type User } from '@/api/auth';
+@@ -21,6 +21,8 @@ export type AuthContextValue = {
+   login: (email: string, password: string) => Promise<void>;
+   logout: () => Promise<void>;
+   retryBootstrap: () => void;
++  /** Muat ulang data user tanpa mengubah status auth (dipakai pull-to-refresh). */
++  refreshUser: () => Promise<void>;
+ };
+ 
+ const AuthContext = createContext<AuthContextValue | null>(null);
+@@ -29,6 +31,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
+   const [status, setStatus] = useState<AuthStatus>('loading');
+   const [user, setUser] = useState<User | null>(null);
+   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
++  const mountedRef = useRef(true);
+ 
+   const resetToGuest = useCallback(() => {
+     setUser(null);
+@@ -88,6 +91,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
+     }
+   }, [resetToGuest]);
+ 
++  useEffect(() => {
++    mountedRef.current = true;
++    return () => {
++      mountedRef.current = false;
++    };
++  }, []);
++
+   useEffect(() => {
+     // Ditunda satu tick: bootstrap melakukan setState, dan effect tidak boleh
+     // memicu setState secara sinkron.
+@@ -130,6 +140,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
+     resetToGuest();
+   }, [resetToGuest]);
+ 
++  /**
++   * Pull-to-refresh profil: hanya memperbarui `user`, TIDAK menyentuh `status`
++   * (status "loading" akan melepas navigator karena root layout early-return).
++   */
++  const refreshUser = useCallback(async () => {
++    const currentUser = await me();
++
++    if (!mountedRef.current) return;
++
++    if (currentUser.role !== 'mahasiswa') {
++      await clearTokens();
++      if (mountedRef.current) resetToGuest();
++      throw new Error(MOBILE_ROLE_ERROR_MESSAGE);
++    }
++
++    setUser(currentUser);
++  }, [resetToGuest]);
++
+   const value = useMemo<AuthContextValue>(
+     () => ({
+       status,
+@@ -140,8 +168,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
+       retryBootstrap: () => {
+         void bootstrap();
+       },
++      refreshUser,
+     }),
+-    [status, user, bootstrapError, login, logout, bootstrap],
++    [status, user, bootstrapError, login, logout, bootstrap, refreshUser],
+   );
+ 
+   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+```
+
+## 10.3.4 Pemeriksaan statis & bundling
+
+```text
+$ cd mobile && npx tsc --noEmit
+npm notice run mobile@1.0.0 npx
+npm notice run tsc --noEmit
+exit=0
+
+$ cd mobile && npx expo lint        # npx eslint .
+npm notice run mobile@1.0.0 npx
+npm notice run eslint .
+exit=0
+```
+
+```text
+$ cd mobile && npx expo export --platform android
+env: load .env
+env: export EXPO_PUBLIC_API_URL
+Using src/app as the root directory for Expo Router.
+React Compiler enabled
+Starting Metro Bundler
+...
+_expo/static/js/android/entry-e7fc247d3ba4fb08d1f888ff526898ba.hbc (3.4MB)
+› Files (1):
+metadata.json (3.1KB)
+Exported: dist
+exit=0
+```
+
+## 10.3.5 Panduan uji HP (Expo Go) — BELUM DIJALANKAN
+
+Panduan untuk pemilik proyek; **belum ada hasil HP yang diklaim** di dokumen ini. Hasil ditambahkan setelah dijalankan.
+
+Pembanding data (dari SELECT di §10.3.1): akun `mahasiswa@test.com` → Nama `Mahasiswa Test`, Email `mahasiswa@test.com`, Role tampil `Mahasiswa`. Akun `mahasiswa2@test.com` → Nama `Mahasiswa Dua Test`.
+
+| # | Langkah | Hasil yang diharapkan |
+|---|---|---|
+| 1 | Login, buka tab **Profil** | Nama, Email, Role ("Mahasiswa") sama dengan data DB di §10.3.1; tidak ada id/token_version |
+| 2 | Amati bagian bawah | `VeriDoc Mahasiswa v1.0.0` |
+| 3 | (Bila ada akun dengan nama kosong) | Nilai tampil `-`, bukan `null`/`undefined` (kode memakai fallback `-`) |
+| 4 | Ketuk **Keluar** lalu pilih **Batal** | Dialog "Keluar dari akun?" muncul; setelah Batal tetap di Profil dan masih login |
+| 5 | Ketuk **Keluar** lalu pilih **Keluar** | Kembali ke layar Masuk; tab bar hilang; buka paksa → tetap di Masuk |
+| 6 | Tarik ke bawah pada Profil (jaringan normal) | Indikator refresh muncul, data user dimuat ulang, tidak ada pesan error |
+| 7 | Matikan jaringan, tarik ke bawah | Muncul `Tidak dapat terhubung ke server. Periksa koneksi Anda.`; tetap login (tab masih bisa dibuka); nyalakan jaringan lalu tarik lagi → pesan error hilang |
+| 8 | Tarik ke bawah 2x cepat | Hanya satu request `GET /auth/me` (pemicu kedua diabaikan) |
+
+## 10.3.6 Isu Terbuka (Task 10.3)
+
+1. **NIM & program studi belum ada di profil — keputusan menunggu.** Tidak ada kolom `nim`/`program_studi` pada `model User` maupun field di `GET /auth/me`; data NIM/prodi hanya ada di `documents.data_fields` per pengajuan. Opsi yang perlu dibahas: (a) menambah kolom profil di `users` + endpoint profil, (b) endpoint turunan yang mengambil dari pengajuan terakhir, (c) tetap tidak ditampilkan. Task ini **tidak** mengubah backend.
+2. **Label role** dipetakan di klien (`mahasiswa` → "Mahasiswa"); role lain menampilkan `-`. Aplikasi mobile memang hanya untuk mahasiswa (backend menolak 403).
+3. **Pesan error refresh hanya muncul di layar Profil** (belum ada komponen `ErrorView`/`OfflineBanner` umum — dijadwalkan Task 10.4).
+4. **Pull-to-refresh tidak memuat data lain** (hanya `GET /auth/me`), karena belum ada data profil tambahan.
+5. **Versi aplikasi** diambil dari `Constants.expoConfig.version`; `versionCode`/build number belum ditampilkan.
+6. **Uji HP (termasuk dialog Batal, refresh offline, dan double-refresh) belum dijalankan**; hasil menunggu laporan pengguna.
+7. **`npm audit`** moderate vulnerabilities dari dependency template Expo (isu lama).

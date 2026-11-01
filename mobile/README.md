@@ -90,8 +90,9 @@ mobile/
 | URL | Layar |
 |---|---|
 | `/login` | layar masuk (email + password, toggle tampil, validasi klien, indikator saat request) |
-| `/` | Beranda (nama, email, tombol Keluar; konten asli menyusul) |
-| `/pengajuan`, `/notifikasi`, `/profil` | tab placeholder "Segera hadir" |
+| `/` | Beranda: sapaan nama + email (konten asli menyusul) |
+| `/pengajuan`, `/notifikasi` | tab placeholder "Segera hadir" |
+| `/profil` | Profil: Nama, Email, Role, versi aplikasi, tombol **Keluar** (dengan dialog konfirmasi), pull-to-refresh |
 | `/dev` | layar uji API, hanya build development |
 
 Guard ada di `src/app/_layout.tsx` memakai `Stack.Protected` (`expo-router` 58). Layar dengan guard `false` tetap terdaftar di navigator tetapi merender `<Redirect href={redirectTo}>`, sehingga deep link ke rute terproteksi dialihkan ke `redirectTo`. Back Android dari tab pertama menutup aplikasi karena root stack hanya berisi satu grup aktif.
@@ -99,6 +100,8 @@ Guard ada di `src/app/_layout.tsx` memakai `Stack.Protected` (`expo-router` 58).
 **Aturan `redirectTo`:** `redirectTo` pada `Stack.Protected` harus menunjuk ke rute yang **TIDAK** ikut terblokir oleh guard yang sama; jika tidak, terjadi loop (`Maximum update depth exceeded`). Contoh benar: guard `(auth)` (aktif saat authenticated) → `redirectTo="/"` (di `(tabs)` yang sedang aktif); guard `(tabs)` (aktif saat unauthenticated) → `redirectTo="/login"` (di `(auth)` yang sedang aktif).
 
 Catatan: tipe rute (`typedRoutes`) dihasilkan di `.expo/types` (gitignored). Jalankan `npx expo start` atau `npx expo export` sekali sebelum `npx tsc --noEmit` pada clone baru.
+
+Profil memakai data dari `GET /auth/me` (`name`, `email`, `role`) dan `Constants.expoConfig.version`. NIM/program studi belum ditampilkan karena tidak ada di model `User`/`/auth/me`. Pull-to-refresh memanggil `refreshUser()` di `AuthContext` — hanya memperbarui `user`, tidak mengubah `status` — dan bila gagal karena jaringan hanya menampilkan pesan tanpa menghapus sesi.
 
 Sesi disimpan lewat `AuthContext` (`src/auth/AuthContext.tsx`):
 

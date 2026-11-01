@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { refreshAccessToken, setSessionExpiredHandler } from '@/api/client';
 import { login as apiLogin, logout as apiLogout, me, type User } from '@/api/auth';
@@ -21,6 +21,8 @@ export type AuthContextValue = {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   retryBootstrap: () => void;
+  /** Muat ulang data user tanpa mengubah status auth (dipakai pull-to-refresh). */
+  refreshUser: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -29,6 +31,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<User | null>(null);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
 
   const resetToGuest = useCallback(() => {
     setUser(null);
@@ -89,6 +92,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [resetToGuest]);
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     // Ditunda satu tick: bootstrap melakukan setState, dan effect tidak boleh
     // memicu setState secara sinkron.
     const timer = setTimeout(() => {
@@ -130,6 +140,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     resetToGuest();
   }, [resetToGuest]);
 
+  /**
+   * Pull-to-refresh profil: hanya memperbarui `user`, TIDAK menyentuh `status`
+   * (status "loading" akan melepas navigator karena root layout early-return).
+   */
+  const refreshUser = useCallback(async () => {
+    const currentUser = await me();
+
+    if (!mountedRef.current) return;
+
+    if (currentUser.role !== 'mahasiswa') {
+      await clearTokens();
+      if (mountedRef.current) resetToGuest();
+      throw new Error(MOBILE_ROLE_ERROR_MESSAGE);
+    }
+
+    setUser(currentUser);
+  }, [resetToGuest]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -140,8 +168,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       retryBootstrap: () => {
         void bootstrap();
       },
+      refreshUser,
     }),
-    [status, user, bootstrapError, login, logout, bootstrap],
+    [status, user, bootstrapError, login, logout, bootstrap, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

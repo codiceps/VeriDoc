@@ -767,3 +767,136 @@ Hasil: **langkah 1–8 semuanya sesuai harapan**, yaitu:
 | 6 | Pull-to-refresh (jaringan normal) | Normal, data dimuat ulang |
 | 7 | Pull-to-refresh offline | Pesan tampil dan tetap login |
 | 8 | Tarik dua kali cepat | Hanya satu request |
+
+---
+
+# Task 10.4 — Komponen state umum (loading, error, kosong, offline)
+
+Branch: `feature/android-mobile`. Tidak ada perubahan backend, Docker, frontend web, `AuthContext`, `client.ts`, maupun route guard.
+
+## 10.4.1 Rencana yang disetujui (dengan koreksi reviewer)
+
+- Tema terpusat `src/constants/theme.ts` (warna, spasi, radius, tipografi) — nilai diambil dari tampilan yang sudah ada agar tidak ada perubahan visual yang tidak perlu; tanpa dark mode.
+- Komponen baru: `LoadingView`, `ErrorView` (pesan + "Coba lagi"), `EmptyView` (ikon Ionicons + pesan), `OfflineBanner`.
+- `SessionLoadingView`/`SessionErrorView` menjadi **pembungkus tipis** di atas `LoadingView`/`ErrorView` (satu implementasi, tanpa duplikasi); perilaku bootstrap tidak berubah.
+- **OfflineBanner** hanya di grup `(tabs)`; deteksi memakai `NetInfo` dengan properti **`isConnected` saja** (bukan `isInternetReachable`, karena di Wi-Fi tanpa internet — backend di LAN — hasilnya bisa salah). Teks banner: **"Tidak ada koneksi. Beberapa fitur tidak dapat digunakan."** (koreksi reviewer).
+- `mapApiError(error): string` di `src/utils/apiError.ts`; `mapLoginError` tetap dipertahankan untuk login.
+- Penggantian warna/spasi hardcode hanya di file yang disentuh task ini: Profil, `(tabs)/_layout.tsx`, `dev.tsx`, `SessionStateViews.tsx`.
+- Bagian **"Komponen state"** di layar `/dev`: contoh LoadingView, ErrorView (hitung tekan "Coba lagi"), EmptyView, dan pratinjau OfflineBanner.
+- Dependensi: `@react-native-community/netinfo` via `npx expo install`; `npx expo install --check` → `Dependencies are up to date` (exit 0).
+
+## 10.4.2 File yang dibuat / diubah
+
+| File | Aksi |
+|---|---|
+| `mobile/src/constants/theme.ts` | baru: `colors`, `spacing`, `radius`, `typography` |
+| `mobile/src/components/LoadingView.tsx` | baru |
+| `mobile/src/components/ErrorView.tsx` | baru |
+| `mobile/src/components/EmptyView.tsx` | baru |
+| `mobile/src/components/OfflineBanner.tsx` | baru (NetInfo `isConnected` + `useSafeAreaInsets`) |
+| `mobile/src/components/SessionStateViews.tsx` | diubah menjadi pembungkus tipis komponen baru |
+| `mobile/src/utils/apiError.ts` | + `mapApiError` + konstanta pesan (401/403/404/400-422/5xx) |
+| `mobile/src/app/(tabs)/_layout.tsx` | + `<OfflineBanner />` di atas `<Tabs>`; warna via tema |
+| `mobile/src/app/(tabs)/profil.tsx` | pesan error pull-to-refresh memakai `mapApiError`; warna/spasi via tema |
+| `mobile/src/app/dev.tsx` | + bagian "Komponen state" (contoh 4 komponen + pratinjau banner) |
+| `mobile/package.json` (+lock) | + `@react-native-community/netinfo` |
+| `mobile/README.md` | bagian "Komponen state & tema" |
+
+Tidak diubah: `AuthContext.tsx`, `client.ts`, `_layout.tsx` root (guard), backend, Docker, web.
+
+## 10.4.3 Penempatan OfflineBanner
+
+`OfflineBanner` dirender di `src/app/(tabs)/_layout.tsx` **sebelum** `<Tabs>` di dalam fragment:
+
+```tsx
+<>
+  <OfflineBanner />
+  <Tabs ...>...</Tabs>
+</>
+```
+
+Karena itu banner berada **di atas seluruh area tab** (bukan menutupi konten tab). Safe area atas ditangani di dalam komponen dengan `useSafeAreaInsets()` — `paddingTop: insets.top + spacing.sm` — sehingga teks tidak tertimpa status bar. Banner hanya tampil saat `isConnected === false`; nilai `null` (hasil awal NetInfo) tidak menampilkan banner. Login tidak memakai banner karena tidak berada di grup `(tabs)`.
+
+## 10.4.4 `mapApiError`
+
+Aturan: tanpa respons (jaringan mati/timeout: `ECONNABORTED`, `ETIMEDOUT`, `ERR_NETWORK`) → pesan koneksi; 401 → sesi berakhir; 403 → pesan server bila string ≤120 karakter, selain itu "Anda tidak memiliki izin untuk aksi ini."; 404 → "Data tidak ditemukan."; 400/422 → pesan server bila layak, selain itu "Data yang dikirim tidak valid."; ≥500 → "Server sedang bermasalah. Coba lagi nanti."; sisanya → pesan generik. Tidak ada stack trace atau pesan mentah axios yang lolos.
+
+**Uji headless (harness Node, `run-mapapierror.js` di luar repo; modul TS dikompilasi apa adanya):**
+
+```text
+$ node run-mapapierror.js
+[mapApiError] tanpa respons (jaringan mati) -> "Tidak dapat terhubung ke server. Periksa koneksi Anda."
+[mapApiError] ECONNABORTED (timeout) -> "Tidak dapat terhubung ke server. Periksa koneksi Anda."
+[mapApiError] ETIMEDOUT -> "Tidak dapat terhubung ke server. Periksa koneksi Anda."
+[mapApiError] 401 -> "Sesi Anda telah berakhir. Silakan masuk kembali."
+[mapApiError] 403 dengan message -> "Aplikasi mobile hanya untuk akun Mahasiswa."
+[mapApiError] 403 tanpa message -> "Anda tidak memiliki izin untuk aksi ini."
+[mapApiError] 404 -> "Data tidak ditemukan."
+[mapApiError] 422 dengan message server -> "Jenis surat wajib diisi"
+[mapApiError] 400 tanpa message -> "Data yang dikirim tidak valid."
+[mapApiError] 500 -> "Server sedang bermasalah. Coba lagi nanti."
+[mapApiError] 503 dengan message panjang (>120 karakter) -> "Server sedang bermasalah. Coba lagi nanti."
+[mapApiError] error biasa (bukan axios) -> "Terjadi kesalahan. Silakan coba lagi."
+[mapApiError] null -> "Terjadi kesalahan. Silakan coba lagi."
+[mapLoginError] tetap dipertahankan: 401 -> "Email atau password salah"
+EXIT=0
+```
+
+`mapLoginError` tetap dipertahankan untuk layar login (perilaku yang sudah teruji di Task 10.1) — terlihat pada baris terakhir output.
+
+## 10.4.5 Pemeriksaan statis & bundling
+
+```text
+$ cd mobile && npx tsc --noEmit
+npm notice run mobile@1.0.0 npx
+npm notice run tsc --noEmit
+exit=0
+
+$ cd mobile && npx expo lint        # npx eslint .
+npm notice run mobile@1.0.0 npx
+npm notice run eslint .
+exit=0
+```
+
+```text
+$ cd mobile && npx expo export --platform android
+env: load .env
+env: export EXPO_PUBLIC_API_URL
+Using src/app as the root directory for Expo Router.
+React Compiler enabled
+Starting Metro Bundler
+...
+_expo/static/js/android/entry-28c0d0d7c66694f5525a587d4988ccbc.hbc (3.4MB)
+› Files (1):
+metadata.json (3.1KB)
+Exported: dist
+exit=0
+```
+
+## 10.4.6 Panduan uji HP (Expo Go) — BELUM DIJALANKAN
+
+Panduan untuk pemilik proyek; belum ada hasil HP yang diklaim di dokumen ini.
+
+| # | Langkah | Hasil yang diharapkan |
+|---|---|---|
+| 1 | Login, aktifkan **mode pesawat** di tab mana pun | Banner kuning "Tidak ada koneksi. Beberapa fitur tidak dapat digunakan." muncul di atas tab; teks tidak tertimpa status bar |
+| 2 | Matikan mode pesawat | Banner hilang otomatis dalam beberapa detik |
+| 3 | Buka `/dev` → "Komponen state" → **Lihat Loading** | Spinner + teks "Contoh memuat data…" |
+| 4 | `/dev` → **Lihat Error (hitung coba lagi)** lalu tekan tombol "Coba lagi" beberapa kali | Pesan error + tombol; hitungan "Tombol Coba lagi ditekan: Nx" bertambah sesuai tekanan |
+| 5 | `/dev` → **Lihat Empty** | Ikon kotak + "Belum ada data" |
+| 6 | `/dev` → **Nyalakan simulasi offline (banner)** | Pratinjau banner tampil di layar /dev (override lokal; banner sungguhan tetap tergantung NetInfo di grup tabs) |
+| 7 | Masih mode pesawat: tutup paksa lalu buka aplikasi (sesi tersimpan) | Layar "Sesi tidak dapat dimuat" + tombol **Coba lagi** seperti sebelumnya (perilaku bootstrap tidak berubah); banner tabs tidak tampil karena navigator belum dirender |
+| 8 | Matikan mode pesawat, tekan **Coba lagi** | Masuk kembali tanpa login ulang |
+| 9 | Layar login (logout dulu, lalu mode pesawat) | **Tanpa** banner offline (banner hanya di grup tabs) |
+| 10 | Bandingkan Profil, Beranda, login dengan sebelumnya | Tampilan tidak berubah (tema hanya memakai nilai lama) |
+
+## 10.4.7 Isu Terbuka (Task 10.4)
+
+1. **Deteksi offline hanya `isConnected`** (keputusan reviewer): tidak membedakan "terhubung ke Wi-Fi tanpa internet". Konsekuensinya banner bisa hilang saat HP terhubung ke Wi-Fi LAN yang tidak punya jalur internet — namun backend memang di LAN, jadi ini sesuai kebutuhan.
+2. **Pratinjau banner di `/dev` adalah override lokal** (`useState`), bukan mematikan NetInfo sungguhan; uji banner asli tetap lewat mode pesawat (skenario 1–2).
+3. **Banner hanya di grup (tabs)**: layar login dan fase bootstrap/loading tidak menampilkan banner (fase loading bahkan belum merender navigator). Jika nanti diperlukan di semua layar, pindahkan ke root layout.
+4. **ErrorView di `/dev` memakai hitungan lokal**; komponen itu sendiri tidak menyimpan state.
+5. **`mapApiError` belum dipakai semua layar** — baru Profil (pull-to-refresh) dan tersedia untuk layar berikutnya; `mapLoginError` tetap untuk login.
+6. **Warna/spasi di Beranda, login, dan LogView** masih hardcode (tidak disentuh task ini sesuai batasan "terapkan seperlunya").
+7. **`npm audit`** moderate vulnerabilities dari dependency template Expo + transitive (isu lama).
+8. **Uji HP §10.4.6 belum dijalankan**; hasil menunggu laporan pengguna.

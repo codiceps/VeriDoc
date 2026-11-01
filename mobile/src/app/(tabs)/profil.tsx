@@ -12,13 +12,8 @@ import {
 } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
-import {
-  GENERIC_ERROR_MESSAGE,
-  MOBILE_ROLE_ERROR_MESSAGE,
-  NETWORK_ERROR_MESSAGE,
-  isNetworkError,
-  isServerRejection,
-} from '@/utils/apiError';
+import { MOBILE_ROLE_ERROR_MESSAGE, isServerRejection, mapApiError } from '@/utils/apiError';
+import { colors, spacing, radius, typography } from '@/constants/theme';
 
 const ROLE_LABELS: Record<string, string> = {
   mahasiswa: 'Mahasiswa',
@@ -61,15 +56,13 @@ export default function ProfilScreen() {
     } catch (err) {
       if (!mountedRef.current) return;
 
-      if (isNetworkError(err)) {
-        setRefreshError(NETWORK_ERROR_MESSAGE);
-      } else if (isServerRejection(err)) {
+      if (isServerRejection(err)) {
         // Sesi ditangani AuthContext (session expired); tidak perlu pesan tambahan.
         setRefreshError(null);
       } else if (err instanceof Error && err.message === MOBILE_ROLE_ERROR_MESSAGE) {
         setRefreshError(MOBILE_ROLE_ERROR_MESSAGE);
       } else {
-        setRefreshError(GENERIC_ERROR_MESSAGE);
+        setRefreshError(mapApiError(err));
       }
     } finally {
       refreshInFlightRef.current = false;
@@ -134,7 +127,7 @@ export default function ProfilScreen() {
           pressed && styles.buttonPressed,
           logoutPending && styles.buttonDisabled,
         ]}>
-        {logoutPending ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonLabel}>Keluar</Text>}
+        {logoutPending ? <ActivityIndicator color={colors.surface} /> : <Text style={styles.buttonLabel}>Keluar</Text>}
       </Pressable>
 
       <Text style={styles.version}>VeriDoc Mahasiswa v{appVersion}</Text>
@@ -154,34 +147,34 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 48, backgroundColor: '#f8fafc', flexGrow: 1 },
-  heading: { fontSize: 22, fontWeight: '800', color: '#0f172a' },
-  sub: { fontSize: 13, color: '#475569', marginTop: 4 },
-  errorText: { marginTop: 12, fontSize: 13, color: '#b91c1c' },
+  content: { padding: 20, paddingBottom: 48, backgroundColor: colors.background, flexGrow: 1 },
+  heading: { ...typography.heading, color: colors.text.primary },
+  sub: { fontSize: 13, color: colors.text.secondary, marginTop: spacing.sm },
+  errorText: { marginTop: spacing.lg, fontSize: 13, color: colors.danger },
   card: {
-    marginTop: 20,
-    padding: 16,
+    marginTop: spacing.xxl,
+    padding: spacing.xl,
     borderRadius: 10,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.border,
   },
   row: { paddingVertical: 8 },
-  rowLabel: { fontSize: 11, color: '#64748b' },
-  rowValue: { fontSize: 15, color: '#0f172a', fontWeight: '600', marginTop: 2 },
-  hint: { marginTop: 12, fontSize: 11, color: '#94a3b8' },
+  rowLabel: { fontSize: 11, color: colors.text.subtle },
+  rowValue: { fontSize: 15, color: colors.text.primary, fontWeight: '600', marginTop: 2 },
+  hint: { marginTop: spacing.lg, ...typography.hint, color: colors.text.muted },
   button: {
-    marginTop: 16,
+    marginTop: spacing.xl,
     paddingVertical: 13,
-    paddingHorizontal: 18,
-    borderRadius: 8,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 46,
   },
-  buttonDanger: { backgroundColor: '#b91c1c' },
+  buttonDanger: { backgroundColor: colors.danger },
   buttonPressed: { opacity: 0.85 },
   buttonDisabled: { opacity: 0.5 },
-  buttonLabel: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
-  version: { marginTop: 'auto', paddingTop: 24, textAlign: 'center', fontSize: 11, color: '#94a3b8' },
+  buttonLabel: { color: colors.surface, fontWeight: '700', fontSize: 14 },
+  version: { marginTop: 'auto', paddingTop: spacing.xl6, textAlign: 'center', ...typography.hint, color: colors.text.muted },
 });

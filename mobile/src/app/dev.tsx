@@ -15,7 +15,11 @@ import { Redirect } from 'expo-router';
 import { getRefreshCallCount, resetRefreshCallCount, setDebugLogger } from '@/api/client';
 import { login, me } from '@/api/auth';
 import { clearAccessToken } from '@/auth/tokenStorage';
+import { EmptyView } from '@/components/EmptyView';
+import { ErrorView } from '@/components/ErrorView';
+import { LoadingView } from '@/components/LoadingView';
 import { LogView, type LogEntry } from '@/components/LogView';
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { API_BASE_URL, API_URL_MISSING_MESSAGE, isApiUrlConfigured } from '@/constants/config';
 import { redactToken } from '@/utils/redact';
 
@@ -33,6 +37,11 @@ export default function DevScreen() {
   const [lastResult, setLastResult] = useState('—');
   const [busy, setBusy] = useState(false);
   const [refreshCount, setRefreshCount] = useState(getRefreshCallCount());
+  const [showLoadingView, setShowLoadingView] = useState(false);
+  const [errorRetryCount, setErrorRetryCount] = useState(0);
+  const [showErrorView, setShowErrorView] = useState(false);
+  const [showEmptyView, setShowEmptyView] = useState(false);
+  const [simulateOffline, setSimulateOffline] = useState(false);
 
   const addLog = useCallback((text: string) => {
     setEntries((prev) => [
@@ -167,6 +176,49 @@ export default function DevScreen() {
         <Button label="Bersihkan log + counter" onPress={handleClearLog} disabled={busy} tone="muted" />
 
         {busy ? <ActivityIndicator style={styles.spinner} /> : null}
+
+        <Text style={styles.resultTitle}>Komponen state</Text>
+        <View style={styles.row}>
+          <Button
+            label={showLoadingView ? 'Sembunyikan Loading' : 'Lihat Loading'}
+            onPress={() => setShowLoadingView((v) => !v)}
+            disabled={busy}
+          />
+          <Button
+            label={showEmptyView ? 'Sembunyikan Empty' : 'Lihat Empty'}
+            onPress={() => setShowEmptyView((v) => !v)}
+            disabled={busy}
+          />
+        </View>
+        <Button
+          label={showErrorView ? 'Sembunyikan Error' : 'Lihat Error (hitung coba lagi)'}
+          onPress={() => setShowErrorView((v) => !v)}
+          disabled={busy}
+          tone="warning"
+        />
+        <Button
+          label={simulateOffline ? 'Matikan simulasi offline' : 'Nyalakan simulasi offline (banner)'}
+          onPress={() => setSimulateOffline((v) => !v)}
+          disabled={busy}
+          tone="warning"
+        />
+        {simulateOffline ? (
+          <Text style={styles.meta}>
+            Banner di bawah adalah pratinjau lokal. Banner sungguhan tampil di grup (tabs) saat
+            perangkat benar-benar offline (deteksi NetInfo, properti isConnected).
+          </Text>
+        ) : null}
+        {simulateOffline ? <OfflineBanner /> : null}
+        {showLoadingView ? <LoadingView message="Contoh memuat data…" /> : null}
+        {showErrorView ? (
+          <ErrorView
+            message="Contoh pesan error dari server."
+            title="Terjadi kesalahan"
+            onRetry={() => setErrorRetryCount((n) => n + 1)}
+          />
+        ) : null}
+        {showErrorView ? <Text style={styles.meta}>Tombol Coba lagi ditekan: {errorRetryCount}x</Text> : null}
+        {showEmptyView ? <EmptyView message="Belum ada data" description="Contoh tampilan kosong" /> : null}
 
         <Text style={styles.resultTitle}>Hasil terakhir</Text>
         <Text style={styles.result} selectable>

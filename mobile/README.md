@@ -103,6 +103,15 @@ Catatan: tipe rute (`typedRoutes`) dihasilkan di `.expo/types` (gitignored). Jal
 
 Profil memakai data dari `GET /auth/me` (`name`, `email`, `role`) dan `Constants.expoConfig.version`. NIM/program studi belum ditampilkan karena tidak ada di model `User`/`/auth/me`. Pull-to-refresh memanggil `refreshUser()` di `AuthContext` — hanya memperbarui `user`, tidak mengubah `status` — dan bila gagal karena jaringan hanya menampilkan pesan tanpa menghapus sesi.
 
+## 7. Komponen state & tema
+
+- Tema terpusat: `src/constants/theme.ts` (warna, spasi, radius, tipografi) — nilai dari tampilan yang sudah ada, tanpa dark mode.
+- `src/components/`: `LoadingView`, `ErrorView` (pesan + "Coba lagi"), `EmptyView` (ikon + pesan), `OfflineBanner`.
+- `SessionLoadingView`/`SessionErrorView` kini pembungkus tipis di atas `LoadingView`/`ErrorView` (satu implementasi).
+- **OfflineBanner** hanya di grup `(tabs)` (`src/app/(tabs)/_layout.tsx`), deteksi `NetInfo.isConnected` (bukan `isInternetReachable` — di Wi-Fi tanpa internet hasilnya bisa salah). Safe area atas dihormati via `useSafeAreaInsets`.
+- `mapApiError()` di `src/utils/apiError.ts`: pemetaan pesan Indonesia (jaringan/timeout, 401, 403, 404, 400/422 dengan pesan server, 5xx, tak dikenal). `mapLoginError` tetap dipakai layar login.
+- Layar `/dev` punya bagian "Komponen state" untuk melihat keempat komponen + pratinjau banner tanpa data nyata (khusus mode dev).
+
 Sesi disimpan lewat `AuthContext` (`src/auth/AuthContext.tsx`):
 
 - Bootstrap saat aplikasi dibuka: refresh token di SecureStore → `POST /auth/refresh` → `GET /auth/me` → hanya role `mahasiswa` yang diterima.

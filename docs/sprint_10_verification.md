@@ -1053,3 +1053,13 @@ Semua task lulus uji HP oleh pemilik proyek.
 7. **Risiko early-return root layout** saat `loading`/`bootstrapError`: deep link `exp://` terbukti baik; `veridoc://` di APK belum (Task 10.2).
 8. **`npm audit`** moderate vulnerabilities dari dependency template Expo + transitive (isu lama).
 9. **Panel diagnostik NetInfo di `/dev`** dipertahankan untuk pengujian berikutnya (bisa dihapus belakangan).
+
+---
+
+## 10.4.12 Konfirmasi ulang banner pada kode ter-commit (dilakukan oleh pengguna)
+
+Catatan pengguna: perubahan banner yang diuji sebelumnya sempat tidak tercatat di repo, sehingga dilakukan **uji ulang khusus pada kode yang ter-commit (`00cbe71`)** — di HP fisik Android memakai Expo Go setelah `expo start -c`, oleh pemilik proyek.
+
+Hasil: **langkah 1–4 semuanya sesuai harapan** — banner kuning muncul otomatis saat tidak ada internet di grup (tabs), hilang sendiri saat tersambung kembali, dan komponen di `/dev` (LoadingView, ErrorView dengan hitungan "Coba lagi", EmptyView, pratinjau banner) tampil benar.
+
+Dengan ini perilaku banner pada **kode yang benar-benar ter-commit** sudah terkonfirmasi; tidak ada output/screenshot yang disimpan di repo (laporan pengguna, tanpa output buatan).

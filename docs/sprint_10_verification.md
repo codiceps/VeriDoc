@@ -386,7 +386,7 @@ Prasyarat sama seperti Task 10.1: `mobile/.env` berisi IP LAN, backend Docker ak
 ## 10.2.8 Isu Terbuka (Task 10.2)
 
 1. **Badge notifikasi belum dibuat dan tidak ada endpoint pendukung.** Backend hanya menyediakan SSE (`/api/notifications/stream-token`, `/api/notifications/stream`); tidak ada `GET` jumlah notifikasi belum dibaca. Web menghitung `unreadCount` di klien (`NotificationContext` + data `/applications`). Untuk mobile, keputusan (hitung di klien vs tambah endpoint) ditunda ke sprint notifikasi.
-2. **Risiko early-return root layout (§10.2.6)** — deep link dan navigasi awal saat `loading`/`bootstrapError` **masih belum terbukti** (menunggu skenario (g) di §10.2.9). Bug loop `redirectTo` yang ditemukan lewat uji HP Task 10.2 sudah diperbaiki pada §10.2.9 dan **belum diverifikasi ulang di HP**; bug itu terpisah dari risiko early-return ini.
+2. **Risiko early-return root layout (§10.2.6): tidak terbukti bermasalah pada uji (g) via `exp://`.** Saat logout, deep link `exp://…/--/pengajuan` mendarat di layar Masuk; saat login, `exp://…/--/profil` mendarat di tab Profil (§10.2.10). Jadi pada skema `exp://` deep link tidak hilang saat root layout melewati fase `loading`. **Belum diuji:** deep link dengan skema `veridoc://` pada build standalone/APK — menunggu Sprint 13. Bug loop `redirectTo` sudah diperbaiki (§10.2.9) dan terverifikasi hilang di HP (skenario c/e).
 3. **`npx tsc --noEmit` pada clone baru** membutuhkan `.expo/types` hasil generate (`npx expo start`/`npx expo export`) karena `typedRoutes` aktif dan `redirectTo` memakai literal rute.
 4. **`/dev` tetap tanpa guard auth di build development** (hanya `__DEV__`); build rilis dialihkan ke `/`.
 5. **Isi tab masih placeholder**; Beranda memakai data dari `AuthContext` (belum memanggil API lain). Konten asli di sprint berikutnya.
@@ -515,18 +515,43 @@ Exported: dist
 exit=0
 ```
 
-### Skenario uji HP penutup bug — BELUM DIJALANKAN
+### Skenario uji HP penutup bug
 
-Belum ada hasil HP yang diklaim di dokumen ini. Urutan uji wajib dijalankan pemilik proyek pada build development (Expo Go); hasilnya ditambahkan setelah dijalankan.
+Tabel ini semula disusun sebagai rencana. Hasil pelaksanaannya oleh pemilik proyek ada di §10.2.10; status di bawah sudah diperbarui sesuai laporan tersebut (bukan output yang direkam agent).
 
 | # | Langkah | Hasil yang diharapkan | Status |
 |---|---|---|---|
-| a | Buka aplikasi dalam keadaan **logout** | Layar Masuk VeriDoc, tanpa error, tab bar tidak ada | belum dijalankan |
-| b | Login dengan akun mahasiswa | Masuk ke Beranda + 4 tab, tanpa layar putih | belum dijalankan |
-| c | **Tutup paksa lalu buka aplikasi** (kasus bug) | Bootstrap sukses → langsung Beranda, **tanpa** `Maximum update depth exceeded`, tanpa kedip layar login | belum dijalankan |
-| d | Tekan **Keluar** | Kembali ke layar Masuk, tab bar hilang | belum dijalankan |
-| e | **Tutup paksa lalu buka aplikasi** setelah logout | Layar Masuk, tanpa error, tidak ada sesi tersisa | belum dijalankan |
-| f | Login lagi, lalu tekan **back Android** di Beranda | Aplikasi tertutup (tidak kembali ke login, tidak error) | belum dijalankan |
-| g | Deep link: `adb shell am start -a android.intent.action.VIEW -d "veridoc://pengajuan"` saat logout, lalu `veridoc://profil` saat login | Logout → diarahkan ke `/login` (bukan not-found, bukan tab); login → tab Profil. Sekaligus membuktikan risiko early-return root layout (§10.2.6) | belum dijalankan |
+| a | Buka aplikasi dalam keadaan **logout** | Layar Masuk VeriDoc, tanpa error, tab bar tidak ada | lulus (laporan pengguna) |
+| b | Login dengan akun mahasiswa | Masuk ke Beranda + 4 tab, tanpa layar putih | lulus (laporan pengguna) |
+| c | **Tutup paksa lalu buka aplikasi** (kasus bug) | Bootstrap sukses → langsung Beranda, **tanpa** `Maximum update depth exceeded`, tanpa kedip layar login | lulus (laporan pengguna) — bug loop tidak muncul lagi |
+| d | Tekan **Keluar** | Kembali ke layar Masuk, tab bar hilang | lulus (laporan pengguna) |
+| e | **Tutup paksa lalu buka aplikasi** setelah logout | Layar Masuk, tanpa error, tidak ada sesi tersisa | lulus (laporan pengguna) |
+| f | Login lagi, lalu tekan **back Android** di Beranda | Aplikasi tertutup (tidak kembali ke login, tidak error) | lulus (laporan pengguna) |
+| g | Deep link saat logout lalu saat login | Logout → diarahkan ke `/login` (bukan not-found, bukan tab); login → tab Profil. Sekaligus membuktikan risiko early-return root layout (§10.2.6) | **diuji dengan `exp://…/--/…`** (skema `veridoc://` butuh build standalone): g1 → layar Masuk, g2 → tab Profil. Lulus (laporan pengguna); uji `veridoc://` di perangkat menunggu APK (Sprint 13) |
 
 Catatan: (c) dan (e) adalah skenario yang paling langsung menutup bug loop; (g) menutup risiko early-return yang masih terbuka.
+
+---
+
+## 10.2.10 Uji di perangkat nyata (dilakukan oleh pengguna)
+
+Uji dilakukan **oleh pemilik proyek** di **HP fisik Android memakai Expo Go**, setelah perbaikan `redirectTo` pada `7ab05ba`. Agent tidak punya akses perangkat; isi bagian ini adalah **laporan pengguna**, bukan output mentah. Tidak ada screenshot, rekaman layar, atau log perangkat yang disimpan di repo, dan tidak ada output buatan yang ditambahkan.
+
+### Skenario a–f (tanpa deep link)
+
+Hasil: **semuanya sesuai harapan**, dan **tidak ada error `Maximum update depth exceeded`**. Bug loop dari §10.2.9 tidak muncul lagi, termasuk pada kasus (c) tutup paksa lalu buka aplikasi dengan sesi tersimpan dan (e) tutup paksa setelah logout.
+
+### Skenario g (deep link)
+
+Catatan pengujian: skema `veridoc://` hanya bekerja pada build standalone/APK, **bukan di Expo Go**. Karena itu pengguna menguji lewat URL `exp://…/--/<rute>` milik Expo Go.
+
+| Skenario | Perintah/URL | Hasil dilaporkan |
+|---|---|---|
+| g1 — deep link saat logout | `exp://…/--/pengajuan` | Mendarat di **layar Masuk** (bukan tab Pengajuan, bukan not-found) |
+| g2 — deep link saat login | `exp://…/--/profil` | Mendarat di **tab Profil** (bukan Beranda) |
+
+Karena g2 mendarat di tab Profil (bukan Beranda), tidak ada perbaikan tambahan yang dikerjakan untuk kasus ini.
+
+### Yang masih menunggu
+
+Uji deep link dengan skema **`veridoc://`** langsung di perangkat (mis. `adb shell am start -a android.intent.action.VIEW -d "veridoc://pengajuan"`) baru bisa dilakukan pada build standalone/APK — **menunggu Sprint 13**. Sampai itu dijalankan, perilaku deep link pada APK belum terbukti.

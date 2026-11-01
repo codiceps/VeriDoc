@@ -9,7 +9,14 @@ export default function MahasiswaLayout({ children }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const { showToast } = useNotifications();
+  const {
+    showToast,
+    notifications = [],
+    unreadCount = 0,
+    markAsRead,
+    markAllAsRead,
+    clearNotifications,
+  } = useNotifications();
 
   // ── Theme State ──
   const [theme, setTheme] = useState(() => {
@@ -35,19 +42,55 @@ export default function MahasiswaLayout({ children }) {
     showToast(next === 'dark' ? 'Mode gelap aktif' : 'Mode terang aktif', 'info');
   };
 
-  // ── User Dropdown ──
+  // ── User Dropdown & Notification Dropdown ──
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const menuRef = useRef(null);
+  const notifRef = useRef(null);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setMenuOpen(false);
       }
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const formatRelativeTime = (dateString) => {
+    if (!dateString) return '';
+    try {
+      const date = new Date(dateString);
+      const now = new Date();
+      const diffMs = now - date;
+      const diffSec = Math.floor(diffMs / 1000);
+      const diffMin = Math.floor(diffSec / 60);
+      const diffHour = Math.floor(diffMin / 60);
+      const diffDay = Math.floor(diffHour / 24);
+
+      if (diffSec < 60) return 'Baru saja';
+      if (diffMin < 60) return `${diffMin} mnt lalu`;
+      if (diffHour < 24) return `${diffHour} jam lalu`;
+      if (diffDay < 7) return `${diffDay} hr lalu`;
+      return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    } catch {
+      return '';
+    }
+  };
+
+  const handleNotificationClick = (item) => {
+    if (!item.read && markAsRead) {
+      markAsRead(item.id);
+    }
+    setNotifOpen(false);
+    if (item.documentId) {
+      navigate(`/mahasiswa/applications/${item.documentId}`);
+    }
+  };
 
   const handleLogout = async () => {
     try {
@@ -195,7 +238,7 @@ export default function MahasiswaLayout({ children }) {
             </Link>
           </nav>
 
-          <div className="svd-header-right" ref={menuRef}>
+          <div className="svd-header-right">
             <button
               className="svd-search-btn"
               type="button"
@@ -232,83 +275,200 @@ export default function MahasiswaLayout({ children }) {
               )}
             </button>
 
-            <button
-              className="svd-iconbtn"
-              type="button"
-              onClick={() => showToast('Notifikasi terhubung secara live', 'info')}
-              aria-label="Notifikasi"
-              title="Notifikasi"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-              </svg>
-              <span className="svd-dot" style={{ background: 'var(--ok)' }}></span>
-            </button>
+            {/* Notification Popover */}
+            <div className="svd-notif-wrap" ref={notifRef}>
+              <button
+                className="svd-iconbtn"
+                type="button"
+                onClick={() => {
+                  setNotifOpen((prev) => !prev);
+                  setMenuOpen(false);
+                }}
+                aria-label={`Notifikasi (${unreadCount} belum dibaca)`}
+                title="Notifikasi"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+                {unreadCount > 0 ? (
+                  <span className="svd-notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+                ) : (
+                  <span className="svd-dot" style={{ background: 'var(--ok)' }} title="Realtime aktif" />
+                )}
+              </button>
 
-            <div
-              className="svd-avatar"
-              role="button"
-              tabIndex={0}
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-label="Menu akun"
-              title="Menu akun"
-            >
-              {initials}
+              {notifOpen && (
+                <div className="svd-notif-dropdown">
+                  <div className="svd-notif-header">
+                    <div className="svd-notif-header-title">
+                      <span>Notifikasi</span>
+                      {unreadCount > 0 && (
+                        <span className="svd-notif-counter-pill">{unreadCount} baru</span>
+                      )}
+                    </div>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        className="svd-notif-mark-read"
+                        onClick={() => markAllAsRead && markAllAsRead()}
+                      >
+                        Tandai dibaca
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="svd-notif-list">
+                    {notifications.length === 0 ? (
+                      <div className="svd-notif-empty">
+                        <div className="svd-notif-empty-icon">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                          </svg>
+                        </div>
+                        <div className="svd-notif-empty-title">Belum ada notifikasi</div>
+                        <div className="svd-notif-empty-desc">
+                          Pemberitahuan perubahan status permohonan surat akan muncul secara live di sini.
+                        </div>
+                      </div>
+                    ) : (
+                      notifications.map((item) => {
+                        const isSelesai = item.status === 'SELESAI';
+                        const isDitolak = item.status === 'DITOLAK';
+                        const iconClass = isSelesai ? 'selesai' : isDitolak ? 'ditolak' : 'pending';
+
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className={`svd-notif-item ${!item.read ? 'unread' : ''}`}
+                            onClick={() => handleNotificationClick(item)}
+                          >
+                            <div className={`svd-notif-icon ${iconClass}`}>
+                              {isSelesai ? (
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                  <polyline points="20 6 9 17 4 12"/>
+                                </svg>
+                              ) : isDitolak ? (
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                  <line x1="18" y1="6" x2="6" y2="18"/>
+                                  <line x1="6" y1="6" x2="18" y2="18"/>
+                                </svg>
+                              ) : (
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                  <circle cx="12" cy="12" r="9"/>
+                                  <polyline points="12 7 12 12 15 14"/>
+                                </svg>
+                              )}
+                            </div>
+                            <div className="svd-notif-body">
+                              <div className="svd-notif-item-title">
+                                <span>{item.title}</span>
+                                {!item.read && <span className="unread-dot" />}
+                              </div>
+                              <div className="svd-notif-item-msg">{item.message}</div>
+                              <div className="svd-notif-item-time">{formatRelativeTime(item.timestamp)}</div>
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <div className="svd-notif-footer">
+                    <Link
+                      to="/mahasiswa/applications"
+                      onClick={() => setNotifOpen(false)}
+                    >
+                      Semua Permohonan
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="9 18 15 12 9 6"/>
+                      </svg>
+                    </Link>
+                    {notifications.length > 0 && (
+                      <button
+                        type="button"
+                        className="svd-notif-clear"
+                        onClick={() => clearNotifications && clearNotifications()}
+                      >
+                        Bersihkan
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* User Dropdown */}
-            {menuOpen && (
-              <div className="svd-menu-dropdown">
-                <div className="svd-menu-userinfo">
-                  <div className="svd-menu-name">{user?.name}</div>
-                  <div className="svd-menu-role">{user?.email || 'Mahasiswa'}</div>
-                </div>
-                <button
-                  className="svd-menu-item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    navigate('/mahasiswa/dashboard');
-                  }}
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>
-                  </svg>
-                  Dashboard
-                </button>
-                <button
-                  className="svd-menu-item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    navigate('/mahasiswa/applications');
-                  }}
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
-                  </svg>
-                  Permohonan Saya
-                </button>
-                <button
-                  className="svd-menu-item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    navigate('/mahasiswa/applications/new');
-                  }}
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 5v14M5 12h14"/>
-                  </svg>
-                  Ajukan Surat Baru
-                </button>
-                <div style={{ height: '1px', background: 'var(--line)', margin: '6px 0' }}></div>
-                <button className="svd-menu-item danger" onClick={handleLogout}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>
-                  </svg>
-                  Keluar
-                </button>
+            {/* User Profile Menu */}
+            <div style={{ position: 'relative' }} ref={menuRef}>
+              <div
+                className="svd-avatar"
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  setMenuOpen((prev) => !prev);
+                  setNotifOpen(false);
+                }}
+                aria-label="Menu akun"
+                title="Menu akun"
+              >
+                {initials}
               </div>
-            )}
+
+              {/* User Dropdown */}
+              {menuOpen && (
+                <div className="svd-menu-dropdown">
+                  <div className="svd-menu-userinfo">
+                    <div className="svd-menu-name">{user?.name}</div>
+                    <div className="svd-menu-role">{user?.email || 'Mahasiswa'}</div>
+                  </div>
+                  <button
+                    className="svd-menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      navigate('/mahasiswa/dashboard');
+                    }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>
+                    </svg>
+                    Dashboard
+                  </button>
+                  <button
+                    className="svd-menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      navigate('/mahasiswa/applications');
+                    }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+                    </svg>
+                    Permohonan Saya
+                  </button>
+                  <button
+                    className="svd-menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      navigate('/mahasiswa/applications/new');
+                    }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 5v14M5 12h14"/>
+                    </svg>
+                    Ajukan Surat Baru
+                  </button>
+                  <div style={{ height: '1px', background: 'var(--line)', margin: '6px 0' }}></div>
+                  <button className="svd-menu-item danger" onClick={handleLogout}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>
+                    </svg>
+                    Keluar
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>

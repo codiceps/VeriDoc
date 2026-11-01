@@ -94,7 +94,9 @@ mobile/
 | `/pengajuan`, `/notifikasi`, `/profil` | tab placeholder "Segera hadir" |
 | `/dev` | layar uji API, hanya build development |
 
-Guard ada di `src/app/_layout.tsx` memakai `Stack.Protected` (`expo-router` 58): saat `unauthenticated` hanya grup `(auth)` terdaftar, saat `authenticated` hanya grup `(tabs)`. Layar yang guard-nya false tidak terdaftar sehingga deep link ke rute terproteksi dialihkan (`redirectTo`) ke `/login`, dan sebaliknya. Back Android dari tab pertama menutup aplikasi karena root stack hanya berisi satu grup aktif.
+Guard ada di `src/app/_layout.tsx` memakai `Stack.Protected` (`expo-router` 58). Layar dengan guard `false` tetap terdaftar di navigator tetapi merender `<Redirect href={redirectTo}>`, sehingga deep link ke rute terproteksi dialihkan ke `redirectTo`. Back Android dari tab pertama menutup aplikasi karena root stack hanya berisi satu grup aktif.
+
+**Aturan `redirectTo`:** `redirectTo` pada `Stack.Protected` harus menunjuk ke rute yang **TIDAK** ikut terblokir oleh guard yang sama; jika tidak, terjadi loop (`Maximum update depth exceeded`). Contoh benar: guard `(auth)` (aktif saat authenticated) → `redirectTo="/"` (di `(tabs)` yang sedang aktif); guard `(tabs)` (aktif saat unauthenticated) → `redirectTo="/login"` (di `(auth)` yang sedang aktif).
 
 Catatan: tipe rute (`typedRoutes`) dihasilkan di `.expo/types` (gitignored). Jalankan `npx expo start` atau `npx expo export` sekali sebelum `npx tsc --noEmit` pada clone baru.
 

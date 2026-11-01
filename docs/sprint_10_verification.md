@@ -386,10 +386,147 @@ Prasyarat sama seperti Task 10.1: `mobile/.env` berisi IP LAN, backend Docker ak
 ## 10.2.8 Isu Terbuka (Task 10.2)
 
 1. **Badge notifikasi belum dibuat dan tidak ada endpoint pendukung.** Backend hanya menyediakan SSE (`/api/notifications/stream-token`, `/api/notifications/stream`); tidak ada `GET` jumlah notifikasi belum dibaca. Web menghitung `unreadCount` di klien (`NotificationContext` + data `/applications`). Untuk mobile, keputusan (hitung di klien vs tambah endpoint) ditunda ke sprint notifikasi.
-2. **Risiko early-return root layout (§10.2.6)** — deep link dan navigasi awal saat `loading`/`bootstrapError` belum dibuktikan; menunggu uji HP skenario 7–10. Bukan klaim aman.
+2. **Risiko early-return root layout (§10.2.6)** — deep link dan navigasi awal saat `loading`/`bootstrapError` **masih belum terbukti** (menunggu skenario (g) di §10.2.9). Bug loop `redirectTo` yang ditemukan lewat uji HP Task 10.2 sudah diperbaiki pada §10.2.9 dan **belum diverifikasi ulang di HP**; bug itu terpisah dari risiko early-return ini.
 3. **`npx tsc --noEmit` pada clone baru** membutuhkan `.expo/types` hasil generate (`npx expo start`/`npx expo export`) karena `typedRoutes` aktif dan `redirectTo` memakai literal rute.
 4. **`/dev` tetap tanpa guard auth di build development** (hanya `__DEV__`); build rilis dialihkan ke `/`.
 5. **Isi tab masih placeholder**; Beranda memakai data dari `AuthContext` (belum memanggil API lain). Konten asli di sprint berikutnya.
 6. **Tab state tidak dipersist** (kembali ke Beranda setelah aplikasi dibuka ulang) — perilaku default, belum ada kebutuhan.
 7. **Tombol back pada deep link** belum diuji; perilaku stack setelah deep link bisa berbeda dari navigasi normal (bagian dari risiko no. 2).
 8. **`npm audit`** masih melaporkan moderate vulnerabilities dari dependency template Expo (isu lama).
+
+---
+
+## 10.2.9 Bug uji HP: loop `redirectTo` (diperbaiki, belum diverifikasi di HP)
+
+Gejala yang dilaporkan (uji HP oleh pemilik proyek): setelah login lalu aplikasi ditutup paksa dan dibuka lagi, layar putih dengan error `Maximum update depth exceeded. This can happen when a component calls setState inside useEffect, but useEffect either doesn't have a dependency array, or one of the dependencies changes on every render.` LogBox menunjuk `<Stack>` di `src/app/_layout.tsx` (`Stack.Protected`). Sesi masih tersimpan, jadi error berulang setiap aplikasi dibuka.
+
+### Penyebab (dari kode expo-router 58.0.29 terpasang)
+
+1. `Stack.Protected` **tidak** mengeluarkan layar dari navigator. Layar yang guard-nya `false` tetap terdaftar dan merender `<Redirect href={redirectTo}>`:
+
+   `node_modules/expo-router/build/useScreens.js:296-338`
+   ```js
+   const redirectHref = useGuardRedirect(value.route);
+   const isGuarded = redirectHref !== undefined;
+   ...
+   if (isGuarded) {
+     // A `null` href means guarded with no destination to redirect to (every
+     // candidate is also guarded): render nothing but keep the screen registered
+     // so the navigator and its state stay mounted.
+     return <Route node={value} params={route?.params}
+       children={redirectHref != null ? <Redirect href={redirectHref} /> : <AllRoutesProtectedWarning />} />;
+   }
+   ```
+
+2. `redirectTo` dipakai apa adanya, tanpa pengecekan apakah tujuannya sendiri guarded:
+
+   `node_modules/expo-router/build/layouts/GuardContext.js:138-143`
+   ```js
+   function resolveGuardRedirects(guardedRedirects, fallbackHref) {
+     return new Map(Array.from(guardedRedirects, ([name, redirectTo]) => [
+       name,
+       redirectTo ?? fallbackHref ?? null,
+     ]));
+   }
+   ```
+
+   `node_modules/expo-router/build/layouts/withLayoutContext.js:71-75`
+   ```js
+   const guardFails = !child.props.guard;
+   const excludeChildren = exclude || guardFails;
+   const childRedirectTo = guardFails ? child.props.redirectTo : redirectTo;
+   ```
+
+3. `<Redirect>` menavigasi di `useFocusEffect`, sehingga target yang masih guarded akan merender `<Redirect>` lagi → `replace` lagi → loop render/state:
+
+   `node_modules/expo-router/build/link/Redirect.js:22-35`
+   ```js
+   function Redirect({ href, relativeToDirectory, withAnchor }) {
+     const router = useRouter();
+     const isPreview = useIsPreview();
+     useFocusEffect(() => {
+       if (!isPreview) {
+         try { router.replace(href, { relativeToDirectory, withAnchor }); } catch (error) { console.error(error); }
+       }
+     });
+     return null;
+   }
+   ```
+
+4. **Bug di kode kita:** kedua `redirectTo` menunjuk ke rute di dalam grup yang justru sedang diblokir, dan arahnya terbalik. `redirectTo` dipakai ketika guard **false**:
+
+   `src/app/_layout.tsx` sebelum perbaikan:
+   ```tsx
+   <Stack.Protected guard={status === 'unauthenticated'} redirectTo="/login">   {/* layar (auth) */}
+   <Stack.Protected guard={status === 'authenticated'}   redirectTo="/">        {/* layar (tabs) */}
+   ```
+
+   - `(auth)` guard `false` saat **authenticated** → `<Redirect href="/login">`, padahal `/login` ada di dalam grup `(auth)` yang sedang guarded → loop.
+   - `(tabs)` guard `false` saat **unauthenticated** → `<Redirect href="/">`, padahal `/` ada di dalam grup `(tabs)` yang sedang guarded → loop.
+
+   Saat buka ulang dengan sesi tersimpan, root navigator di-mount ulang dan layar guarded ikut dirender/difokuskan (anchor navigator default = layar pertama yang dideklarasikan, yaitu `(auth)`; `getValidInitialRoute` → `getLayoutAnchor`, `routeNode.js:55-58`), sehingga `(auth)` → `/login` → `(auth)` berulang.
+
+5. Sumber loop lain **diperiksa, tidak ditemukan**: `bootstrap`/`login`/`logout`/`resetToGuest` memakai `useCallback` dengan dependensi stabil; effect bootstrap memakai `setTimeout` + cleanup dengan dependensi `[bootstrap]`; effect `setSessionExpiredHandler` dependensi `[]`; `useMemo` value AuthContext dependensinya state stabil. Tidak ada effect tanpa dependency yang memanggil setState berulang.
+
+### Perbaikan (minimal, hanya `src/app/_layout.tsx`, 2 baris)
+
+```diff
+-      <Stack.Protected guard={status === 'unauthenticated'} redirectTo="/login">
++      <Stack.Protected guard={status === 'unauthenticated'} redirectTo="/">
+         <Stack.Screen name="(auth)" />
+       </Stack.Protected>
+
+-      <Stack.Protected guard={status === 'authenticated'} redirectTo="/">
++      <Stack.Protected guard={status === 'authenticated'} redirectTo="/login">
+         <Stack.Screen name="(tabs)" />
+       </Stack.Protected>
+```
+
+Setiap guard kini mengarah **keluar** dari grupnya, ke grup yang sedang aktif pada state itu: authenticated → `(auth)` blokir → `/` (di `(tabs)`); unauthenticated → `(tabs)` blokir → `/login` (di `(auth)`). `dev` tetap `guard={__DEV__} redirectTo="/"`; di rilis rantainya `dev → /` (jika perlu, lanjut `/login`) dan berhenti, bukan loop.
+
+Aturan ini juga dicatat di `mobile/README.md` bagian struktur rute.
+
+### Pemeriksaan statis & bundling setelah perbaikan
+
+```text
+$ cd mobile && npx tsc --noEmit
+npm notice run mobile@1.0.0 npx
+npm notice run tsc --noEmit
+exit=0
+
+$ cd mobile && npx expo lint        # npx eslint .
+npm notice run mobile@1.0.0 npx
+npm notice run eslint .
+exit=0
+```
+
+```text
+$ cd mobile && npx expo export --platform android
+env: load .env
+env: export EXPO_PUBLIC_API_URL
+Using src/app as the root directory for Expo Router.
+React Compiler enabled
+Starting Metro Bundler
+...
+_expo/static/js/android/entry-3157daec288411be60a02b68d0df3c82.hbc (3.4MB)
+› Files (1):
+metadata.json (3.1KB)
+Exported: dist
+exit=0
+```
+
+### Skenario uji HP penutup bug — BELUM DIJALANKAN
+
+Belum ada hasil HP yang diklaim di dokumen ini. Urutan uji wajib dijalankan pemilik proyek pada build development (Expo Go); hasilnya ditambahkan setelah dijalankan.
+
+| # | Langkah | Hasil yang diharapkan | Status |
+|---|---|---|---|
+| a | Buka aplikasi dalam keadaan **logout** | Layar Masuk VeriDoc, tanpa error, tab bar tidak ada | belum dijalankan |
+| b | Login dengan akun mahasiswa | Masuk ke Beranda + 4 tab, tanpa layar putih | belum dijalankan |
+| c | **Tutup paksa lalu buka aplikasi** (kasus bug) | Bootstrap sukses → langsung Beranda, **tanpa** `Maximum update depth exceeded`, tanpa kedip layar login | belum dijalankan |
+| d | Tekan **Keluar** | Kembali ke layar Masuk, tab bar hilang | belum dijalankan |
+| e | **Tutup paksa lalu buka aplikasi** setelah logout | Layar Masuk, tanpa error, tidak ada sesi tersisa | belum dijalankan |
+| f | Login lagi, lalu tekan **back Android** di Beranda | Aplikasi tertutup (tidak kembali ke login, tidak error) | belum dijalankan |
+| g | Deep link: `adb shell am start -a android.intent.action.VIEW -d "veridoc://pengajuan"` saat logout, lalu `veridoc://profil` saat login | Logout → diarahkan ke `/login` (bukan not-found, bukan tab); login → tab Profil. Sekaligus membuktikan risiko early-return root layout (§10.2.6) | belum dijalankan |
+
+Catatan: (c) dan (e) adalah skenario yang paling langsung menutup bug loop; (g) menutup risiko early-return yang masih terbuka.

@@ -36,11 +36,11 @@ function RootNavigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={status === 'unauthenticated'} redirectTo="/login">
+      <Stack.Protected guard={status === 'unauthenticated'} redirectTo="/">
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
 
-      <Stack.Protected guard={status === 'authenticated'} redirectTo="/">
+      <Stack.Protected guard={status === 'authenticated'} redirectTo="/login">
         <Stack.Screen name="(tabs)" />
       </Stack.Protected>
 

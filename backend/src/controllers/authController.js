@@ -8,6 +8,10 @@ const { createAuditLog } = require('../utils/auditLogger');
 const REFRESH_COOKIE = 'refresh_token';
 const REFRESH_PATH = '/api/auth/refresh';
 
+function isMobileClient(req) {
+  return String(req.headers['x-client-type'] || '').trim().toLowerCase() === 'mobile';
+}
+
 function sanitizeUser(user) {
   const { password, ...rest } = user;
   return rest;
@@ -64,6 +68,38 @@ exports.login = async (req, res, next) => {
     const accessToken = generateAccessToken(user);
     const refreshToken = generateRefreshToken(user);
 
+    if (isMobileClient(req)) {
+      if (user.role !== 'mahasiswa') {
+        await createAuditLog({
+          actorId: user.id,
+          action: 'LOGIN_FAILED',
+          entityType: 'auth',
+          entityId: user.id,
+          details: { reason: 'Mobile login restricted to mahasiswa', role: user.role },
+          ipAddress: req.headers['x-forwarded-for'] || req.ip,
+        });
+        throw new AppError(
+          'Aplikasi mobile hanya untuk akun Mahasiswa. Akun BAAK dan Kaprodi harus menggunakan web.',
+          403,
+        );
+      }
+
+      await createAuditLog({
+        actorId: user.id,
+        action: 'LOGIN_SUCCESS',
+        entityType: 'auth',
+        entityId: user.id,
+        details: { role: user.role, client: 'mobile' },
+        ipAddress: req.headers['x-forwarded-for'] || req.ip,
+      });
+
+      return success(res, {
+        accessToken,
+        refreshToken,
+        user: sanitizeUser(user),
+      }, 'Login berhasil');
+    }
+
     setRefreshCookie(res, refreshToken);
 
     await createAuditLog({
@@ -86,7 +122,11 @@ exports.login = async (req, res, next) => {
 
 exports.refresh = async (req, res, next) => {
   try {
-    const token = req.cookies?.[REFRESH_COOKIE] || req.body?.refreshToken;
+    const mobile = isMobileClient(req);
+    const token = mobile
+      ? req.body?.refreshToken
+      : (req.cookies?.[REFRESH_COOKIE] || req.body?.refreshToken);
+
     if (!token) {
       throw new AppError('Refresh token tidak ditemukan', 401);
     }
@@ -100,11 +140,17 @@ exports.refresh = async (req, res, next) => {
 
     const user = await prisma.user.findUnique({ where: { id: payload.id } });
     if (!user || user.token_version !== payload.token_version) {
-      clearRefreshCookie(res);
+      if (!mobile) clearRefreshCookie(res);
       throw new AppError('Refresh token sudah tidak berlaku', 401);
     }
 
     const accessToken = generateAccessToken(user);
+
+    // Mobile tidak memakai cookie dan tidak memutar refresh token.
+    if (mobile) {
+      return success(res, { accessToken }, 'Token berhasil diperbarui');
+    }
+
     const refreshToken = generateRefreshToken(user);
 
     setRefreshCookie(res, refreshToken);
@@ -122,7 +168,7 @@ exports.logout = async (req, res, next) => {
       data: { token_version: { increment: 1 } },
     });
 
-    clearRefreshCookie(res);
+    if (!isMobileClient(req)) clearRefreshCookie(res);
 
     await createAuditLog({
       actorId: req.user.id,

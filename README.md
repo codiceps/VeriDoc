@@ -23,6 +23,7 @@ sivaliddoc/
 │       ├── pages/
 │       ├── components/
 │       └── services/
+├── mobile/           Expo (React Native + TypeScript) untuk role Mahasiswa
 └── sprint/           Perencanaan sprint
 ```
 
@@ -36,12 +37,31 @@ cp .env.example .env       # isi konfigurasi database & secret
 npm run dev                # http://localhost:3001
 ```
 
-### Frontend
+### Frontend (web: BAAK & Kaprodi)
 
 ```bash
 cd frontend
 npm run dev                # http://localhost:5173
 ```
+
+### Menjalankan aplikasi Android (mobile/)
+
+Role **Mahasiswa** memakai aplikasi Android (Expo). BAAK dan Kaprodi tetap di web.
+
+```bash
+cd mobile
+cp .env.example .env       # isi EXPO_PUBLIC_API_URL
+npm install
+npx expo start             # scan QR dengan Expo Go di HP Android
+```
+
+Syarat penting:
+
+- **Backend harus listen di `0.0.0.0`**, bukan hanya `127.0.0.1`, agar bisa diakses dari HP. Docker Compose sudah memetakan `0.0.0.0:3001->3001`. Kalau menjalankan backend langsung di host, pastikan `app.listen` tidak dibatasi ke localhost dan Windows Firewall mengizinkan port 3001.
+- **HP dan laptop harus di jaringan Wi-Fi yang sama.** Isi `EXPO_PUBLIC_API_URL=http://<IP-LAN-laptop>:3001/api` (HP fisik) atau `http://10.0.2.2:3001/api` (emulator Android).
+- **Database yang dipakai backend Docker adalah PostgreSQL 15 di container `sivaliddoc-db`** (`db:5432`), bukan PostgreSQL yang mungkin berjalan di host (`localhost:5432`). Migration terbaru (Sprint 9) baru diterapkan di PG15; lihat `docs/sprint_9_verification.md` bagian Isu Terbuka.
+
+Panduan lengkap (struktur, penyimpanan token, refresh otomatis, layar uji): **[mobile/README.md](mobile/README.md)**.
 
 ## Keputusan Teknis
 

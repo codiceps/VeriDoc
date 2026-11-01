@@ -34,6 +34,7 @@ app.use('/api/applications', require('./routes/application'));
 app.use('/api/baak/applications', require('./routes/baak'));
 app.use('/api/kaprodi/applications', require('./routes/kaprodi'));
 app.use('/api/notifications', require('./routes/notifications'));
+app.use('/api/device-tokens', require('./routes/deviceTokens'));
 
 app.use((_req, res) => {
   res.status(404).json({

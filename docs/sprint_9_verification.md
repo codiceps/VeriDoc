@@ -297,3 +297,344 @@ Keep-Alive: timeout=5
 
 Set-Cookie count: 1
 
+
+
+---
+
+# Task 9.2 — Tabel `device_tokens` + endpoint registrasi push token
+
+Dijalankan: 2026-11-01T03:14:55Z (UTC)
+
+Catatan: JWT pada output diganti `<JWT_REDACTED>`; isi lain apa adanya.
+
+```
+$ docker exec -w /app sivaliddoc-backend npx prisma migrate dev --name add_device_tokens
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+Loaded Prisma config from prisma.config.ts.
+warn The Prisma config file in prisma.config.ts overrides the deprecated `package.json#prisma` property in package.json.
+  For more information, see: https://pris.ly/prisma-config
+Prisma config detected, skipping environment variable loading.
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "sivaliddoc", schema "public" at "db:5432"
+Applying migration `20261101031348_add_device_tokens`
+The following migration(s) have been created and applied from new schema changes:
+prisma/migrations/
+  └─ 20261101031348_add_device_tokens/
+    └─ migration.sql
+Your database is now in sync with your schema.
+Running generate... (Use --skip-generate to skip the generators)
+[2K[1A[2K[GRunning generate... - Prisma Client
+[2K[1A[2K[G✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 309ms
+```
+
+```
+$ docker exec sivaliddoc-db psql -U postgres -d sivaliddoc -c "\d device_tokens"
+                              Table "public.device_tokens"
+   Column   |              Type              | Collation | Nullable |      Default      
+------------+--------------------------------+-----------+----------+-------------------
+ id         | text                           |           | not null | 
+ user_id    | text                           |           | not null | 
+ token      | text                           |           | not null | 
+ platform   | text                           |           | not null | 'android'::text
+ created_at | timestamp(3) without time zone |           | not null | CURRENT_TIMESTAMP
+ updated_at | timestamp(3) without time zone |           | not null | 
+Indexes:
+    "device_tokens_pkey" PRIMARY KEY, btree (id)
+    "device_tokens_token_key" UNIQUE, btree (token)
+    "device_tokens_user_id_idx" btree (user_id)
+Foreign-key constraints:
+    "device_tokens_user_id_fkey" FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE
+
+```
+
+```
+$ docker exec sivaliddoc-db psql -U postgres -d sivaliddoc -c "select migration_name, finished_at is not null as applied from _prisma_migrations order by started_at;"
+               migration_name                | applied 
+---------------------------------------------+---------
+ 20260715053920_init                         | t
+ 20260718171504_make_audit_actor_id_nullable | t
+ 20261101031348_add_device_tokens            | t
+(3 rows)
+
+```
+
+```
+$ curl -s -X POST /api/auth/login -H "X-Client-Type: mobile" -d {...mahasiswa...}          # hanya access token dipakai
+{"success":true,...}  (token di-redaksi)
+$ curl -s -X POST /api/auth/login -H "X-Client-Type: mobile" -d {...mahasiswa2...}
+{"success":true,...}  (token di-redaksi)
+$ curl -s -X POST /api/auth/login -d {...baak...}
+{"success":true,...}  (token di-redaksi)
+```
+
+```
+$ docker exec sivaliddoc-db psql -U postgres -d sivaliddoc -c "SELECT * FROM device_tokens;"
+ id | user_id | token | platform | created_at | updated_at 
+----+---------+-------+----------+------------+------------
+(0 rows)
+
+```
+
+## 9.2.4 POST token baru (milik mahasiswa@test.com)
+```
+$ curl -i -X POST /api/device-tokens -H "Authorization: Bearer <mahasiswa>" -d {"token":"ExponentPushToken[vdx-test-device-A]"}
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Content-Type: application/json; charset=utf-8
+Content-Length: 266
+ETag: W/"10a-bhxiAtFcTaMbpMj5tiMQmwPzGm8"
+Date: Sun, 01 Nov 2026 03:14:58 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":true,"message":"Token perangkat berhasil didaftarkan","data":{"id":"f13ab9fb-39f2-4d02-834e-32162345a232","token":"ExponentPushToken[vdx-test-device-A]","platform":"android","created_at":"2026-11-01T03:14:58.157Z","updated_at":"2026-11-01T03:14:58.157Z"}}
+```
+
+$ SELECT * FROM device_tokens;
+```
+                  id                  |               user_id                |                token                 | platform |       created_at        |       updated_at        
+--------------------------------------+--------------------------------------+--------------------------------------+----------+-------------------------+-------------------------
+ f13ab9fb-39f2-4d02-834e-32162345a232 | fff48d2a-0d01-4221-ae3f-519702faf19b | ExponentPushToken[vdx-test-device-A] | android  | 2026-11-01 03:14:58.157 | 2026-11-01 03:14:58.157
+(1 row)
+
+```
+
+## 9.2.5 POST duplikat (token sama, user sama) — tidak boleh menambah baris
+```
+$ curl -i -X POST /api/device-tokens -H "Authorization: Bearer <mahasiswa>" -d {"token":"ExponentPushToken[vdx-test-device-A]"}
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Content-Type: application/json; charset=utf-8
+Content-Length: 266
+ETag: W/"10a-Hfixf3OXKXv4lDZjd5YkQixN5/A"
+Date: Sun, 01 Nov 2026 03:14:58 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":true,"message":"Token perangkat berhasil didaftarkan","data":{"id":"f13ab9fb-39f2-4d02-834e-32162345a232","token":"ExponentPushToken[vdx-test-device-A]","platform":"android","created_at":"2026-11-01T03:14:58.157Z","updated_at":"2026-11-01T03:14:58.741Z"}}
+```
+
+```
+$ docker exec sivaliddoc-db psql -U postgres -d sivaliddoc -c "SELECT count(*) FROM device_tokens;"
+ count 
+-------
+     1
+(1 row)
+
+```
+
+## 9.2.6 POST format token salah (400) dan platform 'ios' (400)
+```
+$ curl -i -X POST /api/device-tokens -H "Authorization: Bearer <mahasiswa>" -d {"token":"bukan-token-expo"}
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Content-Type: application/json; charset=utf-8
+Content-Length: 152
+ETag: W/"98-CYuIk2ua2CfluXJglRpbCdr2+r8"
+Date: Sun, 01 Nov 2026 03:14:59 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":false,"message":"Token perangkat harus berformat ExponentPushToken[...]","errors":["Token perangkat harus berformat ExponentPushToken[...]"]}
+```
+
+```
+$ curl -i -X POST /api/device-tokens -H "Authorization: Bearer <mahasiswa>" -d {"token":"ExponentPushToken[vdx-test-device-B]","platform":"ios"}
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Content-Type: application/json; charset=utf-8
+Content-Length: 108
+ETag: W/"6c-ROatZ3WjsDtJi5+db4gdf0CDrw8"
+Date: Sun, 01 Nov 2026 03:14:59 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":false,"message":"Platform hanya mendukung android","errors":["Platform hanya mendukung android"]}
+```
+
+```
+$ SELECT * FROM device_tokens;   # token B tidak boleh tersimpan
+                  id                  |               user_id                |                token                 | platform |       created_at        |       updated_at        
+--------------------------------------+--------------------------------------+--------------------------------------+----------+-------------------------+-------------------------
+ f13ab9fb-39f2-4d02-834e-32162345a232 | fff48d2a-0d01-4221-ae3f-519702faf19b | ExponentPushToken[vdx-test-device-A] | android  | 2026-11-01 03:14:58.157 | 2026-11-01 03:14:58.741
+(1 row)
+
+```
+
+## 9.2.7 POST tanpa auth (401) dan POST oleh BAAK (403)
+```
+$ curl -i -X POST /api/device-tokens -d {"token":"ExponentPushToken[vdx-test-device-B]"}   # tanpa Authorization
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Content-Type: application/json; charset=utf-8
+Content-Length: 42
+ETag: W/"2a-H4CLXoxSRMwDtqUCBiDzMCvYSTQ"
+Date: Sun, 01 Nov 2026 03:15:00 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":false,"message":"Unauthorized"}
+```
+
+```
+$ curl -i -X POST /api/device-tokens -H "Authorization: Bearer <baak>" -d {"token":"ExponentPushToken[vdx-test-device-B]"}
+HTTP/1.1 403 Forbidden
+X-Powered-By: Express
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Content-Type: application/json; charset=utf-8
+Content-Length: 39
+ETag: W/"27-cfwNqkx6Ig1gmHkzdOu2EdOViZ8"
+Date: Sun, 01 Nov 2026 03:15:00 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":false,"message":"Forbidden"}
+```
+
+```
+$ SELECT * FROM device_tokens;   # token B tetap tidak tersimpan
+                  id                  |               user_id                |                token                 | platform |       created_at        |       updated_at        
+--------------------------------------+--------------------------------------+--------------------------------------+----------+-------------------------+-------------------------
+ f13ab9fb-39f2-4d02-834e-32162345a232 | fff48d2a-0d01-4221-ae3f-519702faf19b | ExponentPushToken[vdx-test-device-A] | android  | 2026-11-01 03:14:58.157 | 2026-11-01 03:14:58.741
+(1 row)
+
+```
+
+## 9.2.8 POST token yang sudah milik user lain (mahasiswa2) — kepemilikan pindah, tidak ada baris ganda
+```
+$ curl -i -X POST /api/device-tokens -H "Authorization: Bearer <mahasiswa2>" -d {"token":"ExponentPushToken[vdx-test-device-A]","platform":"android"}
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Content-Type: application/json; charset=utf-8
+Content-Length: 266
+ETag: W/"10a-+dn6tG8vQ7ihI9RFKOOLjLRor+s"
+Date: Sun, 01 Nov 2026 03:15:00 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":true,"message":"Token perangkat berhasil didaftarkan","data":{"id":"f13ab9fb-39f2-4d02-834e-32162345a232","token":"ExponentPushToken[vdx-test-device-A]","platform":"android","created_at":"2026-11-01T03:14:58.157Z","updated_at":"2026-11-01T03:15:00.925Z"}}
+```
+
+```
+$ SELECT dt.id, dt.token, dt.platform, u.email, dt.user_id FROM device_tokens dt JOIN users u ON u.id = dt.user_id;
+                  id                  |                token                 | platform |        email        |               user_id                
+--------------------------------------+--------------------------------------+----------+---------------------+--------------------------------------
+ f13ab9fb-39f2-4d02-834e-32162345a232 | ExponentPushToken[vdx-test-device-A] | android  | mahasiswa2@test.com | 757fa86a-edc5-4ead-93ac-c713012a58d8
+(1 row)
+
+```
+
+## 9.2.9 DELETE token milik user lain (mahasiswa@test.com mencoba hapus token milik mahasiswa2) — 404, baris tetap ada
+```
+$ curl -i -X DELETE /api/device-tokens -H "Authorization: Bearer <mahasiswa>" -d {"token":"ExponentPushToken[vdx-test-device-A]"}
+HTTP/1.1 404 Not Found
+X-Powered-By: Express
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Content-Type: application/json; charset=utf-8
+Content-Length: 61
+ETag: W/"3d-HfzQdchze1y6wKXVS6tPlSf7ARI"
+Date: Sun, 01 Nov 2026 03:15:01 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":false,"message":"Token perangkat tidak ditemukan"}
+```
+
+```
+$ SELECT * FROM device_tokens;
+                  id                  |               user_id                |                token                 | platform |       created_at        |       updated_at        
+--------------------------------------+--------------------------------------+--------------------------------------+----------+-------------------------+-------------------------
+ f13ab9fb-39f2-4d02-834e-32162345a232 | 757fa86a-edc5-4ead-93ac-c713012a58d8 | ExponentPushToken[vdx-test-device-A] | android  | 2026-11-01 03:14:58.157 | 2026-11-01 03:15:00.925
+(1 row)
+
+```
+
+## 9.2.10 DELETE oleh pemilik (mahasiswa2) — 200, baris hilang
+```
+$ curl -i -X DELETE /api/device-tokens -H "Authorization: Bearer <mahasiswa2>" -d {"token":"ExponentPushToken[vdx-test-device-A]"}
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Content-Type: application/json; charset=utf-8
+Content-Length: 73
+ETag: W/"49-9HGJXe+/ItCevXZOK7+n6UBv5CQ"
+Date: Sun, 01 Nov 2026 03:15:02 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":true,"message":"Token perangkat berhasil dihapus","data":null}
+```
+
+```
+$ SELECT * FROM device_tokens;
+ id | user_id | token | platform | created_at | updated_at 
+----+---------+-------+----------+------------+------------
+(0 rows)
+
+```
+
+## 9.2.11 DELETE token tidak ada (404), tanpa auth (401), oleh BAAK (403)
+```
+$ curl -i -X DELETE /api/device-tokens -H "Authorization: Bearer <mahasiswa2>" -d {"token":"ExponentPushToken[vdx-test-device-A]"}
+HTTP/1.1 404 Not Found
+X-Powered-By: Express
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Content-Type: application/json; charset=utf-8
+Content-Length: 61
+ETag: W/"3d-HfzQdchze1y6wKXVS6tPlSf7ARI"
+Date: Sun, 01 Nov 2026 03:15:02 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":false,"message":"Token perangkat tidak ditemukan"}
+```
+
+```
+$ curl -i -X DELETE /api/device-tokens -d {"token":"ExponentPushToken[vdx-test-device-A]"}   # tanpa Authorization
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Content-Type: application/json; charset=utf-8
+Content-Length: 42
+ETag: W/"2a-H4CLXoxSRMwDtqUCBiDzMCvYSTQ"
+Date: Sun, 01 Nov 2026 03:15:02 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":false,"message":"Unauthorized"}
+```
+
+```
+$ curl -i -X DELETE /api/device-tokens -H "Authorization: Bearer <baak>" -d {"token":"ExponentPushToken[vdx-test-device-A]"}
+HTTP/1.1 403 Forbidden
+X-Powered-By: Express
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Content-Type: application/json; charset=utf-8
+Content-Length: 39
+ETag: W/"27-cfwNqkx6Ig1gmHkzdOu2EdOViZ8"
+Date: Sun, 01 Nov 2026 03:15:03 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":false,"message":"Forbidden"}
+```
+

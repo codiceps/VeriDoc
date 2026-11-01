@@ -638,3 +638,128 @@ Keep-Alive: timeout=5
 {"success":false,"message":"Forbidden"}
 ```
 
+
+---
+
+# Task 9.3 — Proyek Expo + API client
+
+Dijalankan: 2026-11-01T06:27:31Z (UTC)
+
+Node `v24.16.0`, npm `12.2.0`, Expo SDK 58 (`expo ~58.0.22`), `expo-secure-store ~58.0.2`, `axios ^1.21.0`.
+
+Token/JWT di output disamarkan (`<JWT_REDACTED>` / `...`), isi lain apa adanya.
+
+## 9.3.1 Typecheck & lint
+```
+$ cd mobile && npx tsc --noEmit
+TSC_EXIT=0   (tidak ada output = tidak ada error)
+
+$ cd mobile && npx expo lint      # eslint 9 + eslint-config-expo
+ESLint: No issues found
+ESLINT_EXIT=0
+```
+
+## 9.3.2 Bundling
+```
+$ cd mobile && npx expo export --platform android
+› android bundles (1):
+_expo/static/js/android/entry-b06156a58fe211d4d444f859c9ddcb16.hbc (3MB)
+Exported: dist
+EXPORT_EXIT=0
+
+$ CI=1 npx expo start --port 8085 &   # port 8081 dipakai proses lain di mesin ini
+$ curl -s http://localhost:8085/status
+packager-status:running
+$ curl -s -H "expo-platform: android" -H "accept: application/expo+json,application/json" http://localhost:8085/
+{"id":"cd73f21e-ae01-444b-8c1e-e18078418553",...,"runtimeVersion":"exposdk:58.0.0","launchAsset":{"url":"http://127.0.0.1:8085/node_modules/expo-router/entry.bundle?platform=android&...transform.routerRoot=src%2Fapp..."}}
+$ curl -s -o /tmp/bundle-android.js "http://localhost:8085/node_modules/expo-router/entry.bundle?platform=android&dev=true&..."
+$ ls -l bundle-android.js
+644  bundle-android.js  6.3M
+
+# log Metro:
+Android Bundled 12526ms node_modules\expo-router\entry.js (1459 modules)
+EXPORT_EXIT=0
+```
+
+## 9.3.3 Logika refresh (harness Node, modul TS yang sama)
+
+Keterbatasan: mesin ini tidak punya emulator/adb, jadi skenario dijalankan headless di Node memakai `src/api/client.ts`, `src/api/auth.ts`, `src/auth/tokenStorage.ts` yang dikompilasi apa adanya, dengan `expo-secure-store` diganti stub in-memory di luar repo. Backend nyata: `http://localhost:3001/api` (container Docker, PG15). Harness: `/d/tmp/vd_mobile_harness/run.js` (tidak masuk repo).
+```
+
+=== S1 LOGIN ===
+[app] → POST /auth/login
+[app] ← 200 /auth/login
+[app] login OK role=mahasiswa email=mahasiswa@test.com
+
+=== S2 GET /me (token ada di memori) ===
+[app] → GET /auth/me
+[app] ← 200 /auth/me
+[app] /me -> mahasiswa@test.com
+
+=== S3 hapus access token, lalu GET /me ===
+[app] access token di memori dihapus
+[app] → GET /auth/me
+[app] ← 401 /auth/me
+[app] ↻ GET /auth/me kena 401, mencoba refresh lalu retry sekali
+[app] ↻ refresh #1 dimulai
+[app] ↻ refresh #1 sukses (access token baru disimpan di memori)
+[app] → GET /auth/me
+[app] ← 200 /auth/me
+[app] /me -> mahasiswa@test.com
+[app] refresh counter = 1
+
+=== S4 hapus access token, GET /me 3x PARALEL ===
+[app] refresh counter direset ke 0; access token dihapus
+[app] → GET /auth/me
+[app] → GET /auth/me
+[app] → GET /auth/me
+[app] ← 401 /auth/me
+[app] ↻ GET /auth/me kena 401, mencoba refresh lalu retry sekali
+[app] ↻ refresh #1 dimulai
+[app] ← 401 /auth/me
+[app] ↻ GET /auth/me kena 401, mencoba refresh lalu retry sekali
+[app] ↻ refresh sedang berjalan, menunggu promise yang sama
+[app] ← 401 /auth/me
+[app] ↻ GET /auth/me kena 401, mencoba refresh lalu retry sekali
+[app] ↻ refresh sedang berjalan, menunggu promise yang sama
+[app] ↻ refresh #1 sukses (access token baru disimpan di memori)
+[app] → GET /auth/me
+[app] → GET /auth/me
+[app] → GET /auth/me
+[app] ← 200 /auth/me
+[app] ← 200 /auth/me
+[app] ← 200 /auth/me
+[app] 3x /me -> mahasiswa@test.com, mahasiswa@test.com, mahasiswa@test.com
+[app] refresh counter = 1
+
+=== S5 refresh token rusak, GET /me (harus 401 + session expired) ===
+[app] → GET /auth/me
+[app] ← 401 /auth/me
+[app] ↻ GET /auth/me kena 401, mencoba refresh lalu retry sekali
+[app] ↻ refresh #2 dimulai
+[app] ↻ refresh #2 gagal: Request failed with status code 401
+[app] !! session expired (handler dipanggil)
+[app] /me gagal seperti diharapkan: 401
+[app] refresh counter total = 2
+```
+
+## 9.3.4 Log backend saat skenario berjalan
+
+Backend tidak punya access log per-request (hanya `console.error` untuk error yang ditangani `errorHandler`), jadi jumlah `POST /auth/refresh` **tidak** bisa dibuktikan dari sisi server tanpa mengubah backend. Bukti jumlah panggilan diambil dari `getRefreshCallCount()` di aplikasi (di atas).
+
+```
+$ docker logs --since 30m sivaliddoc-backend | tail -5
+    at next (/app/node_modules/router/index.js:291:5)
+    at Function.handle (/app/node_modules/router/index.js:186:3) {
+  statusCode: 401,
+  errors: null
+}
+```
+
+## Isu Terbuka (Task 9.3)
+
+1. **Uji di HP fisik belum dijalankan oleh agent.** Mesin tidak punya emulator/adb, dan HP tidak dapat dikendalikan dari sini. Langkah uji manual ada di README + ringkasan di commit message; hasil di layar HP perlu direkam oleh pengguna.
+2. **Tidak ada log akses di backend**, jadi jumlah refresh hanya terbukti dari penghitung di aplikasi (`getRefreshCallCount()`), bukan dari log server. Tidak mengubah backend sesuai batasan.
+3. Port `8081` di mesin ini sudah dipakai proses lain (`expo start --lan` di folder lain), sehingga verifikasi Metro memakai port `8085`. Saat menjalankan sendiri, gunakan `npx expo start` (Metro akan memilih port bebas atau tanya).
+4. `expo lint` sempat memasang `eslint` + `eslint-config-expo` + `eslint.config.js` (di luar axios/secure-store). Dipakai untuk `npx eslint .`; tidak ada error, satu warning axios sudah diperbaiki.
+5. `npm audit` melaporkan 12–25 moderate vulnerabilities dari dependency template Expo; belum ditindak (bukan cakupan task).

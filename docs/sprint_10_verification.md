@@ -725,9 +725,9 @@ Exported: dist
 exit=0
 ```
 
-## 10.3.5 Panduan uji HP (Expo Go) — BELUM DIJALANKAN
+## 10.3.5 Panduan uji HP (Expo Go)
 
-Panduan untuk pemilik proyek; **belum ada hasil HP yang diklaim** di dokumen ini. Hasil ditambahkan setelah dijalankan.
+Panduan ini dipakai pemilik proyek untuk uji manual di HP fisik; hasilnya dicatat di §10.3.7.
 
 Pembanding data (dari SELECT di §10.3.1): akun `mahasiswa@test.com` → Nama `Mahasiswa Test`, Email `mahasiswa@test.com`, Role tampil `Mahasiswa`. Akun `mahasiswa2@test.com` → Nama `Mahasiswa Dua Test`.
 
@@ -741,13 +741,29 @@ Pembanding data (dari SELECT di §10.3.1): akun `mahasiswa@test.com` → Nama `M
 | 6 | Tarik ke bawah pada Profil (jaringan normal) | Indikator refresh muncul, data user dimuat ulang, tidak ada pesan error |
 | 7 | Matikan jaringan, tarik ke bawah | Muncul `Tidak dapat terhubung ke server. Periksa koneksi Anda.`; tetap login (tab masih bisa dibuka); nyalakan jaringan lalu tarik lagi → pesan error hilang |
 | 8 | Tarik ke bawah 2x cepat | Hanya satu request `GET /auth/me` (pemicu kedua diabaikan) |
-
 ## 10.3.6 Isu Terbuka (Task 10.3)
 
-1. **NIM & program studi belum ada di profil — keputusan menunggu.** Tidak ada kolom `nim`/`program_studi` pada `model User` maupun field di `GET /auth/me`; data NIM/prodi hanya ada di `documents.data_fields` per pengajuan. Opsi yang perlu dibahas: (a) menambah kolom profil di `users` + endpoint profil, (b) endpoint turunan yang mengambil dari pengajuan terakhir, (c) tetap tidak ditampilkan. Task ini **tidak** mengubah backend.
+1. **NIM & program studi belum ada di profil — status: menunggu keputusan; saran: tidak ditampilkan sampai diminta, opsi berikutnya endpoint turunan dari pengajuan terakhir.** Tidak ada kolom `nim`/`program_studi` pada `model User` maupun field di `GET /auth/me`; data NIM/prodi hanya ada di `documents.data_fields` per pengajuan. Task ini **tidak** mengubah backend.
 2. **Label role** dipetakan di klien (`mahasiswa` → "Mahasiswa"); role lain menampilkan `-`. Aplikasi mobile memang hanya untuk mahasiswa (backend menolak 403).
 3. **Pesan error refresh hanya muncul di layar Profil** (belum ada komponen `ErrorView`/`OfflineBanner` umum — dijadwalkan Task 10.4).
 4. **Pull-to-refresh tidak memuat data lain** (hanya `GET /auth/me`), karena belum ada data profil tambahan.
 5. **Versi aplikasi** diambil dari `Constants.expoConfig.version`; `versionCode`/build number belum ditampilkan.
-6. **Uji HP (termasuk dialog Batal, refresh offline, dan double-refresh) belum dijalankan**; hasil menunggu laporan pengguna.
+6. **Uji HP lulus** (dialog Batal, refresh offline, double-refresh; lihat §10.3.7).
 7. **`npm audit`** moderate vulnerabilities dari dependency template Expo (isu lama).
+
+## 10.3.7 Uji di perangkat nyata (dilakukan oleh pengguna)
+
+Uji dilakukan **oleh pemilik proyek** di **HP fisik Android memakai Expo Go**, mengikuti panduan §10.3.5, setelah commit `8f4b49d`. Agent tidak punya akses perangkat; isi bagian ini adalah **laporan pengguna**, bukan output mentah. Tidak ada screenshot, rekaman layar, atau log perangkat yang disimpan di repo, dan tidak ada output buatan yang ditambahkan.
+
+Hasil: **langkah 1–8 semuanya sesuai harapan**, yaitu:
+
+| # | Skenario (sesuai §10.3.5) | Hasil dilaporkan |
+|---|---|---|
+| 1 | Data profil vs DB | Sesuai (Nama/Email/Role tampil seperti data akun uji; tidak ada id/token_version) |
+| 2 | Versi aplikasi | Tampil |
+| 3 | Nilai kosong → `-` | Sesuai (fallback `-`) |
+| 4 | Keluar → Batal | Dialog muncul; Batal tidak logout, tetap di Profil |
+| 5 | Keluar → Keluar | Benar-benar logout, kembali ke layar Masuk |
+| 6 | Pull-to-refresh (jaringan normal) | Normal, data dimuat ulang |
+| 7 | Pull-to-refresh offline | Pesan tampil dan tetap login |
+| 8 | Tarik dua kali cepat | Hanya satu request |

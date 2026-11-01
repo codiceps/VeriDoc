@@ -76,6 +76,17 @@ index bacaa79..5b9634a 100644
        return client.request(config);
 ```
 
+Retry dibatasi satu kali per request oleh flag `_retry` (dipasang sebelum retry, dan dicek di awal handler 401):
+
+```ts
+const shouldRefresh = !!config && status === 401 && !config._retry && !isNoRefreshPath(config.url);
+if (!shouldRefresh) {
+  return Promise.reject(error);
+}
+
+config._retry = true;
+```
+
 Catatan: perbaikan ikutan satu baris pada dedupe retry paralel (`config._authTokenUsed !== currentToken`, tanpa cek truthiness). Tanpa ini, request paralel yang dikirim tanpa access token bisa memicu refresh kedua setelah refresh pertama selesai — terlihat pada harness §5 (S4). Ini memperbaiki regresi laten dari Task 9.3, bukan perilaku baru.
 
 ## 4. Pemeriksaan statis & bundling
@@ -202,9 +213,9 @@ Hasil yang terbukti dari harness:
 | Refresh gagal karena jaringan | refresh token **tetap** di SecureStore, `session expired` **tidak** dipanggil |
 | `mapLoginError` | 401/403 (dengan & tanpa message)/429/tanpa respons → pesan Indonesia sesuai |
 
-## 6. Panduan uji di HP (Expo Go) — BELUM dijalankan
+## 6. Panduan uji di HP (Expo Go)
 
-Bagian ini panduan. Uji di HP dilakukan oleh pemilik proyek; hasilnya akan ditambahkan di sini. Tidak ada output HP yang diklaim di dokumen ini.
+Panduan ini dipakai pemilik proyek untuk uji manual di HP fisik; hasilnya dicatat di §7.
 
 Prasyarat: `mobile/.env` berisi `EXPO_PUBLIC_API_URL=http://<IP-LAN-laptop>:3001/api`, backend Docker aktif, HP & laptop satu Wi-Fi.
 
@@ -219,12 +230,29 @@ Prasyarat: `mobile/.env` berisi `EXPO_PUBLIC_API_URL=http://<IP-LAN-laptop>:3001
 | 7 | (Tambahan) buka aplikasi saat offline dengan sesi tersimpan, lalu nyalakan jaringan dan tekan **Coba lagi** | Layar "Sesi tidak dapat dimuat" + tombol Coba lagi; setelah jaringan aktif, bootstrap berhasil dan masuk tanpa login ulang (token tidak dihapus saat offline) |
 | 8 | (Tambahan) buka rute `/dev` pada build development | Layar uji API tampil; tidak ada tautan ke sana dari layar login |
 
-## 7. Isu Terbuka
+## 7. Uji di perangkat nyata (dilakukan oleh pengguna)
+
+Uji dijalankan **oleh pemilik proyek** pada **HP fisik Android memakai Expo Go**, mengikuti panduan §6. Agent tidak memiliki akses ke perangkat (tidak ada emulator/adb di mesin build). Isi tabel adalah laporan hasil dari pengguna, disalin apa adanya; **tidak ada screenshot, rekaman layar, atau output log perangkat yang disimpan di repo**, dan tidak ada output buatan yang ditambahkan di sini.
+
+| # | Skenario (sesuai §6) | Hasil dilaporkan |
+|---|---|---|
+| 1 | Login `mahasiswa@test.com` / `password123` | Sesuai harapan |
+| 2 | Tutup paksa aplikasi, buka lagi | Sesuai harapan — tetap login tanpa melihat form login |
+| 3 | **Keluar**, tutup paksa, buka lagi | Sesuai harapan — kembali ke layar login |
+| 4 | Password salah | Sesuai harapan |
+| 5 | Akun BAAK (`baak@test.com`) | Sesuai harapan — ditolak dengan pesan |
+| 6 | Jaringan mati saat login | Sesuai harapan |
+| 7 | Buka aplikasi saat offline → jaringan aktif → **Coba lagi** | Sesuai harapan — masuk tanpa login ulang |
+| 8 | Rute `/dev` pada build development (Expo Go) | Sesuai harapan — layar uji tampil |
+
+Kesimpulan pengguna: skenario 1–8 **semuanya sesuai harapan**.
+
+## 8. Isu Terbuka
 
 1. **Penghapusan device token saat logout ditunda ke Sprint 12** (endpoint `DELETE /api/device-tokens` belum dipanggil karena token push belum didaftarkan).
 2. **Login lewat `/dev` tidak memperbarui `AuthContext`** — layar itu memakai `api/auth` langsung, jadi setelah login di `/dev` status aplikasi tetap `unauthenticated`. Disengaja (alat uji), dicatat agar tidak membingungkan saat QA.
 3. **`/dev` tanpa guard auth** pada build development; di build rilis (`!__DEV__`) rute ini redirect ke `/`. Guard status auth menyeluruh baru di Task 10.2.
-4. **Bootstrap AuthContext belum punya bukti headless** — komponen React tidak dijalankan di harness Node; yang terbukti hanya perilaku `refreshAccessToken`, `mapLoginError`, dan skenario `/me`. Bukti bootstrap (skenario 2, 7) menunggu uji HP.
+4. **Bootstrap AuthContext dan perilaku offline sudah diuji manual di HP** (skenario 2 dan 7 di §7, keduanya sesuai harapan), tetapi belum punya bukti otomatis/headless — komponen React tidak dijalankan di harness Node. Yang terbukti headless tetap hanya `refreshAccessToken`, `mapLoginError`, dan skenario `/me` (§5).
 5. **Error server 5xx saat bootstrap** membuat token dipertahankan dan layar menampilkan pesan generik + Coba lagi. Belum ada uji khusus untuk 5xx (backend tidak menyediakan endpoint yang sengaja error).
 6. **Skenario timeout (`ECONNABORTED`/`ETIMEDOUT`) belum diuji terpisah**; kode memakai jalur yang sama dengan "tidak ada respons" (`isNetworkError`), dan yang diuji harness adalah koneksi ditolak (`ECONNREFUSED`, tanpa respons).
 7. **Navigasi tab & route guard belum ada** (Task 10.2): saat ini satu layar berpindah menurut status; tombol back Android belum diatur.

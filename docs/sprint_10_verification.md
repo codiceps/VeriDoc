@@ -873,9 +873,9 @@ Exported: dist
 exit=0
 ```
 
-## 10.4.6 Panduan uji HP (Expo Go) — BELUM DIJALANKAN
+## 10.4.6 Panduan uji HP (Expo Go)
 
-Panduan untuk pemilik proyek; belum ada hasil HP yang diklaim di dokumen ini.
+Panduan untuk pemilik proyek; hasil pelaksanaannya dicatat di §10.4.9–10.4.10.
 
 | # | Langkah | Hasil yang diharapkan |
 |---|---|---|
@@ -899,7 +899,7 @@ Panduan untuk pemilik proyek; belum ada hasil HP yang diklaim di dokumen ini.
 5. **`mapApiError` belum dipakai semua layar** — baru Profil (pull-to-refresh) dan tersedia untuk layar berikutnya; `mapLoginError` tetap untuk login.
 6. **Warna/spasi di Beranda, login, dan LogView** masih hardcode (tidak disentuh task ini sesuai batasan "terapkan seperlunya").
 7. **`npm audit`** moderate vulnerabilities dari dependency template Expo + transitive (isu lama).
-8. **Uji HP §10.4.6 belum dijalankan**; hasil menunggu laporan pengguna.
+8. Uji HP §10.4.6 **lulus** (dilakukan pemilik proyek; §10.4.9–10.4.11), termasuk setelah perbaikan penempatan banner.
 
 ---
 
@@ -999,3 +999,57 @@ Hasil yang diharapkan **jelas**: bila `isConnected` di langkah 2 menjadi `false`
 
 1. **OfflineBanner tidak muncul saat offline (terbuka, sedang didiagnosis)** — laporan pengguna; panel diagnostik ditambahkan, penyebab menunggu hasil uji HP sesuai tabel §10.4.8.
 2. Panel diagnostik hanya untuk mode dev (`/dev`); akan dipertahankan atau dihapus setelah akar masalah diketahui — keputusan menyusul.
+
+---
+
+## 10.4.9 Diagnostik NetInfo — hasil (pengguna, Expo Go)
+
+Hasil pengujian panel diagnostik oleh pemilik proyek: **deteksi jaringan bekerja**. Saat offline di `/dev`: listener manual melaporkan `isConnected=false`, `type=none`, `isInternetReachable=false` (13 event diterima); `useNetInfo()` melaporkan `isConnected=false`, `type=none`; tombol Baca ulang melaporkan `isConnected=false`, `type=none`; `NetInfo.fetch()` saat online melaporkan `true/wifi`; pratinjau banner lokal di `/dev` tampil.
+
+Kesimpulan: **H1 (data/event) dan H3 (modul native) gugur**. Yang gagal tetap banner asli di grup `(tabs)`.
+
+## 10.4.10 Bug banner: penyebab, perbaikan, dan hasil uji HP
+
+**Penyebab (H4).** Di `(tabs)/_layout.tsx`, `OfflineBanner` dirender sebagai **sibling langsung `<Tabs>` di dalam fragment** — tanpa `View` pembungkus. Fragment tidak menciptakan node layout di React Native, sehingga `Text` banner dan navigator tab (yang ber-perfuse `flex: 1`) "mengambang" tanpa struktur kolom eksplisit; navigator menutupi banner. Pratinjau di `/dev` tampil karena berada di dalam `ScrollView` (parent kolom jelas) — beda pohon render, komponen sama tanpa prop override.
+
+**Perbaikan (commit `00cbe71`):**
+- `(tabs)/_layout.tsx`: bungkus dengan `<View style={{ flex: 1 }}>` berisi `<OfflineBanner />` lalu `<Tabs />`.
+- `OfflineBanner.tsx`: memakai hook resmi `useNetInfo()` (listener manual dihapus) — hook yang sama terbukti bekerja di panel diagnostik.
+- Penanda sementara "[dev] isConnected" **tidak pernah masuk repo** (usulan diagnosis; tidak diterapkan karena hasil diagnosis sudah cukup). Panel diagnostik NetInfo di `/dev` **dipertahankan** untuk pengujian berikutnya.
+
+**Uji di perangkat nyata (dilakukan oleh pengguna, Expo Go):**
+
+| Skenario | Hasil dilaporkan |
+|---|---|
+| Banner muncul otomatis saat tidak ada internet di grup (tabs) | Sesuai |
+| Banner hilang sendiri saat tersambung kembali | Sesuai |
+| Penanda `[dev] isConnected` berubah true/false sesuai kondisi | Sesuai (penanda kini dihapus dari kode) |
+| `/dev`: LoadingView, ErrorView (hitung "Coba lagi"), EmptyView, pratinjau banner | Tampil benar |
+
+Pengecekan regresi (laporan pengguna):
+1. Offline saat buka aplikasi → layar "Coba lagi" tanpa banner, lalu masuk tanpa login ulang: **OK**
+2. Layar login tanpa banner: **OK**
+3. Tidak ada regresi visual (Profil, Beranda, login): **OK**
+
+## 10.4.11 Status Sprint 10 — SELESAI
+
+Semua task lulus uji HP oleh pemilik proyek.
+
+| Task | Isi | Status | Commit |
+|---|---|---|---|
+| 10.1 | AuthContext + login/logout | Selesai, lulus uji HP | `c92002d` |
+| 10.2 | Tab + route guard | Selesai, lulus uji HP (bug loop `redirectTo` diperbaiki; `veridoc://` menunggu APK Sprint 13) | `d367cc7`, `7ab05ba`, `d7278c6` |
+| 10.3 | Layar profil | Selesai, lulus uji HP (NIM/prodi menunggu keputusan) | `8f4b49d`, `2b2280a` |
+| 10.4 | Komponen state + tema + offline | Selesai, lulus uji HP (banner diperbaiki via H4) | `18f5325`, `a845a41`, `00cbe71` |
+
+**Isu Terbuka yang tersisa (lintas task):**
+
+1. **NIM/prodi belum ditampilkan di profil** — menunggu keputusan; saran: tidak ditampilkan sampai diminta, opsi berikutnya endpoint turunan dari pengajuan terakhir (Task 10.3).
+2. **Deep link skema `veridoc://`** belum diuji di perangkat (butuh APK/standalone build — Sprint 13); di Expo Go diuji via `exp://` dan berjalan (Task 10.2).
+3. **Penghapusan device token saat logout** ditunda ke Sprint 12 (token push belum ada) (Task 10.1).
+4. **Badge notifikasi** belum dibuat: backend belum punya endpoint jumlah belum dibaca; web menghitung di klien; keputusan di sprint notifikasi (Task 10.2).
+5. **`mapApiError` baru dipakai di Profil**; layar lain menyusul saat memakai data nyata (Task 10.4).
+6. **Warna/spasi Beranda, login, dan LogView masih hardcode** (belum ditema) (Task 10.4).
+7. **Risiko early-return root layout** saat `loading`/`bootstrapError`: deep link `exp://` terbukti baik; `veridoc://` di APK belum (Task 10.2).
+8. **`npm audit`** moderate vulnerabilities dari dependency template Expo + transitive (isu lama).
+9. **Panel diagnostik NetInfo di `/dev`** dipertahankan untuk pengujian berikutnya (bisa dihapus belakangan).

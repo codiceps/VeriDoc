@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
+import { useNetInfo } from '@react-native-community/netinfo';
 import { StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,14 +14,7 @@ const OFFLINE_MESSAGE = 'Tidak ada koneksi. Beberapa fitur tidak dapat digunakan
  */
 export function OfflineBanner() {
   const insets = useSafeAreaInsets();
-  const [isConnected, setIsConnected] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const unsubscribe = NetInfo.addEventListener((state: NetInfoState) => {
-      setIsConnected(state.isConnected);
-    });
-    return () => unsubscribe();
-  }, []);
+  const { isConnected } = useNetInfo();
 
   if (isConnected !== false) {
     return null;

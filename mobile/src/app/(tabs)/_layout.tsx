@@ -1,14 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { View } from 'react-native';
 
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { colors } from '@/constants/theme';
 
 export default function TabsLayout() {
   return (
-    <>
+    <View style={{ flex: 1 }}>
       {/* Banner offline hanya di grup (tabs), bukan di layar login.
-          Safe area atas ditangani di dalam OfflineBanner. */}
+          Safe area atas ditangani di dalam OfflineBanner.
+          Pembungkus View flex:1 diperlukan agar banner dan <Tabs> membentuk
+          kolom eksplisit; tanpa ini banner tak terlihat (bug H4). */}
       <OfflineBanner />
       <Tabs
         screenOptions={{
@@ -48,6 +51,6 @@ export default function TabsLayout() {
           }}
         />
       </Tabs>
-    </>
+    </View>
   );
 }

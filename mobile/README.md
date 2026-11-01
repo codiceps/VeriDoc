@@ -72,18 +72,26 @@ mobile/
 - Semua request membawa `X-Client-Type: mobile`.
 - Request interceptor menempelkan `Authorization: Bearer <access token>` dari memori.
 - Response interceptor: pada **401** untuk semua endpoint **kecuali `/auth/login` dan `/auth/refresh`**, panggil refresh **sekali** (single-flight: request paralel menunggu promise yang sama), simpan access token baru, lalu ulangi request asli **satu kali**.
-- Kalau refresh gagal: token lokal dihapus dan listener `session expired` dipanggil.
-- `getRefreshCallCount()` mengekspos jumlah panggilan refresh (dipakai layar uji).
+- Kalau refresh **ditolak server** (401/403): token lokal dihapus dan listener `session expired` dipanggil.
+- Kalau gagal karena **jaringan/timeout** (tidak ada respons): token **tidak** dihapus (lihat `src/utils/apiError.ts`).
+- `getRefreshCallCount()` mengekspos jumlah panggilan refresh (dipakai layar `/dev`).
 
-## 6. Layar uji sementara
+## 6. Layar aplikasi
 
-Tombol di layar `index.tsx`:
+`src/app/index.tsx` = layar masuk (email + password, tombol tampil/sembunyikan password, validasi klien, indikator saat request). Setelah masuk tampil **Beranda sementara** (nama, email, tombol Keluar); navigasi tab dibuat di Task 10.2.
 
-1. **Login** — kirim email/password (tidak ada kredensial di kode).
-2. **Panggil /me** — `GET /api/auth/me` dengan Bearer.
-3. **Hapus access token (simulasi kedaluwarsa)** — menghapus access token dari memori.
-4. **Panggil /me 3x paralel (reset counter)** — mereset penghitung refresh lalu memanggil `/me` 3x bersamaan.
-5. **Bersihkan log + counter**.
+Sesi disimpan lewat `AuthContext` (`src/auth/AuthContext.tsx`):
+
+- Bootstrap saat aplikasi dibuka: refresh token di SecureStore → `POST /auth/refresh` → `GET /auth/me` → hanya role `mahasiswa` yang diterima.
+- Bila jaringan gagal saat bootstrap, token **tidak** dihapus dan layar menampilkan pesan + tombol **Coba lagi**.
+- "Session expired" dari API client hanya membersihkan state lokal (tanpa memanggil endpoint logout).
+- Logout memanggil `POST /auth/logout` lalu menghapus token; jika request gagal, sesi lokal tetap dibersihkan.
+
+### Layar uji API (dev-only)
+
+Layar uji Sprint 9 dipindah ke `src/app/dev.tsx`, hanya bisa dibuka lewat rute `/dev` (mis. `veridoc://dev`) dan **hanya pada build development** — di build rilis, `/dev` langsung redirect ke `/`. Login di layar ini memakai `api/auth` langsung sehingga **tidak** memperbarui `AuthContext`.
+
+Tombol: **Login**, **Panggil /me**, **Hapus access token (simulasi kedaluwarsa)**, **Panggil /me 3x paralel (reset counter)**, **Bersihkan log + counter**.
 
 ## 7. Typecheck & lint
 

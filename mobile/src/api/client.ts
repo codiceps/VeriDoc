@@ -8,6 +8,7 @@ import {
   setAccessToken,
 } from '@/auth/tokenStorage';
 import { redactTokensInText } from '@/utils/redact';
+import { isServerRejection } from '@/utils/apiError';
 
 type RetriableConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
@@ -112,8 +113,15 @@ export async function refreshAccessToken(): Promise<string> {
     } catch (err) {
       const message = err instanceof Error ? err.message : 'gagal';
       log(`↻ refresh #${callNo} gagal: ${message}`);
-      await clearTokens();
-      sessionExpiredHandler?.();
+
+      // Token hanya dihapus bila server menolak sesi (401/403). Kegagalan jaringan
+      // (tanpa respons, timeout) tidak boleh menghapus refresh token yang valid.
+      if (isServerRejection(err)) {
+        await clearTokens();
+        sessionExpiredHandler?.();
+      } else {
+        log(`↻ refresh #${callNo}: bukan penolakan server, token dipertahankan`);
+      }
       throw err;
     }
   })().finally(() => {
@@ -143,8 +151,10 @@ client.interceptors.response.use(
     // Request paralel bisa menerima 401 setelah request lain selesai refresh.
     // Kalau access token di memori sudah berubah sejak request ini dikirim,
     // cukup retry dengan token baru tanpa memicu refresh tambahan.
+    // `_authTokenUsed` boleh null (request dikirim tanpa access token), jadi jangan
+    // memakai cek truthiness: yang penting token saat ini sudah berbeda.
     const currentToken = getAccessToken();
-    if (currentToken && config._authTokenUsed && currentToken !== config._authTokenUsed) {
+    if (currentToken && config._authTokenUsed !== currentToken) {
       log(`↻ ${config.method?.toUpperCase()} ${config.url}: access token sudah diperbarui, retry tanpa refresh tambahan`);
       config.headers.Authorization = `Bearer ${currentToken}`;
       return client.request(config);

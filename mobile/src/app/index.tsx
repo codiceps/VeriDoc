@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -11,200 +11,203 @@ import {
   View,
 } from 'react-native';
 
-import { getRefreshCallCount, resetRefreshCallCount, setDebugLogger, setSessionExpiredHandler } from '@/api/client';
-import { login, me } from '@/api/auth';
-import { clearAccessToken } from '@/auth/tokenStorage';
-import { LogView, type LogEntry } from '@/components/LogView';
-import { API_BASE_URL, API_URL_MISSING_MESSAGE, isApiUrlConfigured } from '@/constants/config';
-import { redactToken } from '@/utils/redact';
+import { useAuth } from '@/auth/AuthContext';
+import { API_URL_MISSING_MESSAGE, isApiUrlConfigured } from '@/constants/config';
+import { MOBILE_ROLE_ERROR_MESSAGE, mapLoginError } from '@/utils/apiError';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * Layar uji sementara (BUKAN layar login final — itu Task 10.1).
- * Dipakai untuk membuktikan kontrak API + refresh otomatis di Sprint 9.
+ * Layar masuk untuk role Mahasiswa.
+ * Navigasi tab + route guard menyusul di Task 10.2; saat ini satu layar
+ * berpindah berdasarkan status AuthContext.
  */
-export default function ApiSmokeTestScreen() {
+export default function LoginScreen() {
+  const { status, user, bootstrapError, login, logout, retryBootstrap } = useAuth();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [entries, setEntries] = useState<LogEntry[]>([]);
-  const [lastResult, setLastResult] = useState('—');
-  const [busy, setBusy] = useState(false);
-  const [refreshCount, setRefreshCount] = useState(getRefreshCallCount());
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
-  const addLog = useCallback((text: string) => {
-    setEntries((prev) => [
-      ...prev,
-      {
-        id: prev.length + 1,
-        time: new Date().toLocaleTimeString('id-ID', { hour12: false }),
-        text,
-      },
-    ]);
-    setRefreshCount(getRefreshCallCount());
-  }, []);
+  const apiConfigured = isApiUrlConfigured();
 
-  useEffect(() => {
-    setDebugLogger(addLog);
-    setSessionExpiredHandler(() => addLog('!! sesi berakhir: refresh gagal, token lokal dihapus'));
-    return () => {
-      setDebugLogger(null);
-      setSessionExpiredHandler(null);
-    };
-  }, [addLog]);
+  const validate = useCallback((): string | null => {
+    if (!email.trim()) return 'Email wajib diisi';
+    if (!EMAIL_PATTERN.test(email.trim())) return 'Format email tidak valid';
+    if (!password) return 'Password wajib diisi';
+    return null;
+  }, [email, password]);
 
-  const run = useCallback(
-    async (label: string, action: () => Promise<void>) => {
-      if (!isApiUrlConfigured()) {
-        addLog(`!! ${API_URL_MISSING_MESSAGE}`);
-        return;
-      }
-      setBusy(true);
-      addLog(`== ${label} ==`);
-      try {
-        await action();
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        addLog(`!! ${label} gagal: ${message}`);
-        setLastResult(message);
-      } finally {
-        setBusy(false);
-        setRefreshCount(getRefreshCallCount());
-      }
-    },
-    [addLog],
-  );
+  const handleLogin = useCallback(async () => {
+    if (submitting) return;
 
-  const handleLogin = () =>
-    run('LOGIN', async () => {
-      const result = await login(email.trim(), password);
-      addLog(`login OK sebagai ${result.user.email} (role ${result.user.role})`);
-      addLog(`access token di memori: ${redactToken(result.accessToken)}`);
-      addLog(`refresh token di SecureStore: ${redactToken(result.refreshToken)}`);
-      setLastResult(JSON.stringify(result.user, null, 2));
-    });
+    const validationError = validate();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
 
-  const handleMe = () =>
-    run('GET /auth/me', async () => {
-      const user = await me();
-      addLog(`/me OK: ${user.email} (role ${user.role})`);
-      setLastResult(JSON.stringify(user, null, 2));
-    });
+    setSubmitting(true);
+    setError(null);
+    try {
+      await login(email.trim(), password);
+      setPassword('');
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message === MOBILE_ROLE_ERROR_MESSAGE
+          ? MOBILE_ROLE_ERROR_MESSAGE
+          : mapLoginError(err);
+      setError(message);
+    } finally {
+      setSubmitting(false);
+    }
+  }, [email, login, password, submitting, validate]);
 
-  const handleClearAccessToken = () => {
-    clearAccessToken();
-    addLog('access token di memori dihapus (simulasi kedaluwarsa)');
-    setRefreshCount(getRefreshCallCount());
-  };
+  const handleLogout = useCallback(async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+    }
+  }, [loggingOut, logout]);
 
-  const handleParallelMe = () =>
-    run('GET /auth/me 3x PARALEL', async () => {
-      resetRefreshCallCount();
-      setRefreshCount(0);
-      addLog('refresh counter di-reset ke 0');
+  if (status === 'loading') {
+    return (
+      <View style={styles.centered}>
+        <ActivityIndicator size="large" />
+        <Text style={styles.centeredText}>Memuat sesi…</Text>
+      </View>
+    );
+  }
 
-      const results = await Promise.all([me(), me(), me()]);
-      addLog(`3x /me selesai: ${results.map((u) => u.email).join(', ')}`);
-      addLog(`refresh counter setelah 3x paralel: ${getRefreshCallCount()}`);
-      setLastResult(JSON.stringify(results.map((u) => u.email), null, 2));
-    });
+  if (status === 'authenticated' && user) {
+    return (
+      <View style={styles.flex}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.heading}>Beranda sementara</Text>
+          <Text style={styles.sub}>Navigasi tab dan halaman utama dibuat pada Task 10.2.</Text>
 
-  const handleClearLog = () => {
-    setEntries([]);
-    setLastResult('—');
-    resetRefreshCallCount();
-    setRefreshCount(0);
-  };
+          <View style={styles.card}>
+            <Text style={styles.cardLabel}>Nama</Text>
+            <Text style={styles.cardValue}>{user.name}</Text>
+            <Text style={styles.cardLabel}>Email</Text>
+            <Text style={styles.cardValue}>{user.email}</Text>
+            <Text style={styles.cardLabel}>Role</Text>
+            <Text style={styles.cardValue}>{user.role}</Text>
+          </View>
+
+          <Pressable
+            onPress={handleLogout}
+            disabled={loggingOut}
+            style={({ pressed }) => [
+              styles.button,
+              styles.buttonDanger,
+              pressed && styles.buttonPressed,
+              loggingOut && styles.buttonDisabled,
+            ]}>
+            {loggingOut ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonLabel}>Keluar</Text>}
+          </Pressable>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (bootstrapError) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.errorTitle}>Sesi tidak dapat dimuat</Text>
+        <Text style={styles.errorText}>{bootstrapError}</Text>
+        <Pressable
+          onPress={retryBootstrap}
+          style={({ pressed }) => [styles.button, styles.buttonPrimary, pressed && styles.buttonPressed]}>
+          <Text style={styles.buttonLabel}>Coba lagi</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.heading}>Uji API VeriDoc</Text>
-        <Text style={styles.sub}>Base URL: {isApiUrlConfigured() ? API_BASE_URL : '(belum diisi)'}</Text>
-        {!isApiUrlConfigured() ? <Text style={styles.warning}>{API_URL_MISSING_MESSAGE}</Text> : null}
-        <Text style={styles.meta}>Panggilan refresh sejak reset: {refreshCount}</Text>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text style={styles.heading}>Masuk VeriDoc</Text>
+        <Text style={styles.sub}>Aplikasi ini khusus akun Mahasiswa.</Text>
 
+        {!apiConfigured ? <Text style={styles.warning}>{API_URL_MISSING_MESSAGE}</Text> : null}
+
+        <Text style={styles.label}>Email</Text>
         <TextInput
           style={styles.input}
-          placeholder="email mahasiswa"
           value={email}
           onChangeText={setEmail}
+          placeholder="nama@contoh.ac.id"
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="email-address"
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoCapitalize="none"
+          editable={!submitting}
+          testID="login-email"
         />
 
-        <View style={styles.row}>
-          <Button label="Login" onPress={handleLogin} disabled={busy} />
-          <Button label="Panggil /me" onPress={handleMe} disabled={busy} />
+        <Text style={styles.label}>Password</Text>
+        <View style={styles.passwordRow}>
+          <TextInput
+            style={[styles.input, styles.passwordInput]}
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Password"
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            autoCorrect={false}
+            editable={!submitting}
+            testID="login-password"
+          />
+          <Pressable
+            onPress={() => setShowPassword((prev) => !prev)}
+            style={styles.passwordToggle}
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}>
+            <Text style={styles.passwordToggleText}>{showPassword ? 'Sembunyikan' : 'Tampilkan'}</Text>
+          </Pressable>
         </View>
-        <Button
-          label="Hapus access token (simulasi kedaluwarsa)"
-          onPress={handleClearAccessToken}
-          disabled={busy}
-          tone="warning"
-        />
-        <Button
-          label="Panggil /me 3x paralel (reset counter)"
-          onPress={handleParallelMe}
-          disabled={busy}
-          tone="warning"
-        />
-        <Button label="Bersihkan log + counter" onPress={handleClearLog} disabled={busy} tone="muted" />
 
-        {busy ? <ActivityIndicator style={styles.spinner} /> : null}
+        {error ? (
+          <Text style={styles.errorText} testID="login-error">
+            {error}
+          </Text>
+        ) : null}
 
-        <Text style={styles.resultTitle}>Hasil terakhir</Text>
-        <Text style={styles.result} selectable>
-          {lastResult}
-        </Text>
+        <Pressable
+          onPress={handleLogin}
+          disabled={submitting || !apiConfigured}
+          style={({ pressed }) => [
+            styles.button,
+            styles.buttonPrimary,
+            pressed && styles.buttonPressed,
+            (submitting || !apiConfigured) && styles.buttonDisabled,
+          ]}>
+          {submitting ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonLabel}>Masuk</Text>}
+        </Pressable>
 
-        <LogView entries={entries} />
+        <Text style={styles.hint}>Layar uji API (dev): buka rute /dev lewat URL aplikasi.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-type ButtonProps = {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  tone?: 'primary' | 'warning' | 'muted';
-};
-
-function Button({ label, onPress, disabled, tone = 'primary' }: ButtonProps) {
-  const toneStyle =
-    tone === 'warning' ? styles.buttonWarning : tone === 'muted' ? styles.buttonMuted : styles.buttonPrimary;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [
-        styles.button,
-        toneStyle,
-        pressed && styles.buttonPressed,
-        disabled && styles.buttonDisabled,
-      ]}>
-      <Text style={styles.buttonLabel}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  content: { padding: 16, paddingBottom: 48, backgroundColor: '#f8fafc' },
-  heading: { fontSize: 20, fontWeight: '800', color: '#0f172a' },
-  sub: { fontSize: 12, color: '#475569', marginTop: 4 },
-  warning: { fontSize: 12, color: '#b91c1c', marginTop: 6 },
-  meta: { fontSize: 12, color: '#0f172a', marginTop: 8, fontWeight: '600' },
+  flex: { flex: 1, backgroundColor: '#f8fafc' },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#f8fafc' },
+  centeredText: { marginTop: 12, color: '#475569', fontSize: 13 },
+  content: { padding: 20, paddingBottom: 48 },
+  heading: { fontSize: 22, fontWeight: '800', color: '#0f172a' },
+  sub: { fontSize: 13, color: '#475569', marginTop: 4 },
+  label: { fontSize: 12, fontWeight: '700', color: '#0f172a', marginTop: 16 },
   input: {
     borderWidth: 1,
     borderColor: '#cbd5e1',
@@ -212,33 +215,39 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    marginTop: 10,
+    marginTop: 6,
     fontSize: 14,
   },
-  row: { flexDirection: 'row', gap: 8 },
+  passwordRow: { flexDirection: 'row', alignItems: 'center' },
+  passwordInput: { flex: 1 },
+  passwordToggle: { marginLeft: 8, marginTop: 6, paddingVertical: 10, paddingHorizontal: 8 },
+  passwordToggleText: { color: '#1d4ed8', fontSize: 12, fontWeight: '700' },
+  warning: { marginTop: 12, fontSize: 12, color: '#b91c1c' },
+  errorText: { marginTop: 12, fontSize: 13, color: '#b91c1c' },
+  errorTitle: { fontSize: 18, fontWeight: '800', color: '#0f172a', textAlign: 'center' },
   button: {
-    flexGrow: 1,
-    marginTop: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    marginTop: 16,
+    paddingVertical: 13,
+    paddingHorizontal: 18,
     borderRadius: 8,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 46,
   },
   buttonPrimary: { backgroundColor: '#1d4ed8' },
-  buttonWarning: { backgroundColor: '#b45309' },
-  buttonMuted: { backgroundColor: '#475569' },
-  buttonPressed: { opacity: 0.8 },
+  buttonDanger: { backgroundColor: '#b91c1c' },
+  buttonPressed: { opacity: 0.85 },
   buttonDisabled: { opacity: 0.5 },
-  buttonLabel: { color: '#ffffff', fontWeight: '700', fontSize: 13 },
-  spinner: { marginTop: 12 },
-  resultTitle: { marginTop: 16, fontSize: 13, fontWeight: '700', color: '#0f172a' },
-  result: {
-    marginTop: 6,
-    fontFamily: 'monospace',
-    fontSize: 11,
-    color: '#0f172a',
-    backgroundColor: '#e2e8f0',
-    borderRadius: 8,
-    padding: 8,
+  buttonLabel: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
+  hint: { marginTop: 20, fontSize: 11, color: '#94a3b8' },
+  card: {
+    marginTop: 20,
+    padding: 16,
+    borderRadius: 10,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
+  cardLabel: { fontSize: 11, color: '#64748b', marginTop: 8 },
+  cardValue: { fontSize: 15, color: '#0f172a', fontWeight: '600' },
 });

@@ -1,0 +1,191 @@
+# Verifikasi Sprint 11 — Task 11.1 Form Pengajuan Surat (Mobile)
+
+Status: **implementasi selesai & lolos pemeriksaan otomatis; uji HP BELUM dijalankan.**
+Pengajuan uji dibuat oleh pengguna dari HP (Expo Go), bukan dari harness/skrip.
+
+## 11.1.1 Temuan pembacaan kode (Langkah 1)
+
+- Endpoint: `POST /api/applications`, middleware berurutan `authenticate` →
+  `authorize('mahasiswa')` → `upload.array('syarat')` → `validateJenisSurat` →
+  `validateDataFields` → `applicationController.create`
+  (`backend/src/routes/application.js`).
+- **Unggahan file ADA**: field form-data `syarat` (berulang), mimetype
+  `application/pdf` | `image/jpeg` | `image/png`, maksimal 5 MB per berkas
+  (`backend/src/config/multer.js`). `MulterError LIMIT_FILE_SIZE` dipetakan ke
+  **413** "Ukuran file melebihi batas maksimum 5MB" (`errorHandler.js`).
+- `data_fields` dikirim sebagai **string JSON**; string divalidasi dan disanitasi
+  `sanitize-html` (semua tag dibuang).
+- Skema field backend `FIELD_SCHEMAS` (`applicationValidator.js`):
+  - `surat_aktif_kuliah`: nama_lengkap, nim, program_studi, semester,
+    tahun_akademik, tujuan — semua wajib (string).
+  - `skl`: nama_lengkap, nim, program_studi, tanggal_lulus (wajib),
+    ipk (wajib), no_ijazah (opsional), tujuan (opsional).
+    **Semester BUKAN field skl** — berbeda dari dugaan awal, dan form mobile
+    mengikuti backend/web.
+- **Temuan B (metadata opsional):** `instansi`, `contact`, `notes` adalah input
+  nyata di form web (`CreateApplication.jsx` baris 447–483: "Ditujukan kepada /
+  Instansi Penerima", "Nomor WhatsApp Aktif", "Catatan Tambahan"), dikirim di
+  dalam `data_fields` bila terisi (baris 173–175), tampil di langkah tinjau web
+  (baris 598–614) dan di dashboard BAAK via render generik
+  `Object.entries(data_fields)` (DashboardBAAK.jsx baris 984–985). Di PDF,
+  `signingService.js` merender SEMUA key `data_fields` kecuali `uploaded_files`
+  (`keys = Object.keys(dataFields).sort()`), jadi metadata ini juga masuk PDF
+  dengan label otomatis dari nama key. Karena itu ketiganya DISERTAKAN di mobile
+  sebagai field opsional (paritas penuh dengan web).
+- **Temuan C (IPK):** validator backend memperlakukan `ipk` sebagai **string
+  biasa** — `ipk: { type: 'string', required: true }` — TANPA pemeriksaan
+  rentang/format. Format di PDF memakai nilai apa adanya. Aturan klien:
+  koma dinormalisasi ke titik (`3,75` → `3.75`, sebelum kirim), lalu divalidasi
+  `0.00–4.00` maksimal 2 desimal. Aturan ini LEBIH KETAT dari server, tidak
+  pernah lebih longgar; contoh format ditampilkan sebagai hint di bawah kolom.
+- Identitas: web pra-isi `nama_lengkap` dari `user.name` dan masih bisa diedit;
+  NIM & program studi diisi manual. Mobile mengikuti perilaku yang sama.
+
+## 11.1.2 Struktur rute baru (Koreksi A)
+
+- `mobile/src/app/(tabs)/pengajuan.tsx` (PlaceholderScreen) **dihapus**,
+  diganti folder `pengajuan/`:
+  - `pengajuan/_layout.tsx` — Stack tanpa header: `index` + `baru`.
+  - `pengajuan/index.tsx` — landing: EmptyView "Belum ada pengajuan" + tombol
+    "Buat pengajuan baru" → `/pengajuan/baru`. Menjadi daftar pengajuan di
+    Task 11.2.
+  - `pengajuan/baru.tsx` — form multi-langkah: jenis surat → isian → lampiran →
+    tinjau & kirim → layar sukses.
+- Dampak URL/deep link: rute lama `/pengajuan` tetap valid (sekarang landing),
+  rute baru `/pengajuan/baru`. Guard auth TIDAK berubah: `(tabs)` tetap satu
+  child Stack root dengan `Stack.Protected guard={status === 'authenticated'}`,
+  jadi deep link ke `/pengajuan` maupun `/pengajuan/baru` saat belum login
+  otomatis dialihkan (layar tidak terdaftar di navigator → redirect). Tidak ada
+  `redirectTo` baru yang ditambahkan, tidak ada perubahan pada OfflineBanner
+  (tetap dirender di `(tabs)/_layout.tsx` di atas seluruh isi tab, termasuk
+  stack pengajuan).
+
+## 11.1.3 Pemilihan berkas & pengiriman multipart
+
+- Paket: `expo-document-picker@~58.0.4` (dipasang `npx expo install`, kompatibel
+  Expo Go SDK 58). Alasan: input web menerima PDF + JPG/PNG;
+  `expo-image-picker` tidak mendukung PDF. `getDocumentAsync` dengan
+  `type: ['application/pdf','image/jpeg','image/png']`, `multiple: true`,
+  `copyToCacheDirectory: true` (default; file disalin ke cache agar `uri`
+  `file://` dapat dibaca saat upload).
+- Validasi klien berkas (paritas/ketat): ukuran > 5 MB ditolak sebelum masuk
+  daftar; MIME type dipastikan dari `mimeType` DocumentPicker, bila kosong/tak
+  dikenal diturunkan dari ekstensi (pdf/jpg/jpeg/png); yang tetap tidak cocok
+  ditolak dengan pesan Indonesia. File tanpa ukuran yang bisa dipastikan juga
+  ditolak (guard cadangan).
+- FormData (Koreksi D): tiap berkas dikirim sebagai
+  `{ uri, name, type }` dengan `type` PASTI salah satu mimetype yang diterima
+  multer.
+- **Content-Type multipart (Koreksi E) — status: BELUM TERBUKTI, menunggu uji
+  HP.** Upaya yang dipakai: opsi (1) — header `Content-Type: undefined` pada
+  request FormData agar React Native networking membuat
+  `multipart/form-data; boundary=...` sendiri. Barulah terbukti setelah berkas
+  benar-benar tersimpan di `backend/uploads/` saat uji HP. Bila gagal, urutan
+  upaya berikutnya: (2) set `'multipart/form-data'` eksplisit tanpa boundary,
+  lalu (3) `fetch` bawaan. Catat hasil nyata di bagian uji HP di bawah.
+
+## 11.1.4 `client.ts` — diff TERPISAH (Koreksi G)
+
+Satu-satunya perubahan `client.ts` (+12 baris, tidak ada baris dihapus):
+
+1. Tipe `RetriableConfig` ditambah properti opsional `_formDataFactory?: () => unknown`.
+2. Di interceptor respons 401, SETELAH `config._retry = true`, body dibangun
+   ulang: `if (config._formDataFactory) { config.data = config._formDataFactory(); }`.
+
+**Yang TIDAK berubah:** single-flight refresh (`refreshPromise`), dedupe token
+(`_authTokenUsed` dibandingkan dengan token saat ini), daftar `NO_REFRESH_PATHS`,
+penanganan kegagalan refresh (`isServerRejection` → clearTokens + session
+expired), dan debug logger. Request JSON biasa tidak memakai factory dan
+berperilaku persis seperti sebelumnya.
+
+## 11.1.5 Kegagalan pengiriman (Koreksi F)
+
+- Cek `NetInfo.fetch()` sebelum kirim: offline sejak awal → pesan
+  "Tidak ada koneksi internet. Pengajuan belum dikirim, coba lagi nanti.",
+  isian dipertahankan, boleh dicoba lagi (request belum pernah terkirim).
+- Tanpa respons HTTP (timeout/jaringan putus SETELAH request terkirim) →
+  **tidak ada kirim ulang otomatis** (backend tidak punya idempotensi, risiko
+  pengajuan ganda). Pesan: "Status pengiriman tidak pasti. Periksa daftar
+  pengajuan sebelum mengirim ulang." Isian tetap dipertahankan; pengguna
+  diarahkan cek daftar (fitur daftar tersedia di Task 11.2).
+- 400 dari server: array `errors` dipetakan ke field terkait (format
+  "Field <nama> wajib diisi ..."), sisanya jadi pesan umum; layar kembali ke
+  langkah isian.
+- 413 dari server: kembali ke langkah lampiran dengan pesan batas 5 MB.
+
+## 11.1.6 Back Android & keyboard (Koreksi H)
+
+- `BackHandler`: di dalam form, back = mundur satu langkah; dari langkah 1
+  dengan isian terisi (ada nilai selain pra-isi nama profil, atau ada lampiran)
+  → konfirmasi "Buang isian?". Di layar sukses, back diteruskan ke sistem
+  (kembali ke landing).
+- `KeyboardAvoidingView` (behavior `padding` di iOS, `undefined` di Android —
+  `android:windowSoftInputMode=adjustResize` bawaan Expo) +
+  `keyboardShouldPersistTaps="handled"`, tombol aksi di footer di luar
+  ScrollView sehingga tidak tertutup keyboard.
+
+## 11.1.7 Bukti otomatis (mentah)
+
+- `npx tsc --noEmit` (mobile/): keluar tanpa error (exit 0).
+- `npx expo lint`: 0 error, 0 warning.
+- `npx expo export --platform android`: sukses, bundle android
+  `_expo/static/js/android/entry-467af197ad956844f062db7375bb8b5d.hbc (3.5MB)`,
+  output `dist/`.
+- Cek karakter Mandarin pada 6 file yang dibuat/diubah: **bersih, 0 karakter**.
+- Uji headless validasi klien (`node` pada hasil kompilasi
+  `src/constants/applicationForm.ts`, tanpa menyentuh backend, tanpa membuat
+  pengajuan nyata) — 28 asersi lulus, 0 gagal:
+  - Tanggal: `2026-13-45` ditolak; `2025-02-30` ditolak; `2024-02-29`
+    (kabisat) diterima; `2025-08-14` diterima; `abc`, `2025-00-10` ditolak.
+  - IPK: `3,75` → `3.75`; `3.85`, `4.00` valid; `4.01` ditolak; `3,999`
+    (3 desimal) ditolak; `abc` ditolak.
+  - Form: skl lengkap tanpa error; skl tanpa `tanggal_lulus` → 1 error;
+    tanggal salah → error tanggal; ipk `4,01` ditolak; surat aktif tanpa
+    `semester` → error semester (semester wajib untuk jenis ini).
+  - Pemetaan error server: `Field semester wajib diisi ...` → field
+    `semester`; pesan tak dikenal → pesan umum.
+  - Berkas: pdf sah; jpg tanpa MIME → dari ekstensi `image/jpeg`; `virus.exe`
+    ditolak (dengan dan tanpa MIME); 6 MB ditolak; 5 MB pas sah.
+- `git status` sebelum commit: perubahan hanya di `mobile/`
+  (package.json, package-lock.json, client.ts, hapus pengajuan.tsx, folder
+  pengajuan/, applications.ts, applicationForm.ts). Tidak ada file di
+  `backend/uploads/` atau `backend/keys/` yang masuk staging.
+
+## 11.1.8 Panduan uji HP (BELUM DIJALANKAN — dilakukan oleh pengguna, Expo Go)
+
+Catatan: semua hasil di bagian ini harus diisi oleh pengguna; jangan membuat
+output di bagian ini.
+
+1. Buka tab Pengajuan → landing tampil + tombol "Buat pengajuan baru".
+2. Form: pilih jenis surat (kartu terpilih), Lanjut.
+3. Isian: kolom kosong → Lanjut → pesan wajib per field; `tanggal_lulus`
+   `2026-13-45` ditolak; IPK `3,75` muncul petunjuk "koma akan dikirim sebagai
+   titik: 3.75".
+4. Lampiran: pilih PDF dari penyimpanan; file tampil dengan ukuran; pilih file
+   >5 MB / .exe → pesan penolakan; hapus file dari daftar.
+5. Tinjau: semua isian + lampiran benar → Kirim → dialog konfirmasi.
+6. **Upload terkirim**: cek dashboard BAAK web — pengajuan tampil; cek
+   `backend/uploads/` ada file baru (ini bukti Content-Type multipart bekerja);
+   cek `SELECT data_fields FROM documents ORDER BY created_at DESC LIMIT 1;`
+   berisi `uploaded_files`.
+7. Offline sejak awal (mode pesawat) → Kirim → pesan offline, isian tetap.
+8. (Opsional) matikan server saat kirim → pesan "Status pengiriman tidak
+   pasti...".
+9. Sukses: ID pengajuan tampil, tombol "Buat pengajuan lain" (form reset) dan
+   "Ke Beranda" bekerja.
+10. Back Android: dari langkah 2+ mundur langkah; dari langkah 1 dengan isian →
+    konfirmasi "Buang isian?"; keyboard tidak menutupi tombol Lanjut/Kirim.
+11. Cek git status setelah uji: file baru di `backend/uploads/` TIDAK ikut
+    commit.
+
+## 11.1.9 Isu Terbuka
+
+1. Tombol "menuju detail pengajuan" di layar sukses ditunda ke Task 11.2
+   (layar detail dibuat di sana) — sesuai keputusan persetujuan rencana.
+2. Content-Type multipart opsi (1) belum terbukti sampai berkas tersimpan di
+   backend saat uji HP (Koreksi E); fallback (2)/(3) disiapkan.
+3. Normalisasi IPK hanya di klien; backend tidak memvalidasi rentang IPK
+   (paritas: klien lebih ketat). Perubahan validator backend di luar scope
+   Task 11.1.
+4. `npm audit` moderate vulnerabilities dari dependency template Expo (isu
+   lama, lintas sprint).

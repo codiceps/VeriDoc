@@ -13,6 +13,12 @@ import { isServerRejection } from '@/utils/apiError';
 type RetriableConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
   _authTokenUsed?: string | null;
+  /**
+   * Factory FormData (Task 11.1): dipakai untuk MEMBANGUN ULANG body sebelum
+   * retry. FormData di React Native tidak menjamin bisa di-stream dua kali,
+   * jadi request multipart memasok fungsi pembuat body yang sama.
+   */
+  _formDataFactory?: () => unknown;
 };
 
 /** Endpoint yang TIDAK boleh memicu refresh-retry: login & refresh itu sendiri. */
@@ -147,6 +153,12 @@ client.interceptors.response.use(
     }
 
     config._retry = true;
+
+    // Body multipart dibangun ulang dari factory bila tersedia; request JSON
+    // biasa tidak memakai factory dan langsung memakai body yang ada.
+    if (config._formDataFactory) {
+      config.data = config._formDataFactory();
+    }
 
     // Request paralel bisa menerima 401 setelah request lain selesai refresh.
     // Kalau access token di memori sudah berubah sejak request ini dikirim,

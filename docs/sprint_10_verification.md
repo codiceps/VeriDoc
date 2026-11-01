@@ -900,3 +900,102 @@ Panduan untuk pemilik proyek; belum ada hasil HP yang diklaim di dokumen ini.
 6. **Warna/spasi di Beranda, login, dan LogView** masih hardcode (tidak disentuh task ini sesuai batasan "terapkan seperlunya").
 7. **`npm audit`** moderate vulnerabilities dari dependency template Expo + transitive (isu lama).
 8. **Uji HP §10.4.6 belum dijalankan**; hasil menunggu laporan pengguna.
+
+---
+
+## 10.4.8 Diagnostik NetInfo di `/dev` (menindaklanjuti laporan banner tidak muncul)
+
+Laporan pengguna (uji HP, Expo Go): komponen di `/dev` tampil benar, tetapi **OfflineBanner asli tidak muncul** saat Wi-Fi dan data seluler dimatikan sekaligus, aplikasi tetap terbuka di tab.
+
+Sesuai persetujuan, yang dilakukan **hanya menambah panel diagnostik** di `/dev` — **perilaku `OfflineBanner` tidak diubah sama sekali**.
+
+### Isi panel "Status jaringan (NetInfo asli)"
+
+1. Listener manual (`NetInfo.addEventListener`): nilai LIVE `isConnected`, `type`, `isInternetReachable`, jumlah event yang diterima, dan jam event terakhir.
+2. Hook resmi `useNetInfo()`: `isConnected` dan `type`, tampil berdampingan dengan nomor 1 (menguji hipotesis H2).
+3. `NetInfo.fetch()` sekali saat layar dibuka: hasil atau pesan kegagalannya (menguji hipotesis H3).
+4. Tombol **"Baca ulang (NetInfo.refresh)"** — `NetInfo.refresh()` tersedia di netinfo v12 (`src/index.ts:77`).
+
+### Diff `mobile/src/app/dev.tsx` (satu file)
+
+```diff
++import NetInfo, { useNetInfo } from '@react-native-community/netinfo';
++
++function formatClock(date: Date): string { ... }
++type NetInfoSnapshot = { isConnected: string; type: string; isInternetReachable: string };
++function snapshotOf(state): NetInfoSnapshot { ... }
++
++function NetInfoDiagnosticPanel() {
++  const [listenerSnapshot, setListenerSnapshot] = useState({ '(menunggu)', ... });
++  const [listenerEventCount, setListenerEventCount] = useState(0);
++  const [listenerLastAt, setListenerLastAt] = useState('—');
++  const [fetchResult, setFetchResult] = useState('belum dijalankan');
++  const [refreshResult, setRefreshResult] = useState('belum dijalankan');
++  const netInfoHook = useNetInfo();
++
++  useEffect(() => {  // listener manual: hitung event + jam terakhir
++    const unsubscribe = NetInfo.addEventListener((state) => {
++      setListenerSnapshot(snapshotOf(state));
++      setListenerEventCount((n) => n + 1);
++      setListenerLastAt(formatClock(new Date()));
++    });
++    return () => unsubscribe();
++  }, []);
++
++  useEffect(() => {  // NetInfo.fetch() sekali saat layar dibuka
++    ...
++  }, []);
++
++  const handleRefresh = useCallback(() => { NetInfo.refresh()... }, []);
++  return (<View>... nilai LIVE listener vs hook vs fetch + tombol Baca ulang ...</View>);
++}
+@@ UI layar /dev
++<Text style={styles.resultTitle}>Status jaringan (NetInfo asli)</Text>
++<NetInfoDiagnosticPanel />
+```
+
+Gaya baru `netInfoCard/netInfoTitle/netInfoLine` ditambahkan ke `StyleSheet` `dev.tsx`. Tidak ada file lain yang diubah; `OfflineBanner.tsx` dan `(tabs)/_layout.tsx` **tidak disentuh**.
+
+### Pemeriksaan setelah penambahan
+
+```text
+$ cd mobile && npx tsc --noEmit
+npm notice run mobile@1.0.0 npx
+npm notice run tsc --noEmit
+
+$ cd mobile && npx expo lint        # npx eslint .
+npm notice run mobile@1.0.0 npx
+npm notice run eslint .
+```
+
+```text
+$ cd mobile && npx expo export --platform android
+env: load .env
+env: export EXPO_PUBLIC_API_URL
+Using src/app as the root directory for Expo Router.
+React Compiler enabled
+...
+_expo/static/js/android/entry-73caf2b4ad8214289e3bb40449e681e0.hbc (3.4MB)
+› Files (1):
+metadata.json (3.1KB)
+Exported: dist
+```
+
+### Panduan uji HP untuk diagnosis — BELUM DIJALANKAN
+
+**Penting: buka `/dev` lebih dulu selagi online, baru matikan Wi-Fi dan data seluler** (panel hanya membaca event saat layar terbuka; layar uji berada di luar grup (tabs), jadi tidak memengaruhi banner).
+
+| # | Langkah | Yang diamati |
+|---|---|---|
+| 1 | Buka `/dev` saat online, catat tiga baris nilai | Baseline: `isConnected=true` di ketiga sumber (listener, hook, fetch) |
+| 2 | Matikan Wi-Fi + data seluler (tetap di `/dev`) | Listener: apakah `isConnected` menjadi `false`? jumlah event bertambah? hook sama/different? |
+| 3 | Tekan **Baca ulang** saat offline | Hasil `NetInfo.refresh()`: nilai `isConnected`/`type` |
+| 4 | Nyalakan kembali, catat perubahan | Event masuk kembali dengan `isConnected=true`? |
+| 5 | (Opsional) bandingkan dengan perilaku banner di tab | Banner tetap tidak muncul? laporkan nilai dari langkah 2 |
+
+Hasil yang diharapkan **jelas**: bila `isConnected` di langkah 2 menjadi `false` namun banner tidak tampil → masalah di sisi render/pemasangan banner (H2). Bila `isConnected` tidak pernah menjadi `false` (tetap `true`/`null`, event tidak datang) → masalah data/event (H1). Bila `NetInfo.fetch()` gagal dengan error → modul native bermasalah di Expo Go (H3; opsi pengganti `expo-network` menunggu persetujuan).
+
+### Isu Terbuka
+
+1. **OfflineBanner tidak muncul saat offline (terbuka, sedang didiagnosis)** — laporan pengguna; panel diagnostik ditambahkan, penyebab menunggu hasil uji HP sesuai tabel §10.4.8.
+2. Panel diagnostik hanya untuk mode dev (`/dev`); akan dipertahankan atau dihapus setelah akar masalah diketahui — keputusan menyusul.

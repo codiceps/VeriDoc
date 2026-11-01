@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Redirect } from 'expo-router';
 
+import NetInfo, { useNetInfo } from '@react-native-community/netinfo';
 import { getRefreshCallCount, resetRefreshCallCount, setDebugLogger } from '@/api/client';
 import { login, me } from '@/api/auth';
 import { clearAccessToken } from '@/auth/tokenStorage';
@@ -24,6 +25,99 @@ import { API_BASE_URL, API_URL_MISSING_MESSAGE, isApiUrlConfigured } from '@/con
 import { redactToken } from '@/utils/redact';
 
 declare const __DEV__: boolean;
+
+function formatClock(date: Date): string {
+  return date.toLocaleTimeString('id-ID', { hour12: false });
+}
+
+type NetInfoSnapshot = {
+  isConnected: string;
+  type: string;
+  isInternetReachable: string;
+};
+
+function snapshotOf(state: { isConnected: unknown; type: unknown; isInternetReachable: unknown }): NetInfoSnapshot {
+  return {
+    isConnected: String(state.isConnected),
+    type: String(state.type),
+    isInternetReachable: String(state.isInternetReachable),
+  };
+}
+
+/** Diagnostik NetInfo: listener manual vs hook resmi vs fetch/refresh langsung. */
+function NetInfoDiagnosticPanel() {
+  const [listenerSnapshot, setListenerSnapshot] = useState<NetInfoSnapshot>({
+    isConnected: '(menunggu)',
+    type: '(menunggu)',
+    isInternetReachable: '(menunggu)',
+  });
+  const [listenerEventCount, setListenerEventCount] = useState(0);
+  const [listenerLastAt, setListenerLastAt] = useState<string>('—');
+  const [fetchResult, setFetchResult] = useState<string>('belum dijalankan');
+  const [refreshResult, setRefreshResult] = useState<string>('belum dijalankan');
+  const netInfoHook = useNetInfo();
+
+  useEffect(() => {
+    const unsubscribe = NetInfo.addEventListener((state) => {
+      setListenerSnapshot(snapshotOf(state));
+      setListenerEventCount((n) => n + 1);
+      setListenerLastAt(formatClock(new Date()));
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    NetInfo.fetch()
+      .then((state) => {
+        if (cancelled) return;
+        const snap = snapshotOf(state);
+        setFetchResult(`isConnected=${snap.isConnected}, type=${snap.type}`);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setFetchResult(`GAGAL: ${err instanceof Error ? err.message : String(err)}`);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleRefresh = useCallback(() => {
+    NetInfo.refresh()
+      .then((state) => {
+        const snap = snapshotOf(state);
+        setRefreshResult(`${formatClock(new Date())} — isConnected=${snap.isConnected}, type=${snap.type}`);
+      })
+      .catch((err: unknown) => {
+        setRefreshResult(`GAGAL: ${err instanceof Error ? err.message : String(err)}`);
+      });
+  }, []);
+
+  return (
+    <View style={styles.netInfoCard}>
+      <Text style={styles.netInfoTitle}>Status jaringan (NetInfo asli)</Text>
+
+      <Text style={styles.netInfoLine}>
+        {`Listener manual : isConnected=${listenerSnapshot.isConnected}, type=${listenerSnapshot.type}, isInternetReachable=${listenerSnapshot.isInternetReachable}`}
+      </Text>
+      <Text style={styles.netInfoLine}>
+        {`Jumlah event diterima: ${listenerEventCount}, terakhir: ${listenerLastAt}`}
+      </Text>
+
+      <Text style={styles.netInfoLine}>
+        {`Hook useNetInfo : isConnected=${String(netInfoHook.isConnected)}, type=${String(netInfoHook.type)}`}
+      </Text>
+
+      <Text style={styles.netInfoLine}>{`NetInfo.fetch() saat layar dibuka: ${fetchResult}`}</Text>
+
+      <View style={styles.row}>
+        <Button label="Baca ulang (NetInfo.refresh)" onPress={handleRefresh} />
+      </View>
+      <Text style={styles.netInfoLine}>{`Baca ulang: ${refreshResult}`}</Text>
+    </View>
+  );
+}
 
 /**
  * Layar uji API dari Sprint 9. Tidak ada tautan dari alur normal; hanya bisa
@@ -177,6 +271,9 @@ export default function DevScreen() {
 
         {busy ? <ActivityIndicator style={styles.spinner} /> : null}
 
+        <Text style={styles.resultTitle}>Status jaringan (NetInfo asli)</Text>
+        <NetInfoDiagnosticPanel />
+
         <Text style={styles.resultTitle}>Komponen state</Text>
         <View style={styles.row}>
           <Button
@@ -290,6 +387,21 @@ const styles = StyleSheet.create({
   buttonLabel: { color: '#ffffff', fontWeight: '700', fontSize: 13 },
   spinner: { marginTop: 12 },
   resultTitle: { marginTop: 16, fontSize: 13, fontWeight: '700', color: '#0f172a' },
+  netInfoCard: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  netInfoTitle: { fontSize: 13, fontWeight: '700', color: '#0f172a' },
+  netInfoLine: {
+    fontFamily: 'monospace',
+    fontSize: 11,
+    color: '#0f172a',
+    marginTop: 6,
+  },
   result: {
     marginTop: 6,
     fontFamily: 'monospace',

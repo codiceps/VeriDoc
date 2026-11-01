@@ -258,3 +258,138 @@ Kesimpulan pengguna: skenario 1–8 **semuanya sesuai harapan**.
 7. **Navigasi tab & route guard belum ada** (Task 10.2): saat ini satu layar berpindah menurut status; tombol back Android belum diatur.
 8. **Belum ada `mapApiError` umum** untuk semua layar; Task 10.1 hanya butuh pesan login (`mapLoginError`) — konsolidasi dijadwalkan di Task 10.4.
 9. **`npm audit` masih melaporkan moderate vulnerabilities** dari dependency template Expo (isu lama, belum ditindak).
+
+---
+
+# Task 10.2 — Navigasi tab + route guard
+
+Branch: `feature/android-mobile`. Tidak ada perubahan backend, Docker, frontend web, `AuthContext`, maupun `client.ts`.
+
+## 10.2.1 Rencana yang disetujui
+
+- Grup `(auth)` untuk layar login, grup `(tabs)` untuk 4 tab, `/dev` di luar keduanya.
+- Guard memakai API resmi Expo Router versi terpasang (`expo-router 58.0.29`): `Stack.Protected` (`node_modules/expo-router/build/views/Protected.d.ts`, prop `guard`, `redirectTo`).
+- Badge notifikasi tidak dibuat: backend hanya punya `/api/notifications/stream-token` dan `/api/notifications/stream` (SSE), tidak ada endpoint jumlah belum dibaca; web menghitung unread di klien.
+- `src/app/index.tsx` dipindah dengan `git mv` ke `src/app/(auth)/login.tsx` (riwayat file terjaga), lalu isi Beranda dipindah ke `(tabs)/index.tsx`.
+
+Perubahan dari rencana awal (atas permintaan reviewer): guard `/dev` diberi `redirectTo="/"` sehingga build rilis/deep link `/dev` diarahkan ke `/`, bukan layar not-found.
+
+## 10.2.2 Struktur rute akhir
+
+| URL | File | Keterangan |
+|---|---|---|
+| `/login` | `src/app/(auth)/login.tsx` | form login (dipindah apa adanya dari `index.tsx`) |
+| `/` | `src/app/(tabs)/index.tsx` | Beranda: nama, email, role, tombol Keluar |
+| `/pengajuan` | `src/app/(tabs)/pengajuan.tsx` | placeholder "Segera hadir" |
+| `/notifikasi` | `src/app/(tabs)/notifikasi.tsx` | placeholder "Segera hadir" (tanpa badge) |
+| `/profil` | `src/app/(tabs)/profil.tsx` | placeholder "Segera hadir" |
+| `/dev` | `src/app/dev.tsx` | layar uji API, hanya dev (`redirectTo="/"` saat guard false) |
+
+Dikonfirmasi dari tipe rute hasil generate (`.expo/types/router.d.ts`): `/`, `/login`, `/pengajuan`, `/notifikasi`, `/profil`, `/dev`.
+
+File baru: `src/components/SessionStateViews.tsx` (loading + error/`Coba lagi`), `src/components/PlaceholderScreen.tsx`, `src/app/(auth)/_layout.tsx`, `src/app/(tabs)/_layout.tsx`, 4 layar tab. Dihapus: `src/app/index.tsx` (via `git mv`).
+
+## 10.2.3 Mekanisme guard
+
+`src/app/_layout.tsx` (hanya guard, tanpa logika bisnis):
+
+```tsx
+if (status === 'loading') return <SessionLoadingView />;
+if (bootstrapError) return <SessionErrorView message={bootstrapError} onRetry={retryBootstrap} />;
+
+<Stack screenOptions={{ headerShown: false }}>
+  <Stack.Protected guard={status === 'unauthenticated'} redirectTo="/login">
+    <Stack.Screen name="(auth)" />
+  </Stack.Protected>
+  <Stack.Protected guard={status === 'authenticated'} redirectTo="/">
+    <Stack.Screen name="(tabs)" />
+  </Stack.Protected>
+  <Stack.Protected guard={__DEV__} redirectTo="/">
+    <Stack.Screen name="dev" options={{ headerShown: true, title: 'Uji API (dev)' }} />
+  </Stack.Protected>
+</Stack>
+```
+
+Layar dengan guard `false` tidak terdaftar di navigator, sehingga deep link ke rute terproteksi dialihkan ke `redirectTo` (perilaku `GuardContext`/`useGuardRedirect` di expo-router 58).
+
+## 10.2.4 Dependensi ikon
+
+```text
+$ cd mobile && npx expo install @expo/vector-icons
+(terpasang @expo/vector-icons 15.1.1, masuk dependencies package.json)
+
+$ cd mobile && npx expo install --check
+env: load .env
+env: export EXPO_PUBLIC_API_URL
+Dependencies are up to date
+exit=0
+```
+
+## 10.2.5 Pemeriksaan statis & bundling
+
+```text
+$ cd mobile && npx tsc --noEmit
+npm notice run mobile@1.0.0 npx
+npm notice run tsc --noEmit
+exit=0
+
+$ cd mobile && npx expo lint        # npx eslint .
+npm notice run mobile@1.0.0 npx
+npm notice run eslint .
+exit=0
+```
+
+```text
+$ cd mobile && npx expo export --platform android
+env: load .env
+env: export EXPO_PUBLIC_API_URL
+Using src/app as the root directory for Expo Router.
+React Compiler enabled
+Starting Metro Bundler
+Android Bundled 14883ms node_modules\expo-router\entry.js (1399 modules)
+...
+› android bundles (1):
+_expo/static/js/android/entry-6d1f83f7a6701fa08b3276519accd21b.hbc (3.4MB)
+› Files (1):
+metadata.json (3.1KB)
+Exported: dist
+exit=0
+```
+
+Catatan: tipe rute (typedRoutes) dihasilkan ke `.expo/types/` (gitignored) saat `expo start`/`expo export`. Pada clone baru, `npx tsc --noEmit` bisa gagal sampai perintah itu dijalankan sekali (lihat Isu Terbuka).
+
+## 10.2.6 Risiko early-return pada root layout (belum dibuktikan)
+
+Root layout melakukan **early return** (`SessionLoadingView` / `SessionErrorView`) **sebelum** `<Stack>` dirender. Ini berarti selama status `loading` (bootstrap) atau saat `bootstrapError`, tidak ada navigator Expo Router yang ter-mount.
+
+Yang **belum terbukti**: apakah URL deep link yang memicu aplikasi (mis. `veridoc://pengajuan` saat logout atau `veridoc://dev`) tetap diingat router setelah `<Stack>` muncul, atau justru hilang dan jatuh ke rute default. Dokumentasi resmi menyarankan layout root selalu merender navigator; karena itu ini dicatat sebagai **risiko**, bukan klaim aman, dan harus dibuktikan lewat uji HP (skenario deep link di §10.2.7). Bila terbukti bermasalah, perbaikannya: selalu render `<Stack>` dan tampilkan splash/overlay di atasnya.
+
+## 10.2.7 Panduan uji di HP (Expo Go) — BELUM dijalankan
+
+Panduan untuk pemilik proyek; hasil akan ditambahkan setelah dijalankan. Tidak ada hasil HP yang diklaim di dokumen ini.
+
+Prasyarat sama seperti Task 10.1: `mobile/.env` berisi IP LAN, backend Docker aktif, HP & laptop satu Wi-Fi.
+
+| # | Langkah | Hasil yang diharapkan |
+|---|---|---|
+| 1 | Logout (kalau sedang login), tutup paksa, buka aplikasi | Langsung layar **Masuk VeriDoc**; tab bar tidak terlihat |
+| 2 | Setelah login, amati perpindahan layar | Langsung masuk **Beranda** dengan 4 tab (Beranda, Pengajuan, Notifikasi, Profil); tidak ada kedipan layar login |
+| 3 | Buka keempat tab | Tiap tab menampilkan judulnya; Pengajuan/Notifikasi/Profil berisi "Segera hadir" |
+| 4 | Di tab Beranda, tekan back Android | Aplikasi tertutup (bukan kembali ke login) |
+| 5 | Tekan **Keluar** di Beranda | Kembali ke layar Masuk; tab bar hilang |
+| 6 | Setelah Keluar, tekan back Android beberapa kali | Tidak bisa kembali ke tab mana pun; aplikasi tertutup |
+| 7 | Deep link saat logout: `adb shell am start -a android.intent.action.VIEW -d "veridoc://pengajuan"` (atau buka `veridoc://pengajuan` dari aplikasi lain) | Diarahkan ke `/login`, bukan layar not-found dan bukan tab Pengajuan |
+| 8 | Deep link saat login: `veridoc://profil` | Membuka tab Profil |
+| 9 | Buka `veridoc://dev` di Expo Go | Layar uji API tampil (build development) |
+| 10 | Tutup paksa saat login lalu buka lagi | Langsung ke Beranda (bootstrap), tanpa kedip layar login |
+
+## 10.2.8 Isu Terbuka (Task 10.2)
+
+1. **Badge notifikasi belum dibuat dan tidak ada endpoint pendukung.** Backend hanya menyediakan SSE (`/api/notifications/stream-token`, `/api/notifications/stream`); tidak ada `GET` jumlah notifikasi belum dibaca. Web menghitung `unreadCount` di klien (`NotificationContext` + data `/applications`). Untuk mobile, keputusan (hitung di klien vs tambah endpoint) ditunda ke sprint notifikasi.
+2. **Risiko early-return root layout (§10.2.6)** — deep link dan navigasi awal saat `loading`/`bootstrapError` belum dibuktikan; menunggu uji HP skenario 7–10. Bukan klaim aman.
+3. **`npx tsc --noEmit` pada clone baru** membutuhkan `.expo/types` hasil generate (`npx expo start`/`npx expo export`) karena `typedRoutes` aktif dan `redirectTo` memakai literal rute.
+4. **`/dev` tetap tanpa guard auth di build development** (hanya `__DEV__`); build rilis dialihkan ke `/`.
+5. **Isi tab masih placeholder**; Beranda memakai data dari `AuthContext` (belum memanggil API lain). Konten asli di sprint berikutnya.
+6. **Tab state tidak dipersist** (kembali ke Beranda setelah aplikasi dibuka ulang) — perilaku default, belum ada kebutuhan.
+7. **Tombol back pada deep link** belum diuji; perilaku stack setelah deep link bisa berbeda dari navigasi normal (bagian dari risiko no. 2).
+8. **`npm audit`** masih melaporkan moderate vulnerabilities dari dependency template Expo (isu lama).

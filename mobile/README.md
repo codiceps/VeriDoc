@@ -44,8 +44,17 @@ mobile/
 ├── app.json               # konfigurasi Expo
 ├── src/
 │   ├── app/               # route Expo Router
-│   │   ├── _layout.tsx
-│   │   └── index.tsx      # layar uji sementara (bukan login final)
+│   │   ├── _layout.tsx    # AuthProvider + guard (Stack.Protected)
+│   │   ├── (auth)/
+│   │   │   ├── _layout.tsx
+│   │   │   └── login.tsx  # layar masuk
+│   │   ├── (tabs)/
+│   │   │   ├── _layout.tsx  # 4 tab: Beranda, Pengajuan, Notifikasi, Profil
+│   │   │   ├── index.tsx    # Beranda
+│   │   │   ├── pengajuan.tsx
+│   │   │   ├── notifikasi.tsx
+│   │   │   └── profil.tsx
+│   │   └── dev.tsx        # layar uji API (dev-only)
 │   ├── api/
 │   │   ├── client.ts      # axios + header X-Client-Type + single-flight refresh
 │   │   └── auth.ts        # login / refresh / logout / me
@@ -76,9 +85,18 @@ mobile/
 - Kalau gagal karena **jaringan/timeout** (tidak ada respons): token **tidak** dihapus (lihat `src/utils/apiError.ts`).
 - `getRefreshCallCount()` mengekspos jumlah panggilan refresh (dipakai layar `/dev`).
 
-## 6. Layar aplikasi
+## 6. Layar aplikasi & rute
 
-`src/app/index.tsx` = layar masuk (email + password, tombol tampil/sembunyikan password, validasi klien, indikator saat request). Setelah masuk tampil **Beranda sementara** (nama, email, tombol Keluar); navigasi tab dibuat di Task 10.2.
+| URL | Layar |
+|---|---|
+| `/login` | layar masuk (email + password, toggle tampil, validasi klien, indikator saat request) |
+| `/` | Beranda (nama, email, tombol Keluar; konten asli menyusul) |
+| `/pengajuan`, `/notifikasi`, `/profil` | tab placeholder "Segera hadir" |
+| `/dev` | layar uji API, hanya build development |
+
+Guard ada di `src/app/_layout.tsx` memakai `Stack.Protected` (`expo-router` 58): saat `unauthenticated` hanya grup `(auth)` terdaftar, saat `authenticated` hanya grup `(tabs)`. Layar yang guard-nya false tidak terdaftar sehingga deep link ke rute terproteksi dialihkan (`redirectTo`) ke `/login`, dan sebaliknya. Back Android dari tab pertama menutup aplikasi karena root stack hanya berisi satu grup aktif.
+
+Catatan: tipe rute (`typedRoutes`) dihasilkan di `.expo/types` (gitignored). Jalankan `npx expo start` atau `npx expo export` sekali sebelum `npx tsc --noEmit` pada clone baru.
 
 Sesi disimpan lewat `AuthContext` (`src/auth/AuthContext.tsx`):
 

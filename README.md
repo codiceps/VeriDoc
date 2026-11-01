@@ -61,6 +61,8 @@ Syarat penting:
 - **HP dan laptop harus di jaringan Wi-Fi yang sama.** Isi `EXPO_PUBLIC_API_URL=http://<IP-LAN-laptop>:3001/api` (HP fisik) atau `http://10.0.2.2:3001/api` (emulator Android).
 - **Database yang dipakai backend Docker adalah PostgreSQL 15 di container `sivaliddoc-db`** (`db:5432`), bukan PostgreSQL yang mungkin berjalan di host (`localhost:5432`). Migration terbaru (Sprint 9) baru diterapkan di PG15; lihat `docs/sprint_9_verification.md` bagian Isu Terbuka.
 
+**Keputusan database (Sprint 9):** Database resmi untuk pengembangan dan demo adalah **PostgreSQL 15 di Docker (`db:5432`)**. Backend host (PG18) tidak dipakai; hentikan proses backend host saat menguji supaya `localhost:3001` tidak mengenai backend yang salah.
+
 Panduan lengkap (struktur, penyimpanan token, refresh otomatis, layar uji): **[mobile/README.md](mobile/README.md)**.
 
 ## Keputusan Teknis

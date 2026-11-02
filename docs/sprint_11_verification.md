@@ -438,3 +438,18 @@ guard, OfflineBanner, backend, Docker.
 7. Langkah 3 → Kirim → sukses; back dari sukses → landing (bukan form).
 8. Ulangi cepat skenario pesan koneksi (§11.1.13 langkah 9–11): pastikan
    perilaku before_send/uncertain tidak berubah dari uji yang sudah OK.
+
+## 11.1.17 Uji di perangkat nyata (dilakukan oleh pengguna) — revisi perbaikan 1
+
+Pengguna menjalankan panduan §11.1.16 (langkah 1–7) di HP fisik Android via
+Expo Go. **Hasil: langkah 1–7 semuanya SESUAI HARAPAN** — layar Pilih Jenis
+tanpa indikator langkah; Langkah 1 dari 3 = Isian; back dengan/tanpa isian;
+Batal/Buang; back di Langkah 2 dan 3 mempertahankan isian; back di layar sukses
+ke landing; satu tombol Lanjut di Langkah 1. Laporan pengguna, tanpa output
+buatan.
+
+## 11.1.18 Status Task 11.1 — SELESAI
+
+Implementasi + revisi selesai, uji HP lulus oleh pemilik proyek
+(§11.1.10, §11.1.14, §11.1.17). Commit utama: `65832a9`, `a170707`,
+`b740973`, plus commit docs (`6d2b604`, `0e42b36`).

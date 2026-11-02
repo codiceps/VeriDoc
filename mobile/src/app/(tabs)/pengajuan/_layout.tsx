@@ -10,6 +10,7 @@ export default function PengajuanLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="baru" />
+      <Stack.Screen name="sukses" />
     </Stack>
   );
 }

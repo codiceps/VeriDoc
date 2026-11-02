@@ -207,3 +207,167 @@ Tindak lanjut dari uji ini: dua perbaikan diminta pengguna —
 (1) jenis surat bukan langkah tersendiri (form menjadi 3 langkah),
 (2) pesan tidak ada koneksi yang menempel saat kirim.
 Lihat bagian 11.1.11 dan 11.1.12.
+
+## 11.1.11 Perbaikan 1 — jenis surat bukan langkah tersendiri (commit `a170707`)
+
+**Struktur baru (commit `a170707`):**
+
+- Form kini 3 langkah: (1) Isian, (2) Lampiran, (3) Tinjau & Kirim, lalu layar
+  sukses sebagai RUTE TERPISAH `/pengajuan/sukses` (`sukses.tsx` baru,
+  didaftarkan di `pengajuan/_layout.tsx`).
+- Pilihan jenis surat berada di BAGIAN ATAS langkah 1 sebagai dua kartu pilihan
+  TANPA nilai bawaan (`state.jenis` awal `null`); kolom isian baru muncul
+  setelah jenis dipilih. Deep link `?jenis=` dari Sprint sebelumnya tidak lagi
+  dipakai (parameter dihapus karena tidak ada nilai bawaan).
+- Logika state dipisah ke `src/utils/pengajuanFormLogic.ts` (reducer + helper
+  murni, tanpa import React Native) agar bisa diuji headless:
+  - `decideSelectType`: 'apply' | 'confirm' | 'noop'. Ganti jenis dengan field
+    khusus jenis lama yang sudah terisi (semester/tahun_akademik untuk surat
+    aktif; tanggal_lulus/ipk/no_ijazah untuk SKL) → dialog konfirmasi; setelah
+    dikonfirmasi field khusus DIKOSONGKAN, field bersama (nama_lengkap, nim,
+    program_studi, tujuan) dan metadata opsional (instansi, contact, notes)
+    DIPERTAHANKAN.
+  - `decideBack`: langkah >1 → mundur langkah; langkah 1 dengan jenis
+    terpilih atau ada isian apa pun → dialog "Buang isian?"; langkah 1 kosong →
+    keluar form. Isian kosong berarti SEMUA nilai kosong termasuk pra-isi nama
+    profil.
+  - Back di layar sukses tidak mungkin kembali ke form: `sukses.tsx` dijangkau
+    dengan `router.replace`, sehingga riwayat rute sudah menggantikan form;
+    back/gestur dari sukses menuju landing `/pengajuan`.
+- Indikator langkah memakai label Isian/Lampiran/Tinjau & Kirim
+  ("Langkah N dari 3"); validasi per langkah tidak berubah.
+
+## 11.1.12 Perbaikan 2 — pesan tidak ada koneksi yang menempel saat kirim
+
+**Diagnosis (kutipan kode sebelum perbaikan, dari `baru.tsx` lama):**
+
+```tsx
+if (!(err as { response?: unknown }).response) {
+  const netNow = await NetInfo.fetch();
+  setSubmitError(netNow.isConnected ? UNCERTAIN_DELIVERY_MESSAGE : OFFLINE_SUBMIT_MESSAGE);
+  return;
+}
+```
+
+`submitError` hanya di-reset di awal `handleSubmit` dan tidak pernah
+dikosongkan oleh perubahan koneksi, langkah, atau isian; pesan dirender di
+footer untuk semua langkah (`{submitError && step !== STEP_TINJAU ? ...}`).
+Itu sebabnya pesan menempel sampai kembali ke langkah 1. `OfflineBanner` BUKAN
+penyebab: banner memakai `useNetInfo()` dan sudah teruji hilang sendiri saat
+koneksi kembali (Sprint 10). OfflineBanner TIDAK diubah.
+
+**Perbaikan (logika di `pengajuanFormLogic.ts`, commit `a170707`):**
+
+1. Dua jenis error kirim terpisah di state (`SubmitError.kind`):
+   - `before_send` — gagal sebelum terkirim (offline sejak awal; timeout
+     tanpa respons saat perangkat offline). Aman dicoba lagi: ada tombol
+     "Coba lagi" (kirim ulang manual) dan "Tutup". Hilang otomatis saat
+     `useNetInfo().isConnected === true` (aksi `CONNECTIVITY_CHANGED` hanya
+     menghapus `before_send`), saat pindah langkah (`GO_TO_STEP`/`BACK_STEP`),
+     saat mengubah isian (`SET_VALUE`), atau menekan kirim lagi.
+   - `uncertain` — request sudah terkirim tetapi respons tidak diterima.
+     TIDAK hilang sendiri saat koneksi kembali, TIDAK ada tombol "Coba lagi",
+     hanya hilang lewat tombol "Tutup" (`DISMISS_SUBMIT_ERROR`) atau
+     meninggalkan form. Pesan: "Status pengiriman tidak pasti. Periksa daftar
+     pengajuan sebelum mengirim ulang."
+2. Error kirim hanya tampil di langkah tempat ia terjadi (langkah Tinjau),
+   KECUALI `uncertain` yang menempel di semua langkah sampai ditutup
+   (turunan render `currentError`, bukan effect — tanpa setState di effect).
+3. Error 400 (validasi server) dan 413 (file terlalu besar) dari server
+   dibuat sebagai `uncertain` (respons server PASTI diterima, artinya request
+   terkirim) dan dipetakan: 400 → langkah Isian dengan error per field;
+   413 → langkah Lampiran.
+4. Tidak ada perubahan pada `client.ts`, `AuthContext`, route guard,
+   OfflineBanner, backend, maupun Docker.
+
+**Bukti headless (mentah, `node .expo/headless2/test_pengajuan_logic.cjs`,
+38+1→39 asersi; tanpa backend, tanpa pengajuan nyata):**
+
+```
+OK    state awal: jenis null (tanpa bawaan)
+OK    state awal: langkah 1 (Isian)
+OK    state awal: nama dari profil terpra-isi
+OK    LAST_STEP = 3
+OK    decideSelectType: pertama kali = apply
+OK    pilih jenis: jenis ter-set
+OK    ganti jenis tanpa isian khusus = apply
+OK    field bersama dipertahankan saat ganti jenis
+OK    field khusus terisi → decideSelectType = confirm
+OK    tanpa confirmed: state tidak berubah
+OK    dengan confirmed: jenis berganti
+OK    field khusus dikosongkan
+OK    field bersama tetap
+OK    tahun_akademik khusus surat aktif terisi → confirm
+OK    tahun_akademik dikosongkan setelah konfirmasi
+OK    metadata opsional dipertahankan
+OK    langkah 1, jenis terpilih → confirm_discard
+OK    langkah 1 kosong (tanpa nama profil) → exit
+OK    langkah 1, ada isian tanpa jenis → confirm_discard
+OK    langkah 2 → back_step
+OK    langkah 3 → back_step
+OK    BACK_STEP: 2 → 1
+OK    BACK_STEP di langkah 1: tetap
+OK    makeBeforeSendError: kind before_send
+OK    SUBMIT_ERROR tersimpan
+OK    (a) before_send hilang saat isConnected true
+OK    (a) before_send hilang saat pindah langkah
+OK    (a) before_send hilang saat ubah isian
+OK    (a) before_send auto-dismiss hanya saat online
+OK    makeUncertainError: kind uncertain
+OK    (b) uncertain TIDAK hilang saat online
+OK    (b) uncertain TIDAK hilang saat pindah langkah
+OK    (b) uncertain TIDAK hilang saat ubah isian
+OK    (b) uncertain hilang lewat Tutup saja
+OK    error lama tergantikan error baru
+OK    RESET: kembali ke state awal (jenis null)
+OK    GO_TO_STEP: 1 → 3
+
+HEADLESS PERBAIKAN: 39 lulus, 0 gagal
+```
+
+## 11.1.13 Panduan uji HP setelah perbaikan (BELUM DIJALANKAN — dilakukan oleh
+pengguna, Expo Go)
+
+Perbaikan 1 (struktur 3 langkah):
+
+1. Buka tab Pengajuan → "Buat pengajuan baru" → langkah 1 tampil dua kartu
+   jenis TANPA pilihan bawaan; kolom isian BELUM muncul.
+   *Hasil diharapkan:* teks bantuan "Pilih jenis surat untuk menampilkan kolom
+   isian." tombol Lanjut tidak berpindah sebelum jenis dipilih.
+2. Pilih "Surat Aktif Kuliah" → kolom isian surat aktif muncul (termasuk
+   semester & tahun akademik).
+   *Hasil diharapkan:* kartu bertanda "Dipilih".
+3. Isi semester & tahun akademik, lalu ketuk kartu "Surat Keterangan Lulus"
+   → dialog "Ganti jenis surat?" (Batal/Ganti).
+   *Hasil diharapkan:* Batal = tidak berubah; Ganti = semester & tahun
+   akademik kosong, nama/NIM/prodi/tujuan + opsional tetap terisi.
+4. Ulangi arah sebaliknya (SKL dengan tanggal_lulus/ipk terisi → surat aktif).
+   *Hasil diharapkan:* tanggal_lulus & ipk dikosongkan setelah konfirmasi.
+5. Indikator "Langkah N dari 3" dan label Isian/Lampiran/Tinjau & Kirim benar.
+6. Back Android: langkah 2/3 mundur langkah; langkah 1 dengan jenis terpilih
+   atau ada isian → dialog "Buang isian?"; langkah 1 kosong → keluar ke landing.
+7. Kirim sampai sukses → layar sukses; tekan back (atau gestur).
+   *Hasil diharapkan:* kembali ke landing `/pengajuan`, TIDAK ke form.
+8. "Buat pengajuan lain" dari sukses → form kosong kembali (jenis belum
+   dipilih).
+
+Perbaikan 2 (pesan koneksi):
+
+9. Mode pesawat → tinjau → Kirim → blok error di langkah tinjau dengan tombol
+   "Coba lagi" dan "Tutup".
+   *Hasil diharapkan:* pesan offline; isian tetap.
+10. Masih di layar error, nyalakan koneksi (banner offline hilang).
+    *Hasil diharapkan:* blok error before_send hilang SENDIRI.
+11. Mode pesawat → tutup aplikasi backend (atau matikan wifi SETELAH menekan
+    Kirim) sehingga request terkirim tapi tanpa respons → blok error
+    "Status pengiriman tidak pasti...".
+    *Hasil diharapkan:* TANPA tombol "Coba lagi"; hanya "Tutup"; pesan tidak
+    hilang walau koneksi kembali; hilang setelah Tutup atau keluar form;
+    pindah langkah pun masih tampil.
+12. Cek dashboard BAAK web untuk pengajuan yang status kirimnya "tidak pasti"
+    — pengajuan uji dibuat pengguna dari HP; pastikan TIDAK mengirim ulang
+    sebelum cek daftar (risiko ganda).
+
+Catatan commit: logika siklus error (Perbaikan 2) satu file dengan struktur
+form (`pengajuanFormLogic.ts`) sehingga masuk commit `a170707` bersama
+Perbaikan 1; commit berikutnya memuat dokumentasi ini.

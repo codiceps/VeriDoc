@@ -1,7 +1,8 @@
 # Verifikasi Sprint 11 — Task 11.1 Form Pengajuan Surat (Mobile)
 
-Status: **implementasi selesai & lolos pemeriksaan otomatis; uji HP BELUM dijalankan.**
-Pengajuan uji dibuat oleh pengguna dari HP (Expo Go), bukan dari harness/skrip.
+Status: **implementasi selesai & lolos pemeriksaan otomatis; uji HP dilakukan
+oleh pengguna (lihat bagian 11.1.10).** Pengajuan uji dibuat oleh pengguna dari
+HP (Expo Go), bukan dari harness/skrip.
 
 ## 11.1.1 Temuan pembacaan kode (Langkah 1)
 
@@ -151,10 +152,7 @@ berperilaku persis seperti sebelumnya.
   pengajuan/, applications.ts, applicationForm.ts). Tidak ada file di
   `backend/uploads/` atau `backend/keys/` yang masuk staging.
 
-## 11.1.8 Panduan uji HP (BELUM DIJALANKAN — dilakukan oleh pengguna, Expo Go)
-
-Catatan: semua hasil di bagian ini harus diisi oleh pengguna; jangan membuat
-output di bagian ini.
+## 11.1.8 Panduan uji HP (dilakukan oleh pengguna, Expo Go)
 
 1. Buka tab Pengajuan → landing tampil + tombol "Buat pengajuan baru".
 2. Form: pilih jenis surat (kartu terpilih), Lanjut.
@@ -189,3 +187,23 @@ output di bagian ini.
    Task 11.1.
 4. `npm audit` moderate vulnerabilities dari dependency template Expo (isu
    lama, lintas sprint).
+
+## 11.1.10 Uji di perangkat nyata (dilakukan oleh pengguna)
+
+Pengguna menjalankan seluruh panduan §11.1.8 (langkah 1–11) di HP fisik
+Android memakai Expo Go dengan berkas contoh.
+
+**Hasil: langkah 1–11 semuanya SESUAI HARAPAN.** Tidak ada output/screenshot
+yang disimpan di repo (laporan pengguna, tanpa output buatan).
+
+**Konskuensi untuk isu Content-Type multipart (Koreksi E, §11.1.9 poin 2):**
+karena berkas contoh benar-benar tersimpan di `backend/uploads/` dan metadata
+`uploaded_files` masuk ke `documents.data_fields`, opsi (1)
+`Content-Type: undefined` (React Native networking membuat
+`multipart/form-data; boundary=...` sendiri) terbukti bekerja. Opsi fallback
+(2) dan (3) TIDAK dipakai.
+
+Tindak lanjut dari uji ini: dua perbaikan diminta pengguna —
+(1) jenis surat bukan langkah tersendiri (form menjadi 3 langkah),
+(2) pesan tidak ada koneksi yang menempel saat kirim.
+Lihat bagian 11.1.11 dan 11.1.12.

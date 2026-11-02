@@ -371,3 +371,70 @@ Perbaikan 2 (pesan koneksi):
 Catatan commit: logika siklus error (Perbaikan 2) satu file dengan struktur
 form (`pengajuanFormLogic.ts`) sehingga masuk commit `a170707` bersama
 Perbaikan 1; commit berikutnya memuat dokumentasi ini.
+
+## 11.1.14 Uji HP perbaikan 2 — OK (dilakukan oleh pengguna)
+
+Pengguna menguji skenario pesan koneksi (panduan §11.1.13 langkah 9–12) di
+Expo Go: **sudah OK** — (a) before_send tampil dengan "Coba lagi"/"Tutup" dan
+hilang sendiri saat koneksi kembali; (b) uncertain tanpa "Coba lagi", tidak
+hilang saat koneksi kembali, hanya lewat "Tutup". Laporan pengguna, tanpa
+output buatan.
+
+## 11.1.15 Revisi perbaikan 1 — jenis surat di luar langkah (commit terpisah)
+
+Perbaikan 1 sebelumnya salah dipahami (jenis surat sebagai bagian atas
+langkah 1). Revisi:
+
+- Alur baru: fase `pick` ("Pilih Jenis Surat", TANPA indikator langkah, dua
+  kartu tanpa bawaan; mengetuk kartu LANGSUNG membuka form) → form 3 langkah
+  (1 Isian, 2 Lampiran, 3 Tinjau & Kirim) → layar sukses (rute terpisah
+  `/pengajuan/sukses`, back menuju landing).
+- Langkah 1 hanya field sesuai jenis; jenis terpilih tampil sebagai lencana
+  kecil di bawah judul (bukan pilihan). Kartu jenis di dalam langkah 1 dihapus.
+- Back (Android + tautan "‹ Kembali", keputusan sama via `decideBack`):
+  fase pick → keluar ke landing; langkah 1 dengan isian/lampiran → dialog
+  "Buang isian?" (Buang = `DISCARD_ALL`: reset semua, kembali ke pick);
+  langkah 1 tanpa isian → langsung ke pick tanpa dialog; langkah 2/3 → mundur
+  langkah tanpa dialog (isian dipertahankan).
+- Logika "ganti jenis di tengah isian" (`decideSelectType`,
+  `valuesAfterTypeChange`) DIHAPUS — ganti jenis = kembali ke pick dan buang
+  isian. Perbaikan 2 (siklus error before_send/uncertain) dipertahankan apa
+  adanya; error uncertain tetap menempel lintas langkah/fase sampai Tutup.
+- Footer langkah 1 hanya "Lanjut" (lebar penuh); langkah 2/3 "Kembali" +
+  "Lanjut/Kirim".
+- Reducer murni diperbarui (`pengajuanFormLogic.ts`): `phase`, `DISCARD_ALL`,
+  `decideBack(state, fileCount)`, `selectVisibleError`.
+
+**Bukti headless (mentah, `node .expo/headless2/test_pengajuan_logic.cjs`):**
+35 lulus, 0 gagal — mencakup: fase pick tanpa bawaan; back pick = exit;
+SELECT_TYPE → form langkah 1 dengan isian kosong; back langkah 1 tanpa isian =
+back_to_pick; dengan isian/lampiran = confirm_discard; DISCARD_ALL reset semua
+(jenis null, isian kosong, pra-isi nama tetap, error hilang); back langkah
+2/3 = mundur dengan isian dipertahankan; `decideSelectType`/`valuesAfterTypeChange`
+terkonfirmasi dihapus; siklus error (a)/(b) tidak berubah.
+
+**Bukti otomatis:** `npx tsc --noEmit` exit 0; `npx expo lint` exit 0
+(0 error, 0 warning); `npx expo export --platform android` exit 0 (bundle
+`entry-87a41251415a5fd9d4b1e0ae1376d303.hbc`); cek karakter Mandarin pada 2
+file yang diubah: bersih. Tidak ada perubahan client.ts, AuthContext, route
+guard, OfflineBanner, backend, Docker.
+
+## 11.1.16 Panduan uji HP revisi (BELUM DIJALANKAN — dilakukan oleh pengguna)
+
+1. Tab Pengajuan → "Buat pengajuan baru" → layar "Pilih Jenis Surat": dua
+   kartu, TANPA "Langkah X dari 3". *Diharapkan:* back/tautan Kembali di sini
+   langsung ke landing.
+2. Ketuk kartu SKL → LANGSUNG ke "Langkah 1 dari 3 · Isian" dengan lencana
+   "Surat Keterangan Lulus"; kolom: nama, NIM, prodi, tanggal_lulus, ipk,
+   no_ijazah, tujuan + opsional.
+   *Diharapkan:* tidak ada kartu jenis di dalam langkah 1.
+3. Kembali (tautan atau back Android) tanpa mengisi apa pun → langsung ke
+   Pilih Jenis (tanpa dialog).
+4. Isi satu kolom (mis. NIM), lalu Kembali → dialog "Buang isian?" →
+   Batal: tetap di form; Buang: semua reset, kembali ke Pilih Jenis.
+5. Pilih lagi SKL → langkah 1 kosong (pra-isi nama profil tetap).
+6. Isi valid → Lanjut → Langkah 2 (footer: Kembali + Lanjut); Kembali dari
+   langkah 2 → isian langkah 1 masih terisi.
+7. Langkah 3 → Kirim → sukses; back dari sukses → landing (bukan form).
+8. Ulangi cepat skenario pesan koneksi (§11.1.13 langkah 9–11): pastikan
+   perilaku before_send/uncertain tidak berubah dari uji yang sudah OK.

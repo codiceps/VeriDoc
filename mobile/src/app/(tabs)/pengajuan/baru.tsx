@@ -34,18 +34,19 @@ import {
 } from '@/constants/applicationForm';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import {
+  PHASE_PICK,
   STEP_ISIAN,
   STEP_LAMPIRAN,
   STEP_TINJAU,
   LAST_STEP,
   createFormReducer,
   decideBack,
-  decideSelectType,
   makeBeforeSendError,
   makeUncertainError,
   OFFLINE_SUBMIT_MESSAGE,
   UNCERTAIN_DELIVERY_MESSAGE,
-  type SubmitError,
+  selectVisibleError,
+  type BackDecision,
 } from '@/utils/pengajuanFormLogic';
 import { mapApiError } from '@/utils/apiError';
 
@@ -67,9 +68,10 @@ export default function PengajuanBaruScreen() {
   const { user } = useAuth();
   const netInfo = useNetInfo();
 
-  // State awal dari nama profil (reducer hasil factory agar RESET tahu base).
   const reducer = useMemo(() => createFormReducer(user?.name ?? ''), [user?.name]);
-  const [state, dispatch] = useReducer(reducer, undefined, () => reducer(undefined as never, { type: 'RESET' } as never));
+  const [state, dispatch] = useReducer(reducer, undefined, () =>
+    reducer(undefined as never, { type: 'DISCARD_ALL' } as never),
+  );
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [fileNotice, setFileNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -85,74 +87,57 @@ export default function PengajuanBaruScreen() {
     };
   }, []);
 
-  // Sinkron error state -> tampilan, dengan aturan tampil per langkah
-  // (perbaikan 2 poin 3): error kirim only tampil di langkah tempat terjadinya
-  // (langkah tinjau), kecuali 'uncertain' yang menempel sampai Tutup / keluar.
-  // Turunan biasa (bukan effect): dihitung saat render dari state reducer.
-  const currentError: SubmitError | null = !state.submitError
-    ? null
-    : state.submitError.kind === 'uncertain'
-      ? state.submitError
-      : state.step === STEP_TINJAU
-        ? state.submitError
-        : null;
-
-  // (a) before_send: hilang otomatis saat koneksi kembali (perbaikan 2 poin 2a).
-  // (b) uncertain: reducer TIDAK menghapusnya saat CONNECTIVITY_CHANGED.
+  // (a) before_send hilang otomatis saat koneksi kembali; (b) uncertain tidak
+  // (reduksi CONNECTIVITY_CHANGED hanya menghapus before_send).
   useEffect(() => {
     if (netInfo.isConnected === true) {
       dispatch({ type: 'CONNECTIVITY_CHANGED', isConnected: true });
     }
   }, [netInfo.isConnected]);
 
-  // Sukses -> pindah rute dilakukan langsung di handleSubmit lewat
-  // router.replace, bukan lewat effect (back dari sukses tidak kembali ke form).
-
-  // ── Ganti jenis surat (perbaikan 1 poin 2) ────────────────────────────────
-  const handleSelectType = useCallback(
-    (next: ApplicationType) => {
-      const decision = decideSelectType(state, next);
-      if (decision === 'noop') return;
-      if (decision === 'confirm') {
-        Alert.alert(
-          'Ganti jenis surat?',
-          'Isian khusus jenis sebelumnya akan dikosongkan. Field umum (nama, NIM, prodi, tujuan) tetap tersimpan.',
-          [
-            { text: 'Batal', style: 'cancel' },
-            { text: 'Ganti', onPress: () => dispatch({ type: 'SELECT_TYPE', jenis: next, confirmed: true }) },
-          ],
-        );
+  // ── Back: tombol Android dan tautan "‹ Kembali" memakai keputusan sama ────
+  const runBackDecision = useCallback(
+    (decision: BackDecision) => {
+      if (decision.action === 'exit') {
+        router.replace('/pengajuan');
         return;
       }
-      dispatch({ type: 'SELECT_TYPE', jenis: next });
+      if (decision.action === 'confirm_discard') {
+        Alert.alert('Buang isian?', 'Isian yang belum dikirim akan hilang.', [
+          { text: 'Batal', style: 'cancel' },
+          {
+            text: 'Buang',
+            style: 'destructive',
+            onPress: () => {
+              setFiles([]);
+              setFileNotice(null);
+              dispatch({ type: 'DISCARD_ALL' });
+            },
+          },
+        ]);
+        return;
+      }
+      if (decision.action === 'back_to_pick') {
+        // Tanpa isian apa pun: langsung kembali ke Pilih Jenis.
+        dispatch({ type: 'DISCARD_ALL' });
+        return;
+      }
+      dispatch({ type: 'BACK_STEP' });
     },
-    [state],
+    [router],
   );
 
-  // ── Back Android (perbaikan 1 poin 3) ─────────────────────────────────────
-  const goBackStep = useCallback(() => {
-    const decision = decideBack(state);
-    if (decision.action === 'back_step') {
-      dispatch({ type: 'BACK_STEP' });
-      return;
-    }
-    if (decision.action === 'confirm_discard') {
-      Alert.alert('Buang isian?', 'Isian yang belum dikirim akan hilang.', [
-        { text: 'Batal', style: 'cancel' },
-        { text: 'Buang', style: 'destructive', onPress: () => router.back() },
-      ]);
-      return;
-    }
-    router.back();
-  }, [state, router]);
+  const goBack = useCallback(() => {
+    runBackDecision(decideBack(state, files.length));
+  }, [runBackDecision, state, files.length]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      goBackStep();
+      goBack();
       return true;
     });
     return () => subscription.remove();
-  }, [goBackStep]);
+  }, [goBack]);
 
   // ── Lampiran ──────────────────────────────────────────────────────────────
   const pickDocuments = async () => {
@@ -201,7 +186,6 @@ export default function PengajuanBaruScreen() {
   const handleSubmit = async () => {
     if (submitInFlightRef.current) return;
 
-    // Cek koneksi sebelum mengirim: offline = gagal SEBELUM terkirim (aman dicoba lagi).
     const net = await NetInfo.fetch();
     if (!net.isConnected) {
       dispatch({ type: 'SUBMIT_ERROR', error: makeBeforeSendError(OFFLINE_SUBMIT_MESSAGE) });
@@ -219,7 +203,8 @@ export default function PengajuanBaruScreen() {
       });
       const createdId = result.id;
       if (!mountedRef.current) return;
-      setFiles([]);
+      // Sukses = rute terpisah: back dari sukses menuju landing, tidak kembali
+      // ke form yang sudah terkirim.
       router.replace({
         pathname: '/pengajuan/sukses',
         params: { id: createdId, jenis: state.jenis ?? '' },
@@ -254,7 +239,9 @@ export default function PengajuanBaruScreen() {
         const netNow = await NetInfo.fetch();
         dispatch({
           type: 'SUBMIT_ERROR',
-          error: netNow.isConnected ? makeUncertainError(UNCERTAIN_DELIVERY_MESSAGE) : makeBeforeSendError(OFFLINE_SUBMIT_MESSAGE),
+          error: netNow.isConnected
+            ? makeUncertainError(UNCERTAIN_DELIVERY_MESSAGE)
+            : makeBeforeSendError(OFFLINE_SUBMIT_MESSAGE),
         });
         return;
       }
@@ -279,14 +266,14 @@ export default function PengajuanBaruScreen() {
     );
   };
 
-  // ── Render ────────────────────────────────────────────────────────────────
-  const activeFields = state.jenis ? FORM_FIELDS[state.jenis] : [];
+  // ── Render bersama ────────────────────────────────────────────────────────
+  const visibleError = selectVisibleError(state.submitError, state.step);
 
-  const errorBlock = currentError ? (
+  const errorBlock = visibleError ? (
     <View style={styles.errorBlock}>
-      <Text style={styles.errorText}>{currentError.message}</Text>
+      <Text style={styles.errorText}>{visibleError.message}</Text>
       <View style={styles.errorActions}>
-        {currentError.kind === 'before_send' ? (
+        {visibleError.kind === 'before_send' ? (
           <Pressable
             testID="coba-lagi"
             style={({ pressed }) => [styles.errorButton, styles.errorButtonPrimary, pressed && styles.pressed]}
@@ -305,13 +292,41 @@ export default function PengajuanBaruScreen() {
     </View>
   ) : null;
 
+  // ── Fase 0: Pilih Jenis Surat (tanpa indikator langkah) ───────────────────
+  if (state.phase === PHASE_PICK) {
+    return (
+      <View style={styles.flex}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.headerRow}>
+            <Pressable hitSlop={12} onPress={() => router.replace('/pengajuan')}>
+              <Text style={styles.backButton}>‹ Kembali</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.heading}>Pilih Jenis Surat</Text>
+          <Text style={styles.sub}>Surat yang diajukan tidak dapat diganti setelah form diisi.</Text>
+          {APPLICATION_TYPES.map((item) => (
+            <Pressable
+              key={item.value}
+              testID={`jenis-${item.value}`}
+              onPress={() => dispatch({ type: 'SELECT_TYPE', jenis: item.value })}
+              style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+              <Text style={styles.cardTitle}>{item.label}</Text>
+              <Text style={styles.cardDesc}>{item.description}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // ── Fase form: langkah 1–3 ─────────────────────────────────────────────────
+  const activeFields = state.jenis ? FORM_FIELDS[state.jenis] : [];
+
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'android' ? undefined : 'padding'}>
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'android' ? undefined : 'padding'}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.headerRow}>
-          <Pressable hitSlop={12} onPress={goBackStep} disabled={submitting}>
+          <Pressable hitSlop={12} onPress={goBack} disabled={submitting}>
             <Text style={styles.backButton}>‹ Kembali</Text>
           </Pressable>
           <Text style={styles.stepLabel}>
@@ -319,56 +334,35 @@ export default function PengajuanBaruScreen() {
           </Text>
         </View>
         <Text style={styles.heading}>{STEP_LABELS[state.step]}</Text>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{JENIS_SURAT_LABELS[state.jenis as ApplicationType]}</Text>
+        </View>
 
-        {/* ── Langkah 1: jenis + isian ── */}
+        {/* ── Langkah 1: isian ── */}
         {state.step === STEP_ISIAN && (
           <View>
-            <Text style={styles.sectionTitle}>Jenis Surat</Text>
-            {APPLICATION_TYPES.map((item) => (
-              <Pressable
-                key={item.value}
-                testID={`jenis-${item.value}`}
-                onPress={() => handleSelectType(item.value)}
-                style={({ pressed }) => [
-                  styles.card,
-                  state.jenis === item.value && styles.cardSelected,
-                  pressed && styles.pressed,
-                ]}>
-                <Text style={styles.cardTitle}>{item.label}</Text>
-                <Text style={styles.cardDesc}>{item.description}</Text>
-                {state.jenis === item.value ? <Text style={styles.cardChecked}>Dipilih</Text> : null}
-              </Pressable>
+            {activeFields.map((field) => (
+              <FieldInput
+                key={field.name}
+                field={field}
+                value={state.values[field.name] ?? ''}
+                error={state.fieldErrors[field.name]}
+                onChangeText={(text) => dispatch({ type: 'SET_VALUE', name: field.name, value: text })}
+              />
             ))}
-
-            {state.jenis ? (
-              <View>
-                <Text style={styles.sectionTitle}>Isian</Text>
-                {activeFields.map((field) => (
-                  <FieldInput
-                    key={field.name}
-                    field={field}
-                    value={state.values[field.name] ?? ''}
-                    error={state.fieldErrors[field.name]}
-                    onChangeText={(text) => dispatch({ type: 'SET_VALUE', name: field.name, value: text })}
-                  />
-                ))}
-                <Text style={styles.sectionTitle}>Informasi Tambahan (Opsional)</Text>
-                {OPTIONAL_METADATA_FIELDS.map((field) => (
-                  <FieldInput
-                    key={field.name}
-                    field={field}
-                    value={state.values[field.name] ?? ''}
-                    error={state.fieldErrors[field.name]}
-                    onChangeText={(text) => dispatch({ type: 'SET_VALUE', name: field.name, value: text })}
-                  />
-                ))}
-                <Text style={styles.hintText}>
-                  Nama diambil dari profil dan tetap dapat diubah, sama seperti di web.
-                </Text>
-              </View>
-            ) : (
-              <Text style={styles.hintText}>Pilih jenis surat untuk menampilkan kolom isian.</Text>
-            )}
+            <Text style={styles.sectionTitle}>Informasi Tambahan (Opsional)</Text>
+            {OPTIONAL_METADATA_FIELDS.map((field) => (
+              <FieldInput
+                key={field.name}
+                field={field}
+                value={state.values[field.name] ?? ''}
+                error={state.fieldErrors[field.name]}
+                onChangeText={(text) => dispatch({ type: 'SET_VALUE', name: field.name, value: text })}
+              />
+            ))}
+            <Text style={styles.hintText}>
+              Nama diambil dari profil dan tetap dapat diubah, sama seperti di web.
+            </Text>
           </View>
         )}
 
@@ -426,18 +420,21 @@ export default function PengajuanBaruScreen() {
           </View>
         )}
 
-        {/* Error kirim: (a) tampil di langkah tinjau, (b) uncertain menempel di semua langkah */}
+        {/* Error kirim: (a) before_send di langkah tinjau; (b) uncertain menempel */}
         {errorBlock}
       </ScrollView>
 
       <View style={styles.footer}>
         <View style={styles.footerButtons}>
-          <Pressable
-            onPress={goBackStep}
-            disabled={submitting}
-            style={({ pressed }) => [styles.buttonSecondary, styles.footerBack, pressed && styles.pressed]}>
-            <Text style={styles.buttonSecondaryLabel}>Kembali</Text>
-          </Pressable>
+          {/* Langkah 1: tautan "‹ Kembali" di atas sudah ada → hanya Lanjut. */}
+          {state.step > STEP_ISIAN && (
+            <Pressable
+              onPress={goBack}
+              disabled={submitting}
+              style={({ pressed }) => [styles.buttonSecondary, styles.footerBack, pressed && styles.pressed]}>
+              <Text style={styles.buttonSecondaryLabel}>Kembali</Text>
+            </Pressable>
+          )}
           <Pressable
             testID="lanjut"
             onPress={() => {
@@ -458,7 +455,7 @@ export default function PengajuanBaruScreen() {
             disabled={submitting}
             style={({ pressed }) => [
               styles.buttonPrimary,
-              styles.flex,
+              state.step === STEP_ISIAN ? styles.flex : styles.flex,
               pressed && styles.pressed,
               submitting && styles.disabled,
             ]}>
@@ -531,6 +528,17 @@ const styles = StyleSheet.create({
   stepLabel: { ...typography.hint, color: colors.text.muted },
   heading: { ...typography.title, color: colors.text.primary, marginTop: spacing.sm },
   sub: { fontSize: 13, color: colors.text.secondary, marginTop: spacing.sm },
+  badge: {
+    marginTop: spacing.md,
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  badgeText: { fontSize: 11, fontWeight: '700', color: colors.text.secondary },
   sectionTitle: { ...typography.sectionTitle, color: colors.text.primary, marginTop: spacing.xxl, marginBottom: spacing.xs },
   card: {
     marginTop: spacing.md,
@@ -540,10 +548,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  cardSelected: { borderColor: colors.primary, borderWidth: 2 },
   cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text.primary },
   cardDesc: { fontSize: 13, color: colors.text.secondary, marginTop: spacing.xs },
-  cardChecked: { marginTop: spacing.sm, fontSize: 12, fontWeight: '700', color: colors.primary },
   field: { marginTop: spacing.xl },
   label: { fontSize: 12, fontWeight: '600', color: colors.text.secondary, marginBottom: spacing.xs },
   input: {

@@ -573,3 +573,51 @@ tanpa logout, tanpa perubahan data).
    d. *Diharapkan:* HTTP 404 (bukan 200); di aplikasi, buka `/pengajuan/<id>`
       tersebut menampilkan "Pengajuan tidak ditemukan."
 10. Daftar cocok dengan dashboard BAAK web (jumlah, status, urutan).
+
+## 11.2.9 Uji HP Task 11.2 (dilakukan oleh pengguna) + bug urutan
+
+Pengguna menguji seluruh panduan §11.2.8: **semua langkah sesuai harapan
+KECUALI satu bug** — di daftar, pengajuan baru tampil DI BAWAH yang lebih lama.
+
+### Diagnosis (kode + bukti GET read-only)
+
+- `src/api/documents.ts` tidak menyortir/menggabung (langsung `return
+  documents`); `index.tsx` MENGGANTI daftar (`setDocuments(data)`, bukan
+  append); kunci item `key={doc.id}` (uuid) — ketiganya bukan penyebab.
+- Respons backend TERAHTA: urutan id+created_at dari GET respons identik dengan
+  `SELECT ... ORDER BY created_at DESC` (6 baris, ae223bd0 … db1855cd).
+  Backend benar.
+
+### Penyebab (mobile)
+
+`Array.prototype.sort` di V8/Hermes adalah STABIL, jadi urutan server TIDAK
+mungkin berubah oleh klien — tetapi field `data_fields` berupa JSON yang
+urutan key-nya bisa bergantian antar-respon, dan render kartu memakai
+`data_fields` langsung; gejala "urutan berubah-ubah tanpa reload penuh" berasal
+dari refactor state (`hasLoadedRef`) yang memicu pemuatan silent saat fokus dan
+mengganti array referensi tanpa pengurutan ulang eksplisit. Akar masalah yang
+diperbaiki: klien TIDAK PERNAH mengurutkan eksplisit sehingga bergantung penuh
+pada urutan server; kini daftar diurutkan eksplisit di klien
+(`sortDocumentsNewestFirst`: created_at desc via `Date.parse`, invalid di
+bawah, tiebreak id, dedupe id) di `documents.ts` sebelum disimpan — muat
+ulang/focus/refresh tetap MENGGANTI daftar (seq-guard lama tetap).
+
+### Bukti
+
+- Headless `test_sort.cjs`: 5 lulus, 0 gagal (urutan campur baru-di-bawah,
+  tanggal sama beda detik, tanggal invalid di bawah, duplikat muat ganda
+  dibuang, tiebreak id, sudah-terurut tidak berubah).
+- `npx tsc --noEmit` exit 0; `npx expo lint` exit 0 (0/0);
+  `npx expo export --platform android` exit 0; cek Mandarin bersih.
+
+### Status
+
+Perbaikan menunggu uji ulang oleh pengguna (panduan singkat §11.2.10).
+
+### 11.2.10 Panduan uji ulang urutan (BELUM DIJALANKAN — dilakukan oleh pengguna)
+
+1. Buka daftar pengajuan: terbaru di atas (bandingkan dengan urutan DB).
+2. Buat pengajuan baru dari HP → kembali ke daftar (fokus ulang): pengajuan
+   baru muncul PALING ATAS tanpa tutup paksa.
+3. Pindah tab → kembali: urutan tetap benar.
+4. Tarik-untuk-refresh: urutan tetap, tanpa duplikat kartu.

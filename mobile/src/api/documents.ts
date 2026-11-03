@@ -2,7 +2,7 @@
  * Panggilan API dokumen milik mahasiswa (Task 11.2). Hanya GET read-only.
  */
 import { client } from '@/api/client';
-import type { TimelineEntry } from '@/utils/documentStatus';
+import { sortDocumentsNewestFirst, type TimelineEntry } from '@/utils/documentStatus';
 
 export type UploadedFileMeta = {
   originalName: string;
@@ -32,7 +32,8 @@ export async function listMyDocuments(): Promise<DocumentSummary[]> {
   if (!Array.isArray(documents)) {
     throw new Error('Respons daftar pengajuan tidak berisi documents');
   }
-  return documents as DocumentSummary[];
+  // Urutkan eksplisit terbaru di atas (jangan bergantung urutan server).
+  return sortDocumentsNewestFirst(documents as DocumentSummary[]);
 }
 
 /** GET /applications/:id — detail + timeline. 403/404 bila bukan miliknya. */

@@ -207,3 +207,38 @@ export function buildTimeline(doc: DocumentLike, log: TimelineEntry[]): Timeline
 
   return [diajukan, verifikasi, ttd, selesai];
 }
+
+// ── Pengurutan daftar (Task 11.2 — fix urutan) ──────────────────────────────
+
+export type SortableDocument = {
+  id: string;
+  created_at: string;
+  [key: string]: unknown;
+};
+
+/** -1 bila a lebih baru, 1 bila b lebih baru, 0 tiebreak id. */
+export function compareNewestFirst(a: SortableDocument, b: SortableDocument): number {
+  const ta = Date.parse(a.created_at);
+  const tb = Date.parse(b.created_at);
+  const va = Number.isNaN(ta) ? Number.NEGATIVE_INFINITY : ta;
+  const vb = Number.isNaN(tb) ? Number.NEGATIVE_INFINITY : tb;
+  if (va !== vb) {
+    return va > vb ? -1 : 1;
+  }
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * Urutkan daftar dokumen TERBARU DI ATAS secara eksplisit (jangan bergantung
+ * pada urutan server): created_at menurun; tanggal tidak valid paling bawah;
+ * tiebreak stabil berdasarkan id; duplikat id dibuang (muat ganda).
+ */
+export function sortDocumentsNewestFirst<T extends SortableDocument>(docs: T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const doc of docs) {
+    if (!byId.has(doc.id)) {
+      byId.set(doc.id, doc);
+    }
+  }
+  return Array.from(byId.values()).sort(compareNewestFirst);
+}

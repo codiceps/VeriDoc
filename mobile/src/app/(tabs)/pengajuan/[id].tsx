@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,6 +12,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getMyDocument, type DocumentDetail } from '@/api/documents';
+import { downloadAndSharePdf, clearPdfCache } from '@/api/pdf';
+import {
+  pdfErrorFromStatus,
+  pdfErrorMessage,
+  saveButtonState,
+  type PdfErrorCode,
+} from '@/utils/pdfFile';
 import { ErrorView } from '@/components/ErrorView';
 import { LoadingView } from '@/components/LoadingView';
 import {
@@ -44,14 +52,24 @@ export default function DocumentDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savingPdf, setSavingPdf] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
 
   const mountedRef = useRef(true);
   const requestSeqRef = useRef(0);
+  const saveInFlightRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      // Batalkan unduhan yang berjalan saat layar ditutup.
+      abortRef.current?.abort();
+      // Hapus PDF cache HANYA bila tidak ada unduhan/lembar bagikan berjalan.
+      if (!saveInFlightRef.current) {
+        clearPdfCache();
+      }
     };
   }, []);
 
@@ -95,6 +113,33 @@ export default function DocumentDetailScreen() {
   const onRefresh = useCallback(() => {
     void load('refresh');
   }, [load]);
+
+  /** Simpan PDF ke cache privat lalu buka lembar bagikan sistem. */
+  const handleSavePdf = useCallback(async () => {
+    if (!document || saveInFlightRef.current) return; // cegah double tap
+    saveInFlightRef.current = true;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    if (mountedRef.current) {
+      setSavingPdf(true);
+      setPdfNotice(null);
+    }
+    try {
+      await downloadAndSharePdf(document.jenis_surat, document.id);
+      // sukses / batal: tidak perlu pesan
+    } catch (err) {
+      if (!mountedRef.current) return;
+      const code: PdfErrorCode =
+        typeof err === 'string' ? (err as PdfErrorCode) : pdfErrorFromStatus((err as { response?: { status?: number } })?.response?.status ?? null);
+      setPdfNotice(pdfErrorMessage(code));
+    } finally {
+      saveInFlightRef.current = false;
+      abortRef.current = null;
+      if (mountedRef.current) {
+        setSavingPdf(false);
+      }
+    }
+  }, [document]);
 
   if (loading && !document) {
     return <LoadingView message="Memuat detail..." />;
@@ -146,6 +191,39 @@ export default function DocumentDetailScreen() {
             {rej.time ? <Text style={styles.rejectTime}>{formatDateTimeIndo(rej.time)}</Text> : null}
           </View>
         ) : null}
+
+        {/* PDF hasil tanda tangan (Task 11.3) — hanya status SELESAI */}
+        {(() => {
+          const btn = saveButtonState(document.status, document.pdf_path);
+          if (btn === 'hidden') {
+            return (
+              <Text style={styles.pdfHiddenNote}>
+                PDF tersedia setelah ditandatangani Kaprodi.
+              </Text>
+            );
+          }
+          return (
+            <View style={styles.pdfBlock}>
+              <Pressable
+                testID="simpan-bagikan-pdf"
+                onPress={() => void handleSavePdf()}
+                disabled={savingPdf || btn === 'unavailable'}
+                style={({ pressed }) => [
+                  styles.pdfButton,
+                  btn === 'unavailable' && styles.pdfButtonDisabled,
+                  pressed && !savingPdf && btn === 'active' && styles.pressed as unknown as undefined,
+                ]}>
+                {savingPdf ? <ActivityIndicator color={colors.surface} /> : <Text style={styles.pdfButtonLabel}>Simpan / Bagikan PDF</Text>}
+              </Pressable>
+              <Text style={styles.pdfHint}>
+                {btn === 'unavailable'
+                  ? 'Dokumen sedang diproses.'
+                  : "Pilih 'Simpan' atau aplikasi tujuan di lembar yang muncul."}
+              </Text>
+              {pdfNotice ? <Text style={styles.pdfError}>{pdfNotice}</Text> : null}
+            </View>
+          );
+        })()}
 
         {/* Ringkasan isian */}
         <Text style={styles.sectionTitle}>Ringkasan Isian</Text>
@@ -344,4 +422,20 @@ const styles = StyleSheet.create({
   stageNote: { fontSize: 12, color: colors.text.subtle, marginTop: 2 },
   stageMuted: { color: colors.text.muted },
   stageErrorText: { color: '#b91c1c' },
+  pdfBlock: { marginTop: spacing.xl },
+  pdfButton: {
+    backgroundColor: colors.primary,
+    paddingVertical: 13,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 46,
+  },
+  pdfButtonDisabled: { opacity: 0.5 },
+  pdfButtonLabel: { color: colors.surface, fontWeight: '700', fontSize: 14 },
+  pdfHint: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xs },
+  pdfError: { fontSize: 12, color: colors.danger, marginTop: spacing.xs },
+  pdfHiddenNote: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xl },
+  pressed: { opacity: 0.85 },
 });

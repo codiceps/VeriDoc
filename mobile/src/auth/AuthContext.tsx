@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { refreshAccessToken, setSessionExpiredHandler } from '@/api/client';
+import { clearPdfCache } from '@/api/pdf';
 import { login as apiLogin, logout as apiLogout, me, type User } from '@/api/auth';
 import { clearTokens, getRefreshToken } from '@/auth/tokenStorage';
 import {
@@ -37,6 +38,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setBootstrapError(null);
     setStatus('unauthenticated');
+    // Bersihkan PDF cache dokumen (Task 11.3). Kegagalan bersih-bersih
+    // TIDAK boleh menggagalkan logout (clearPdfCache menelan errornya).
+    clearPdfCache();
   }, []);
 
   /**

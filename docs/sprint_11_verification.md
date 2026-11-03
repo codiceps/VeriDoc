@@ -800,3 +800,34 @@ Temuan UX: bagian "Bukti Keamanan" sulit ditemukan karena dilipat bawaan dan
 diletakkan di bagian paling bawah layar detail. Perbaikan visibilitas ada di
 commit berikutnya (kartu ikon perisai tepat di bawah tombol Simpan / Bagikan
 PDF). Status Task 11.4: **SELESAI.**
+
+## 11.4.7 Perbaikan visibilitas bukti keamanan (mobile, hanya tampilan)
+
+- Kartu "Bukti Keamanan" (ikon shield-checkmark-outline + judul + ringkasan
+  satu baris "SHA-256 · <penandatangan> · <tanggal>" + panah berputar) pindah
+  TEPAT DI BAWAH tombol "Simpan / Bagikan PDF" (sebelum ringkasan isian dan
+  timeline); seluruh kartu bisa diketuk; dilipat bawaan; isi saat dibuka tidak
+  berubah (ringkasan 4 baris, root hash, hash per field, salin, perluas).
+- Ringkasan satu baris dari fungsi murni baru `proofSummaryLine` di
+  `securityProof.ts` (penandatangan kosong → "-", tanggal tidak valid → "-").
+- Data null: kartu tetap tampil dengan teks "Data bukti keamanan tidak
+  tersedia untuk dokumen ini." tanpa panah, tidak bisa dibuka. Status selain
+  SELESAI: kartu tidak tampil (tidak berubah).
+- Aksesibilitas: accessibilityRole="button", accessibilityState={{expanded}},
+  tinggi area ketuk minimal 48.
+
+**Bukti:** headless `test_summary_line.cjs` 4 lulus, 0 gagal (lengkap,
+penandatangan kosong, tanggal tidak valid, null); `npx tsc --noEmit` 0;
+`npx expo lint` 0/0; `npx expo export --platform android` 0; cek Mandarin
+bersih; tanpa perubahan backend/Docker/client.ts/AuthContext/guard/
+OfflineBanner; tanpa dependensi baru.
+
+### Panduan uji HP singkat (BELUM DIJALANKAN — dilakukan oleh pengguna)
+
+1. Detail SELESAI: kartu perisai langsung terlihat di bawah tombol PDF
+   (bukan di paling bawah); ringkasan satu baris benar.
+2. Ketuk kartu → terbuka (panah berputar), isi sama seperti sebelumnya;
+   ketuk lagi → tertutup.
+3. Salin + perluas hash masih bekerja; salin → "Tersalin".
+4. Dokumen tanpa bukti (bila ada): kartu tampil dengan teks tidak-tersedia,
+   tidak bisa dibuka; non-SELESAI: kartu tidak tampil.

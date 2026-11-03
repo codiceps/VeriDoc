@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ExpoClipboard from 'expo-clipboard';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -39,6 +40,7 @@ import {
 import {
   SECURITY_EXPLANATION,
   fieldLabel,
+  proofSummaryLine,
   securityVisibility,
   sortedFieldHashes,
   summaryRows,
@@ -194,7 +196,6 @@ export default function DocumentDetailScreen() {
   // Bukti keamanan (Task 11.4): nilai PERSIS dari backend, tanpa hitung ulang.
   const proof: SecurityProof | null = (document.security as SecurityProof | null | undefined) ?? null;
   const fieldHashList: FieldHash[] = (document.field_hashes as FieldHash[] | null | undefined) ?? [];
-  const proofVis = securityVisibility(document.status, proof, fieldHashList);
   const sortedHashes = sortedFieldHashes(fieldHashList);
   const summary = proof ? summaryRows(proof, formatDateTimeIndo) : [];
 
@@ -255,71 +256,97 @@ export default function DocumentDetailScreen() {
           );
         })()}
 
-        {/* ── Bukti keamanan (Task 11.4) — hanya SELESAI, default tertutup ── */}
-        {proofVis === 'unavailable' ? (
-          <Text style={styles.proofUnavailable}>Data bukti keamanan tidak tersedia untuk dokumen ini.</Text>
-        ) : proofVis === 'visible' && proof ? (
-          <View style={styles.proofCard}>
-            <Pressable
-              testID="toggle-bukti-keamanan"
-              onPress={() => setProofOpen((open) => !open)}
-              style={({ pressed }) => [styles.proofHeader, pressed && styles.pressed]}>
-              <Text style={styles.proofTitle}>Bukti Keamanan</Text>
-              <Text style={styles.proofChevron}>{proofOpen ? 'Sembunyikan ▲' : 'Tampilkan ▼'}</Text>
-            </Pressable>
-            {proofOpen ? (
-              <View>
-                <Text style={styles.proofExplanation}>{SECURITY_EXPLANATION}</Text>
-                {summary.map((row) => (
-                  <View key={row.label} style={styles.reviewRow}>
-                    <Text style={styles.reviewLabel}>{row.label}</Text>
-                    <Text style={styles.reviewValue}>{row.value}</Text>
-                  </View>
-                ))}
-                <View style={styles.proofHashRow}>
-                  <View style={styles.flex}>
-                    <Text style={styles.proofHashLabel}>Root Hash</Text>
-                    <Text selectable style={styles.proofHashValue}>
-                      {expandedHash === 'root' ? proof.root_hash : truncateHash(proof.root_hash)}
-                    </Text>
-                  </View>
-                  <Pressable hitSlop={8} onPress={() => setExpandedHash(expandedHash === 'root' ? null : 'root')}>
-                    <Text style={styles.proofAction}>{expandedHash === 'root' ? 'Sembunyikan' : 'Perluas'}</Text>
-                  </Pressable>
-                  <Pressable
-                    hitSlop={8}
-                    testID="salin-root"
-                    onPress={() => void copyValue('root-copy', proof.root_hash)}>
-                    <Text style={styles.proofAction}>{copiedKey === 'root-copy' ? 'Tersalin' : 'Salin'}</Text>
-                  </Pressable>
+        {/* ── Bukti keamanan (Task 11.4) — kartu perisai di bawah tombol PDF ── */}
+        {(() => {
+          const vis = securityVisibility(document.status, proof, fieldHashList);
+          if (vis === 'hidden') return null;
+          const open = vis === 'visible' && proofOpen;
+          return (
+            <View style={styles.proofCard}>
+              <Pressable
+                testID="toggle-bukti-keamanan"
+                accessibilityRole="button"
+                accessibilityState={{ expanded: open }}
+                disabled={vis === 'unavailable'}
+                onPress={() => setProofOpen((o) => !o)}
+                style={({ pressed }) => [styles.proofHeader, pressed && vis === 'visible' && styles.pressed]}>
+                <Ionicons
+                  name="shield-checkmark-outline"
+                  size={20}
+                  color={vis === 'unavailable' ? colors.text.muted : colors.primary}
+                />
+                <View style={styles.proofHeaderText}>
+                  <Text style={[styles.proofTitle, vis === 'unavailable' && styles.stageMuted]}>
+                    Bukti Keamanan
+                  </Text>
+                  <Text style={styles.proofSummary} numberOfLines={1}>
+                    {vis === 'unavailable'
+                      ? 'Data bukti keamanan tidak tersedia untuk dokumen ini.'
+                      : proofSummaryLine(proof, formatDateTimeIndo)}
+                  </Text>
                 </View>
-                <Text style={styles.proofSectionLabel}>Hash Per Field</Text>
-                {sortedHashes.map((item) => {
-                  const key = `field-${item.fieldName}`;
-                  return (
-                    <View key={key} style={styles.proofHashRow}>
-                      <View style={styles.flex}>
-                        <Text style={styles.proofHashLabel}>{fieldLabel(item.fieldName)}</Text>
-                        <Text selectable style={styles.proofHashValue}>
-                          {expandedHash === key ? item.hash : truncateHash(item.hash)}
-                        </Text>
-                      </View>
-                      <Pressable hitSlop={8} onPress={() => setExpandedHash(expandedHash === key ? null : key)}>
-                        <Text style={styles.proofAction}>{expandedHash === key ? 'Sembunyikan' : 'Perluas'}</Text>
-                      </Pressable>
-                      <Pressable
-                        hitSlop={8}
-                        testID={`salin-${item.fieldName}`}
-                        onPress={() => void copyValue(`copy-${item.fieldName}`, item.hash)}>
-                        <Text style={styles.proofAction}>{copiedKey === `copy-${item.fieldName}` ? 'Tersalin' : 'Salin'}</Text>
-                      </Pressable>
+                {vis === 'visible' ? (
+                  <Ionicons
+                    name={open ? 'chevron-up' : 'chevron-down'}
+                    size={16}
+                    color={colors.text.muted}
+                  />
+                ) : null}
+              </Pressable>
+              {open && proof ? (
+                <View>
+                  <Text style={styles.proofExplanation}>{SECURITY_EXPLANATION}</Text>
+                  {summary.map((row) => (
+                    <View key={row.label} style={styles.reviewRow}>
+                      <Text style={styles.reviewLabel}>{row.label}</Text>
+                      <Text style={styles.reviewValue}>{row.value}</Text>
                     </View>
-                  );
-                })}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
+                  ))}
+                  <View style={styles.proofHashRow}>
+                    <View style={styles.flex}>
+                      <Text style={styles.proofHashLabel}>Root Hash</Text>
+                      <Text selectable style={styles.proofHashValue}>
+                        {expandedHash === 'root' ? proof.root_hash : truncateHash(proof.root_hash)}
+                      </Text>
+                    </View>
+                    <Pressable hitSlop={8} onPress={() => setExpandedHash(expandedHash === 'root' ? null : 'root')}>
+                      <Text style={styles.proofAction}>{expandedHash === 'root' ? 'Sembunyikan' : 'Perluas'}</Text>
+                    </Pressable>
+                    <Pressable
+                      hitSlop={8}
+                      testID="salin-root"
+                      onPress={() => void copyValue('root-copy', proof.root_hash)}>
+                      <Text style={styles.proofAction}>{copiedKey === 'root-copy' ? 'Tersalin' : 'Salin'}</Text>
+                    </Pressable>
+                  </View>
+                  <Text style={styles.proofSectionLabel}>Hash Per Field</Text>
+                  {sortedHashes.map((item) => {
+                    const key = `field-${item.fieldName}`;
+                    return (
+                      <View key={key} style={styles.proofHashRow}>
+                        <View style={styles.flex}>
+                          <Text style={styles.proofHashLabel}>{fieldLabel(item.fieldName)}</Text>
+                          <Text selectable style={styles.proofHashValue}>
+                            {expandedHash === key ? item.hash : truncateHash(item.hash)}
+                          </Text>
+                        </View>
+                        <Pressable hitSlop={8} onPress={() => setExpandedHash(expandedHash === key ? null : key)}>
+                          <Text style={styles.proofAction}>{expandedHash === key ? 'Sembunyikan' : 'Perluas'}</Text>
+                        </Pressable>
+                        <Pressable
+                          hitSlop={8}
+                          testID={`salin-${item.fieldName}`}
+                          onPress={() => void copyValue(`copy-${item.fieldName}`, item.hash)}>
+                          <Text style={styles.proofAction}>{copiedKey === `copy-${item.fieldName}` ? 'Tersalin' : 'Salin'}</Text>
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </View>
+          );
+        })()}
 
         {/* Ringkasan isian */}
         <Text style={styles.sectionTitle}>Ringkasan Isian</Text>
@@ -543,9 +570,15 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.lg,
   },
-  proofHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  proofHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 48,
+  },
+  proofHeaderText: { flex: 1 },
   proofTitle: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
-  proofChevron: { fontSize: 12, fontWeight: '600', color: colors.primary },
+  proofSummary: { fontSize: 11, color: colors.text.subtle, marginTop: 2 },
   proofExplanation: { fontSize: 12, color: colors.text.secondary, marginTop: spacing.md, lineHeight: 17 },
   proofSectionLabel: { fontSize: 12, fontWeight: '700', color: colors.text.subtle, marginTop: spacing.lg, marginBottom: spacing.xs },
   proofHashRow: {

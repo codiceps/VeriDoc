@@ -88,3 +88,20 @@ export const SECURITY_EXPLANATION =
 export function contextJenis(jenis: string): ApplicationType | string {
   return jenis;
 }
+
+// ── Ringkasan satu baris kartu (perbaikan visibilitas) ───────────────────
+
+/**
+ * Satu baris ringkasan kartu: "SHA-256 · Kaprodi Test · 18 Okt 2026".
+ * Penandatangan kosong → "-"; tanggal tidak valid/null → "-".
+ */
+export function proofSummaryLine(
+  proof: Pick<SecurityProof, 'hash_algorithm' | 'signed_by' | 'signed_at'> | null | undefined,
+  formatDateTime: (iso: string | null | undefined) => string,
+): string {
+  if (!proof) return '-';
+  const algo = proof.hash_algorithm?.trim() || '-';
+  const signer = proof.signed_by?.trim() || '-';
+  const time = proof.signed_at ? formatDateTime(proof.signed_at) : '-';
+  return `${algo} · ${signer} · ${time}`;
+}

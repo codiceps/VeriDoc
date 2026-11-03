@@ -714,3 +714,80 @@ Catatan: tombol sempat tidak tampil karena Expo Go memuat bundel lama
 
 **Dugaan "arraybuffer di React Native" kini TERBUKTI** (checksum sama).
 Status Task 11.3: **SELESAI.**
+
+## 11.4 Task 11.4 — Bukti Keamanan Dokumen
+
+### 11.4.1 Sumber data (temuan, read-only)
+
+Hash per field: `documents.field_hashes` (JSON [{fieldName, hash}]); root hash
++ ttd: tabel `signatures` (root_hash, signature_value, signed_at, certificate);
+penandatangan: `certificates.common_name` milik kaprodi. Root hash = SHA-256
+dari rangkaian hash field (key data_fields urut, tanpa uploaded_files).
+Detail mahasiswa SEBELUM perubahan TIDAK memuat field_hashes/signature;
+endpoint verifikasi publik tidak memuat nilai hash/signed_at → opsi (a)
+disetujui pengguna.
+
+### 11.4.2 Perubahan backend (commit `febf4af`, disetujui eksplisit)
+
+`applicationController.detail`: tambah `field_hashes` ke select; bila pemilik
+DAN SELESAI → respons tambah `field_hashes` (array) dan
+`security{root_hash, hash_algorithm:'SHA-256', signature_algorithm:'RSA-SHA256',
+signed_by, signed_at}` (daftar eksplisit, bukan sebar objek); signed_by dari
+sertifikat pada relasi signature→certificate, signature TERBARU bila lebih
+dari satu (orderBy signed_at desc); data tidak lengkap → null (bukan error).
+Selain itu: field_hashes & security = null. Tanpa migration/schema/Docker;
+hot reload nodemon memuat perubahan (tanpa restart container).
+TIDAK diikutkan: signature_value, public_key_pem, kunci/ENCRYPTION_KEY/salt/iv,
+path kunci, path PDF server, qr_code_data, data audit.
+
+**Bukti curl (token disamarkan, hash dipotong):**
+- Nama field respons SEBELUM: `id, jenis_surat, status, data_fields,
+  rejection_reason, pdf_path, created_at, updated_at` → SESUDAH: `+ field_hashes,
+  + security` (hanya penambahan).
+- SELESAI (pemilik): `field_hashes count=7 (ipk 9cdae2...6d06, ...);
+  security root 333f8e...aaf2, signed_by "Kaprodi Test", signed_at
+  2026-10-18T09:05:45.999Z`.
+- Non-SELESAI: `field_hashes=null, security=null`.
+- Lintas pengguna (id milik mahasiswa2 — dokumen sudah ada, 1 buah): HTTP 403.
+- Grep respons: tidak ada "private"/"signature_value"/"public_key"/"qr_code"/
+  "encryption"/".pem"; hanya 2 kemunculan "uploads/pdfs" dari `pdf_path`
+  (field LAMA yang sudah ada sebelumnya, tidak berubah, tidak ditampilkan UI).
+- Web: `npm run build` frontend sukses (exit 0) — field lama tidak berubah.
+
+### 11.4.3 Mobile (commit `bb32447`)
+
+`expo-clipboard ~58.0.4` via `npx expo install` (+`--check`: up to date).
+Bagian "Bukti Keamanan" di `[id].tsx`: hanya SELESAI + data lengkap; bisa
+dilipat (default TERTUTUP) di bawah timeline; ringkasan 4 baris (algoritma
+hash/ttd, penandatangan, waktu formatDateTimeIndo); root hash terpotong
+(16 awal…8 akhir) bisa diperluas + Salin ("Tersalin"); hash per field
+alfabetis, label Indonesia dari FIELD_LABELS (termasuk instansi/contact/notes;
+tak dikenal apa adanya); teks penjelas wajib. Nilai PERSIS dari backend —
+klien tidak menghitung/memverifikasi. Hash tidak dicetak ke log. Data null →
+"Data bukti keamanan tidak tersedia untuk dokumen ini." Logika murni di
+`src/utils/securityProof.ts`.
+
+### 11.4.4 Bukti
+
+- Headless `test_security.cjs`: 21 lulus, 0 gagal (pemotongan 64-char/pendek/
+  kosong, label semua field + tak dikenal + opsional, urutan alfabetis, nilai
+  tak berubah, visibilitas 6 kasus, ringkasan 4 baris, teks penjelas).
+- `npx tsc --noEmit` 0; `npx expo lint` 0/0; `npx expo export` 0; cek Mandarin
+  backend+mobile: bersih.
+
+### 11.4.5 Panduan uji HP (BELUM DIJALANKAN — dilakukan oleh pengguna)
+
+1. Detail SELESAI: bagian "Bukti Keamanan" tampil TERTUTUP di bawah timeline;
+   ketuk "Tampilkan ▼" → ringkasan + root hash + 7 hash field.
+2. Detail non-SELESAI: bagian tidak tampil sama sekali.
+3. Salin root hash → "Tersalin"; tempel di catatan → nilai lengkap 64 hex.
+4. Perluas/Sembunyikan hash: utuh ↔ terpotong (16 awal…8 akhir).
+5. Bandingkan dengan DB (jalankan sendiri):
+   `docker exec sivaliddoc-db psql -U postgres -d sivaliddoc -c "SELECT substr(root_hash,1,16)||'...' FROM signatures WHERE document_id='<ID>';"`
+   dan `docker exec sivaliddoc-db psql -U postgres -d sivaliddoc -c "SELECT jsonb_path_query_array(field_hashes::jsonb,'\$[*].fieldName'), jsonb_path_query_array(field_hashes::jsonb,'\$[*].hash') FROM documents WHERE id='<ID>';"`
+   (jangan tampilkan signature_value) — nilai di layar harus sama.
+6. Offline → bagian tetap dari cache respons terakhir; bila data tak terunduh,
+   teks "Data bukti keamanan tidak tersedia..." (bukan error).
+7. Akses lintas pengguna: buka `/pengajuan/<id milik mahasiswa2>` dari akun
+   mahasiswa@test.com → "Pengajuan tidak ditemukan." (403/404 dipetakan sama).
+8. Backend tetap kompatibel web: halaman detail/daftar mahasiswa web normal.

@@ -1,0 +1,151 @@
+# Sprint 12 — Verifikasi (Task 12.0: Persiapan Development Build EAS)
+
+> Status: **BELUM DIJALANKAN** untuk semua langkah EAS/Firebase/perangkat di bawah.
+> Yang sudah dijalankan oleh agent (Langkah 2, tercatat di commit Task 12.0):
+> `npx expo install --check` (Dependencies are up to date), `npx expo-doctor`
+> (20/20 checks passed), `npx tsc --noEmit` (exit 0), `npx expo lint`
+> (exit 0), `npx expo export --platform android` (exit 0, bundle 3.6MB).
+>
+> Cabang kerja: `feature/android-mobile`. Semua perintah dari folder `mobile/`.
+
+## 12.0.1 Ringkasan perubahan Task 12.0 (dilakukan agent)
+
+- `mobile/package.json`: dependensi baru via `npx expo install`:
+  `expo-dev-client ~58.0.18`, `expo-notifications ~58.1.7`,
+  `expo-camera ~58.0.14`, `expo-device ~58.0.5` (modul native ikut dalam
+  development build agar tidak perlu build ulang saat Task 12.1B/12.2).
+- `mobile/app.json`: `android.package = "com.codiceps.veridoc"`,
+  `android.googleServicesFile = "./google-services.json"`, plugin
+  `expo-notifications` (color `#208AEF`) dan `expo-camera` dengan teks izin
+  kamera Bahasa Indonesia.
+- `mobile/eas.json` (baru): `cli.appVersionSource: "remote"` + satu profil
+  `development` (`developmentClient: true`, `distribution: "internal"`,
+  `android.buildType: "apk"`). Profil preview/production dikerjakan Sprint 13.
+- `google-services.json` **tidak dibuat** oleh agent — Anda yang menaruhnya di
+  `mobile/google-services.json` dari Firebase (jangan di-commit bila berisi
+  kredensial; lihat catatan §12.0.6).
+
+## 12.0.2 Alur EAS — dijalankan pengguna (BELUM DIJALANKAN)
+
+Jalankan berurutan dari `mobile/`. Hasil yang diharapkan dicantumkan per langkah.
+
+| # | Perintah | Hasil yang diharapkan |
+|---|---|---|
+| 1 | `npx eas-cli --version` | Nomor versi eas-cli tercetak (instal global alternatif: `npm i -g eas-cli`). |
+| 2 | `eas login` | `Logged in` / prompt email+password sukses; cek dengan `eas whoami` → nama akun Anda. |
+| 3 | `eas init` | Project dibuat di expo.dev. **Perubahan file**: `projectId` (UUID) masuk ke `app.json` bagian `extra.eas.projectId` → commit terpisah setelahnya. Terminal juga menampilkan `Project ID` dan link project. |
+| 4 | Taruh `mobile/google-services.json` | File hasil unduhan Firebase (Android app dengan package `com.codiceps.veridoc`). |
+| 5 | `eas build --profile development --platform android` | Pertama kali: EAS menanyakan Android keystore → pilih **Create keystore** (dikelola EAS). Build masuk antrean cloud; link log + QR muncul. Status akhir `Finished`; unduh APK atau scan QR di HP. |
+| 6 | Pasang APK di HP | Izin "Install unknown apps" diminta sekali; app "VeriDoc Mahasiswa" muncul di launcher, ikon splash biru `#208AEF` saat dibuka, lalu layar dev launcher menampilkan host Metro. |
+| 7 | `npx expo start --dev-client` | Terminal Metro: `Waiting on http://<IP>:8081`; buka app di HP → dev launcher menampilkan "VeriDoc Mahasiswa" → tekan untuk memuat bundle. HP & laptop satu Wi-Fi; bila gagal konek, coba `npx expo start --dev-client --tunnel`. |
+
+### 12.0.2a Uji pertama setelah app terbuka (WAJIB, lakukan dulu)
+
+Login dari HP ke backend `http://<IP-laptop>:3001/api` harus berhasil.
+
+- **Hasil diharapkan:** login sukses masuk ke tab utama. Build debug Android
+  (development build) mengizinkan **cleartext HTTP**, jadi `http://` di jaringan
+  lokal sah untuk profil development.
+- **Bila gagal "Network request failed":** JANGAN mengubah konfigurasi diam-diam.
+  Laporkan persis pesan errornya; diagnosis dijalankan terpisah
+  (kemungkinan: IP berubah, firewall, HP/laptop beda jaringan) sebelum ada
+  perubahan kode/konfigurasi.
+
+### 12.0.2b Rute deep link untuk pengujian (dibaca dari struktur `src/app/`, bukan ingatan)
+
+Struktur `src/app/`: `_layout.tsx`, `dev.tsx`, `(auth)/login.tsx`,
+`(tabs)/index.tsx`, `(tabs)/profil.tsx`, `(tabs)/notifikasi.tsx`,
+`(tabs)/pengajuan/{index,baru,sukses,[id]}.tsx`.
+
+| Path | Rute Expo Router | Uji yang sama per Sprint 10 |
+|---|---|---|
+| `veridoc://` | `/` (tab index) | — |
+| `veridoc://dev` | `/dev` (layar uji API, guard `__DEV__`) | Layar uji tampil |
+| `veridoc://login` | `/login` | — |
+| `veridoc://pengajuan` | `/pengajuan` (tab) | Tab Pengajuan |
+| `veridoc://pengajuan/baru` | `/pengajuan/baru` | Form pengajuan |
+| `veridoc://pengajuan/sukses` | `/pengajuan/sukses` | — |
+| `veridoc://pengajuan/<id>` | `/pengajuan/[id]` (detail + timeline) | Detail pengajuan |
+| `veridoc://profil` | `/profil` | Tab Profil |
+| `veridoc://notifikasi` | `/notifikasi` | Tab Notifikasi |
+
+Contoh perintah uji (HP terhubung adb):
+
+```
+adb shell am start -a android.intent.action.VIEW -d "veridoc://dev"
+adb shell am start -a android.intent.action.VIEW -d "veridoc://pengajuan"
+```
+
+Menutup isu terbuka Sprint 10: deep link skema `veridoc://` baru bisa diuji
+pada development build (di Expo Go hanya `exp://…/--/<rute>` yang jalan).
+
+### 12.0.2c Rute `/dev` di development build
+
+`__DEV__` tetap `true` pada development build (build debug), jadi guard
+`__DEV__` rute `/dev` tetap lolos dan layar uji API + LogView tetap tersedia.
+Penting untuk Task 12.1: token push dapat dilihat dari LogView.
+
+## 12.0.3 Firebase / FCM V1 — ringkasan tanpa nilai rahasia (BELUM DIJALANKAN)
+
+Dibutuhkan agar push (Task 12.1B) terkirim ke perangkat Android:
+
+1. Buat project di [console.firebase.google.com](https://console.firebase.google.com) (free Spark cukup).
+2. Tambah **Android app** dengan package persis `com.codiceps.veridoc`, lalu
+   unduh `google-services.json` → taruh di `mobile/google-services.json`.
+   (File ini berisi identifier, bukan kunci rahasia, tapi tetap tidak perlu
+   di-commit; lihat §12.0.6.)
+3. Firebase Console → ⚙️ Project settings → **Service accounts** →
+   **Generate new private key** untuk admin SDK. File JSON kunci ini **rahasia**;
+   simpan di luar repo dan JANGAN pernah di-commit atau ditempel ke chat.
+4. Berikan ke backend: tempatkan file kunci service account di luar repo
+   (mis. `backend/keys/`, yang sudah di-gitignore), lalu arahkan via variabel
+   lingkungan backend (nama variabel mengikuti implementasi Task 12.1B).
+5. Firebase Cloud Messaging API **V1** harus aktif (Project settings →
+   Cloud Messaging API). Legacy server key tidak dipakai.
+6. Uji kirim: `adb shell`/curl ke endpoint push backend setelah Task 12.1B —
+   dicatat terpisah di sprint 12 task terkait.
+
+## 12.0.4 Catatan `.env` dan EAS
+
+`mobile/.env` **tidak ikut** ke cloud EAS (EAS hanya meng-upload repo, dan `.env`
+di-gitignore). Konsekuensi:
+
+- Profil `development` aman: Metro yang membaca `.env` dari laptop saat
+  `npx expo start --dev-client`, jadi `EXPO_PUBLIC_API_URL` tetap terisi.
+- Build `preview`/`production` (Sprint 13): bundle sudah ter-bake saat build,
+  Metro tidak ikut. `EXPO_PUBLIC_API_URL` harus disetel via **EAS env**
+  (`eas env:create` / `eas secret` — dijalankan pengguna, Sprint 13) atau ganti
+  backend ke URL HTTPS publik (cleartext `http://` juga tak diizinkan build
+  release). Dicatat sebagai prasyarat Sprint 13.
+
+## 12.0.5 Risiko & fallback build (dari rencana 12.0)
+
+- Antrean/kuota EAS free: tunggu antrean atau coba lagi di jam sepi.
+- Build gagal karena config: perbaiki `app.json`/`eas.json` lalu build ulang
+  (`eas build` lagi; log error di link build).
+- Fallback tanpa cloud: `eas build --profile development --platform android --local`
+  (butuh Java JDK + Android SDK di laptop).
+- Selama APK belum jadi: Expo Go tetap dipakai untuk debug JS biasa (tanpa push).
+
+## 12.0.6 Keamanan
+
+- Jangan commit `mobile/google-services.json` (identifier Firebase) bila Anda
+  ingin tetap konservatif — tambahkan ke `mobile/.gitignore` saat file ditaruh,
+  keputusan diserahkan kepada Anda.
+- Kunci service account FCM V1 (JSON private key) **rahasia**: luar repo,
+  jangan commit, jangan tempel ke chat.
+- `backend/uploads/` dan `backend/keys/` tetap dilarang di-commit.
+- Kredensial (kata sandi, token, ENCRYPTION_KEY, isi `.env`) tidak pernah
+  disimpan atau dicetak.
+
+## 12.0.7 Checklist Task 12.0
+
+| Butir | Status |
+|---|---|
+| Dependensi + plugin app.json + eas.json (agent) | Selesai (commit Task 12.0) |
+| Pemeriksaan statis agent: install --check, expo-doctor, tsc, lint, export | Selesai — semua exit 0 |
+| `eas init` + projectId masuk app.json | BELUM DIJALANKAN (pengguna) |
+| `google-services.json` ditaruh pengguna | BELUM DIJALANKAN (pengguna) |
+| `eas build --profile development --platform android` | BELUM DIJALANKAN (pengguna) |
+| Pasang APK + login pertama dari HP (§12.0.2a) | BELUM DIJALANKAN (pengguna) |
+| Uji deep link `veridoc://` (§12.0.2b) | BELUM DIJALANKAN (pengguna) |

@@ -96,6 +96,7 @@ exports.detail = async (req, res, next) => {
         jenis_surat: true,
         status: true,
         data_fields: true,
+        field_hashes: true,
         rejection_reason: true,
         pdf_path: true,
         created_at: true,
@@ -111,7 +112,47 @@ exports.detail = async (req, res, next) => {
       throw new AppError('Forbidden', 403);
     }
 
-    const { user_id, ...safeDoc } = document;
+    const { user_id, field_hashes, ...safeDoc } = document;
+
+    /*
+     * Bukti keamanan (Task 11.4) — dibangun dengan daftar eksplisit, HANYA
+     * untuk pemilik dokumen berstatus SELESAI; selain itu tidak ada (bukan
+     * error). Yang diikutkan HANYA: hash per field, root hash, nama algoritma,
+     * nama penandatangan (dari sertifikat yang benar-benar dipakai lewat
+     * relasi signature → certificate; bila lebih dari satu, yang TERBARU
+     * berdasarkan signed_at), dan waktu tanda tangan. TIDAK diikutkan:
+     * signature_value, public_key_pem, kunci (privat/terenkripsi/ENCRYPTION_KEY
+     * /salt/iv), path berkas kunci, path PDF server, qr_code_data, data audit.
+     */
+    let security = null;
+    if (document.status === 'SELESAI') {
+      const signature = await prisma.signature.findFirst({
+        where: { document_id: id },
+        orderBy: { signed_at: 'desc' },
+        select: {
+          root_hash: true,
+          signed_at: true,
+          certificate: { select: { common_name: true } },
+        },
+      });
+
+      const fieldHashes = Array.isArray(field_hashes) ? field_hashes : null;
+      if (fieldHashes && fieldHashes.length > 0 && signature) {
+        security = {
+          root_hash: signature.root_hash,
+          hash_algorithm: 'SHA-256',
+          signature_algorithm: 'RSA-SHA256',
+          signed_by: signature.certificate?.common_name ?? null,
+          signed_at: signature.signed_at,
+        };
+      }
+    }
+
+    const safeDocWithProof = {
+      ...safeDoc,
+      field_hashes: document.status === 'SELESAI' && Array.isArray(field_hashes) && field_hashes.length > 0 ? field_hashes : null,
+      security,
+    };
 
     const auditLogs = await prisma.auditLog.findMany({
       where: { entity_type: 'document', entity_id: id },
@@ -123,7 +164,7 @@ exports.detail = async (req, res, next) => {
       },
     });
 
-    return success(res, { document: safeDoc, timeline: auditLogs });
+    return success(res, { document: safeDocWithProof, timeline: auditLogs });
   } catch (err) {
     next(err);
   }

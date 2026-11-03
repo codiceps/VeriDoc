@@ -700,3 +700,17 @@ bersih-bersih ditelan di clearPdfCache, tidak menggagalkan logout.
 8. Batal di lembar bagikan → tanpa pesan error.
 9. Unduh dua kali → tidak menumpuk berkas (folder cache dibersihkan tiap
    unduhan); logout → cache PDF terhapus.
+
+## 11.3.6 Uji di perangkat nyata (dilakukan oleh pengguna) — Task 11.3 SELESAI
+
+Pengguna menguji di Expo Go: tombol "Simpan / Bagikan PDF" tampil pada
+pengajuan Selesai setelah `expo start -c` dan tutup paksa Expo Go; langkah uji
+yang dijalankan semuanya sesuai harapan. Checksum: hash server = hash berkas
+dari HP (identik); PDF terbuka utuh di laptop; kirim lalu langsung back
+(Drive/WhatsApp): berkas di tujuan utuh.
+
+Catatan: tombol sempat tidak tampil karena Expo Go memuat bundel lama
+(bukan bug kode); fix (A) dari diagnosis TIDAK diterapkan.
+
+**Dugaan "arraybuffer di React Native" kini TERBUKTI** (checksum sama).
+Status Task 11.3: **SELESAI.**

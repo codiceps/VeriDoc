@@ -831,3 +831,54 @@ OfflineBanner; tanpa dependensi baru.
 3. Salin + perluas hash masih bekerja; salin → "Tersalin".
 4. Dokumen tanpa bukti (bila ada): kartu tampil dengan teks tidak-tersedia,
    tidak bisa dibuka; non-SELESAI: kartu tidak tampil.
+
+## 11.4.8 Uji di perangkat nyata (dilakukan oleh pengguna) — revisi kartu + urutan 11.2
+
+**Kartu "Bukti Keamanan" baru:** langkah 1–6 panduan §11.4.7 sesuai harapan.
+Jam pada ringkasan kartu cocok dengan `signed_at` di DB setelah konversi UTC
+ke WIB. (laporan pengguna, tanpa output buatan)
+
+**Uji ulang urutan daftar (Task 11.2, §11.2.10):** urutan benar — terbaru di
+atas, termasuk setelah kirim pengajuan, pindah tab, tarik refresh, dan tutup
+paksa; tidak ada duplikat. Hasil ini sebelumnya dilaporkan pengguna tetapi
+BELUM tercatat di docs; kini dicatat. Perbaikan urutan (commit `e8519ca`)
+terkonfirmasi.
+
+## 11.4.9 Isu Terbuka (dicatat tanpa mengubah backend)
+
+**(a) 403 vs 404 pada detail dokumen.** Urutan pengecekan di
+`applicationController.detail`:
+```js
+if (!document) {
+  throw new AppError('Permohonan tidak ditemukan', 404);
+}
+
+if (document.user_id !== userId) {
+  throw new AppError('Forbidden', 403);
+}
+```
+Jadi: dokumen tidak ada → **404**; dokumen ada tetapi milik pengguna lain →
+**403**. Laporan Task 11.2 menulis 404 untuk lintas pengguna; uji nyata saat
+itu (dan ulasan kode) menghasilkan **403**. Rekomendasi: menyeragamkan kasus
+"milik orang lain" ke **404** agar keberadaan id dokumen tidak terbuka
+(enumeration). TIDAK diubah sekarang (keputusan pengguna); klien mobile sudah
+memetakan 403 dan 404 ke pesan yang sama, "Pengajuan tidak ditemukan."
+(`mapDetailError`).
+
+**(b) `pdf_path` masih ada di respons detail** (path berkas di server, field
+lama sebelum Task 11.4, kemungkinan dipakai web — `ApplicationDetail.jsx`
+menampilkan status terlampir dari pdf_path). Mobile tidak menampilkannya.
+Keputusan penghapusan/penyamaran ditunda.
+
+## 11.5 Ringkasan Status Sprint 11
+
+| Task | Commit | Hasil uji HP (dilakukan pengguna) | Isu terbuka tersisa |
+|---|---|---|---|
+| 11.1 Form pengajuan | `65832a9`, `a170707`, `b740973` | Lulus (§11.1.10, §11.1.14, §11.1.17) | multipart terbukti; tombol detail → 11.2 (selesai) |
+| 11.2 Daftar + timeline | `fd9800c`, `e8519ca` | Lulus (§11.2.9 bug urutan diperbaiki; uji ulang §11.4.8 benar) | 403/404 (a); pdf_path (b); tanpa paginasi |
+| 11.3 Simpan/Bagikan PDF | `5f82137`, `287b6fb` | Lulus (§11.3.6; checksum sama; arraybuffer terbukti) | bundel lama Expo Go (bukan bug) |
+| 11.4 Bukti keamanan | `febf4af` (backend), `bb32447`, `96f753d` | Lulus (§11.4.6, §11.4.8: data cocok DB, salin, hanya Selesai) | UX teratasi oleh kartu baru |
+
+**Belum terbukti via uji HP:** tidak ada — semua task 11.1–11.4 lulus.
+Tersisa administratif: centang DoD di `sprint/sprint_11.md` (dilakukan pada
+commit docs ini).

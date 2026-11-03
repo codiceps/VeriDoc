@@ -30,7 +30,7 @@
 
 ## Task 11.1: Form pengajuan surat
 
-- [ ] Selesai
+- [x] Selesai
 
 **Prompt:**
 
@@ -63,7 +63,7 @@ KRITERIA SELESAI
 
 ## Task 11.2: Daftar pengajuan + detail dengan timeline status
 
-- [ ] Selesai
+- [x] Selesai
 
 **Prompt:**
 
@@ -91,7 +91,7 @@ KRITERIA SELESAI
 
 ## Task 11.3: Unduh dan bagikan PDF
 
-- [ ] Selesai
+- [x] Selesai
 
 **Prompt:**
 
@@ -118,7 +118,7 @@ KRITERIA SELESAI
 
 ## Task 11.4: Bukti keamanan dokumen (root hash dan hash per field)
 
-- [ ] Selesai
+- [x] Selesai
 
 **Prompt:**
 
@@ -152,12 +152,16 @@ KRITERIA SELESAI
 
 ## Definition of Done Sprint 11
 
-- [ ] Pengajuan dari mobile tampil di dashboard BAAK web
-- [ ] Daftar dan timeline status akurat, akses lintas pengguna ditolak
-- [ ] PDF terunduh identik dengan versi web (checksum sama)
-- [ ] Bukti keamanan tampil dan cocok dengan DB
-- [ ] `docs/sprint_11_verification.md` berisi bukti mentah
-- [ ] Semua task ter-commit
+- [x] Pengajuan dari mobile tampil di dashboard BAAK web
+- [x] Daftar dan timeline status akurat, akses lintas pengguna ditolak (uji HP: 403; isu 403/404 di docs §11.4.9)
+- [x] PDF terunduh identik dengan versi web (checksum sama)
+- [x] Bukti keamanan tampil dan cocok dengan DB
+- [x] `docs/sprint_11_verification.md` berisi bukti mentah
+- [x] Semua task ter-commit
+
+Status akhir: SEMUA TASK SELESAI, lulus uji HP oleh pemilik proyek
+(lihat docs/sprint_11_verification.md §11.5 untuk tabel ringkasan dan isu
+terbuka yang tidak mengubah backend).
 
 ## Catatan
 

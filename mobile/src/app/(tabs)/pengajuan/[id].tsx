@@ -1,3 +1,4 @@
+import * as ExpoClipboard from 'expo-clipboard';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -35,6 +36,16 @@ import {
   statusMeta,
   type TimelineEntry,
 } from '@/utils/documentStatus';
+import {
+  SECURITY_EXPLANATION,
+  fieldLabel,
+  securityVisibility,
+  sortedFieldHashes,
+  summaryRows,
+  truncateHash,
+  type FieldHash,
+  type SecurityProof,
+} from '@/utils/securityProof';
 import { mapApiError } from '@/utils/apiError';
 
 /**
@@ -54,6 +65,9 @@ export default function DocumentDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [savingPdf, setSavingPdf] = useState(false);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+  const [proofOpen, setProofOpen] = useState(false); // bagian bukti: default tertutup
+  const [expandedHash, setExpandedHash] = useState<string | null>(null); // key hash terluas
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const mountedRef = useRef(true);
   const requestSeqRef = useRef(0);
@@ -114,6 +128,14 @@ export default function DocumentDetailScreen() {
     void load('refresh');
   }, [load]);
 
+  /** Salin nilai hash ke clipboard; tampilkan "Tersalin" sesaat. */
+  const copyValue = useCallback(async (key: string, value: string) => {
+    await ExpoClipboard.setStringAsync(value);
+    if (mountedRef.current) {
+      setCopiedKey(key);
+    }
+  }, []);
+
   /** Simpan PDF ke cache privat lalu buka lembar bagikan sistem. */
   const handleSavePdf = useCallback(async () => {
     if (!document || saveInFlightRef.current) return; // cegah double tap
@@ -168,6 +190,14 @@ export default function DocumentDetailScreen() {
   const schemaFields = FORM_FIELDS[jenis] ?? [];
   const rej = rejectionInfo(document, timeline);
   const stages = buildTimeline(document, timeline);
+
+  // Bukti keamanan (Task 11.4): nilai PERSIS dari backend, tanpa hitung ulang.
+  const proof: SecurityProof | null = (document.security as SecurityProof | null | undefined) ?? null;
+  const fieldHashList: FieldHash[] = (document.field_hashes as FieldHash[] | null | undefined) ?? [];
+  const proofVis = securityVisibility(document.status, proof, fieldHashList);
+  const sortedHashes = sortedFieldHashes(fieldHashList);
+  const summary = proof ? summaryRows(proof, formatDateTimeIndo) : [];
+
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -224,6 +254,72 @@ export default function DocumentDetailScreen() {
             </View>
           );
         })()}
+
+        {/* ── Bukti keamanan (Task 11.4) — hanya SELESAI, default tertutup ── */}
+        {proofVis === 'unavailable' ? (
+          <Text style={styles.proofUnavailable}>Data bukti keamanan tidak tersedia untuk dokumen ini.</Text>
+        ) : proofVis === 'visible' && proof ? (
+          <View style={styles.proofCard}>
+            <Pressable
+              testID="toggle-bukti-keamanan"
+              onPress={() => setProofOpen((open) => !open)}
+              style={({ pressed }) => [styles.proofHeader, pressed && styles.pressed]}>
+              <Text style={styles.proofTitle}>Bukti Keamanan</Text>
+              <Text style={styles.proofChevron}>{proofOpen ? 'Sembunyikan ▲' : 'Tampilkan ▼'}</Text>
+            </Pressable>
+            {proofOpen ? (
+              <View>
+                <Text style={styles.proofExplanation}>{SECURITY_EXPLANATION}</Text>
+                {summary.map((row) => (
+                  <View key={row.label} style={styles.reviewRow}>
+                    <Text style={styles.reviewLabel}>{row.label}</Text>
+                    <Text style={styles.reviewValue}>{row.value}</Text>
+                  </View>
+                ))}
+                <View style={styles.proofHashRow}>
+                  <View style={styles.flex}>
+                    <Text style={styles.proofHashLabel}>Root Hash</Text>
+                    <Text selectable style={styles.proofHashValue}>
+                      {expandedHash === 'root' ? proof.root_hash : truncateHash(proof.root_hash)}
+                    </Text>
+                  </View>
+                  <Pressable hitSlop={8} onPress={() => setExpandedHash(expandedHash === 'root' ? null : 'root')}>
+                    <Text style={styles.proofAction}>{expandedHash === 'root' ? 'Sembunyikan' : 'Perluas'}</Text>
+                  </Pressable>
+                  <Pressable
+                    hitSlop={8}
+                    testID="salin-root"
+                    onPress={() => void copyValue('root-copy', proof.root_hash)}>
+                    <Text style={styles.proofAction}>{copiedKey === 'root-copy' ? 'Tersalin' : 'Salin'}</Text>
+                  </Pressable>
+                </View>
+                <Text style={styles.proofSectionLabel}>Hash Per Field</Text>
+                {sortedHashes.map((item) => {
+                  const key = `field-${item.fieldName}`;
+                  return (
+                    <View key={key} style={styles.proofHashRow}>
+                      <View style={styles.flex}>
+                        <Text style={styles.proofHashLabel}>{fieldLabel(item.fieldName)}</Text>
+                        <Text selectable style={styles.proofHashValue}>
+                          {expandedHash === key ? item.hash : truncateHash(item.hash)}
+                        </Text>
+                      </View>
+                      <Pressable hitSlop={8} onPress={() => setExpandedHash(expandedHash === key ? null : key)}>
+                        <Text style={styles.proofAction}>{expandedHash === key ? 'Sembunyikan' : 'Perluas'}</Text>
+                      </Pressable>
+                      <Pressable
+                        hitSlop={8}
+                        testID={`salin-${item.fieldName}`}
+                        onPress={() => void copyValue(`copy-${item.fieldName}`, item.hash)}>
+                        <Text style={styles.proofAction}>{copiedKey === `copy-${item.fieldName}` ? 'Tersalin' : 'Salin'}</Text>
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Ringkasan isian */}
         <Text style={styles.sectionTitle}>Ringkasan Isian</Text>
@@ -352,6 +448,7 @@ function mapDetailError(err: unknown): string {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
   detailHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -437,5 +534,30 @@ const styles = StyleSheet.create({
   pdfHint: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xs },
   pdfError: { fontSize: 12, color: colors.danger, marginTop: spacing.xs },
   pdfHiddenNote: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xl },
+  proofUnavailable: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xl },
+  proofCard: {
+    marginTop: spacing.xl,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+  },
+  proofHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  proofTitle: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
+  proofChevron: { fontSize: 12, fontWeight: '600', color: colors.primary },
+  proofExplanation: { fontSize: 12, color: colors.text.secondary, marginTop: spacing.md, lineHeight: 17 },
+  proofSectionLabel: { fontSize: 12, fontWeight: '700', color: colors.text.subtle, marginTop: spacing.lg, marginBottom: spacing.xs },
+  proofHashRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  proofHashLabel: { fontSize: 12, fontWeight: '600', color: colors.text.secondary },
+  proofHashValue: { fontSize: 11, fontFamily: undefined, color: colors.text.primary, marginTop: 2 },
+  proofAction: { fontSize: 12, fontWeight: '700', color: colors.primary },
   pressed: { opacity: 0.85 },
 });

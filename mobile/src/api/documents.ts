@@ -3,6 +3,7 @@
  */
 import { client } from '@/api/client';
 import { sortDocumentsNewestFirst, type TimelineEntry } from '@/utils/documentStatus';
+import type { FieldHash, SecurityProof } from '@/utils/securityProof';
 
 export type UploadedFileMeta = {
   originalName: string;
@@ -23,6 +24,9 @@ export type DocumentSummary = {
 
 export type DocumentDetail = DocumentSummary & {
   pdf_path: string | null;
+  /** Task 11.4: hanya ada (non-null) untuk pemilik dengan status SELESAI. */
+  field_hashes: FieldHash[] | null;
+  security: SecurityProof | null;
 };
 
 /** GET /applications — daftar pengajuan milik pengguna (urut terbaru). */

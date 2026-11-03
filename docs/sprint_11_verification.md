@@ -791,3 +791,12 @@ klien tidak menghitung/memverifikasi. Hash tidak dicetak ke log. Data null →
 7. Akses lintas pengguna: buka `/pengajuan/<id milik mahasiswa2>` dari akun
    mahasiswa@test.com → "Pengajuan tidak ditemukan." (403/404 dipetakan sama).
 8. Backend tetap kompatibel web: halaman detail/daftar mahasiswa web normal.
+
+## 11.4.6 Uji di perangkat nyata (dilakukan oleh pengguna) — Task 11.4 SELESAI
+
+Pengguna menguji di Expo Go: fitur berjalan sesuai harapan (data cocok dengan
+DB, salin hash berfungsi, tampil hanya untuk status Selesai).
+Temuan UX: bagian "Bukti Keamanan" sulit ditemukan karena dilipat bawaan dan
+diletakkan di bagian paling bawah layar detail. Perbaikan visibilitas ada di
+commit berikutnya (kartu ikon perisai tepat di bawah tombol Simpan / Bagikan
+PDF). Status Task 11.4: **SELESAI.**

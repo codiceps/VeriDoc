@@ -621,3 +621,82 @@ Perbaikan menunggu uji ulang oleh pengguna (panduan singkat §11.2.10).
    baru muncul PALING ATAS tanpa tutup paksa.
 3. Pindah tab → kembali: urutan tetap benar.
 4. Tarik-untuk-refresh: urutan tetap, tanpa duplikat kartu.
+
+## 11.3 Task 11.3 — Simpan / Bagikan PDF (mobile)
+
+### 11.3.1 Endpoint & bukti GET read-only
+
+`GET /api/applications/:id/download` (authenticate + authorize('mahasiswa'));
+404 tidak ada / 403 bukan pemilik / 400 status ≠ SELESAI ("belum tersedia") /
+400 pdf_path kosong ("sedang diproses"); `res.download` streaming.
+Bukti curl (token disamarkan, PDF tidak disimpan di repo): HTTP 200;
+Content-Type: application/pdf; Content-Disposition: attachment;
+filename="dokumen-<id>.pdf"; ukuran 28.013 byte; 4 byte awal "%PDF";
+SHA-256 unduhan = SHA-256 berkas di container
+(c3e6dc2a69a22b3ef1610760b9bef26efb6482d9aab6d0e6d03c9f109c56a4a0).
+Web mengunduh lewat axios blob (`responseType: 'blob'`).
+
+### 11.3.2 Keputusan (disetujui)
+
+- **Opsi (a):** unduh lewat axios `responseType: 'arraybuffer'` → interceptor
+  401 refresh+retry client.ts tetap berlaku → byte ditulis ke cache privat
+  `Paths.cache/veridoc-pdf/` (expo-file-system 58.0.13 API baru: File, Paths,
+  write(Uint8Array)). PDF tipikal < 1 MB → arraybuffer di memori aman.
+  **client.ts TIDAK diubah.** Fallback opsi (b) (expo-file-system + token
+  segar) TIDAK diimplementasikan — dipakai hanya bila opsi (a) gagal di uji HP
+  (arraybuffer di RN = BELUM TERBUKTI sampai checksum di HP sama dengan server).
+- **expo-sharing ~58.0.21** dipasang `npx expo install` (tercatat di
+  app.json plugins). Satu tombol "Simpan / Bagikan PDF" → unduh → lembar
+  bagikan sistem (mimeType application/pdf); batal = bukan error. Tanpa
+  tombol Buka, tanpa File.preview.
+- Pemetaan error DARI KODE STATUS SAJA (tanpa parse body arraybuffer):
+  null/offline → "Tidak ada koneksi internet."; 400 → "PDF belum tersedia.";
+  403/404 → "PDF tidak tersedia."; 5xx → "Server sedang bermasalah...";
+  401 setelah refresh gagal → session-expired yang sudah ada.
+- Nama berkas aman `surat-<jenis>-<8charid>.pdf` (tanpa input pengguna);
+  bersih-bersih: hapus folder cache sebelum unduhan baru, saat layar ditutup
+  (hanya bila tidak ada unduhan/lembar bagikan berjalan), dan saat
+  logout/session-expired.
+- Double tap dicegah (guard + disabled); AbortController dibatalkan saat
+  unmount; tanpa setState setelah unmount; token tidak pernah di query
+  string/log; pdf_path tidak ditampilkan.
+
+### 11.3.3 Diff AuthContext TERPISAH (disetujui, minimal)
+
+`resetToGuest()` ditambah SATU pemanggilan `clearPdfCache()` (+import):
+resetToGuest dipakai logout DAN penanganan session-expired. Kegagalan
+bersih-bersih ditelan di clearPdfCache, tidak menggagalkan logout.
+
+### 11.3.4 Bukti headless & otomatis
+
+- `test_pdf.cjs`: 24 lulus, 0 gagal — nama berkas aman (3 kasus + karakter
+  berbahaya), magic %PDF (valid/pendek/kosong/null/bukan-PDF/firstBytes),
+  pemetaan kode status (null,400,401,403,404,418,500,503), aturan tombol
+  (3 status non-SELESAI hidden; SELESAI+path active; SELESAI tanpa/kosong
+  path unavailable).
+- `npx tsc --noEmit` 0; `npx expo lint` 0/0; `npx expo export --platform
+  android` 0; cek Mandarin 4 file: bersih.
+
+### 11.3.5 Panduan uji HP (BELUM DIJALANKAN — dilakukan oleh pengguna)
+
+1. Detail PENDING_VERIFIKASI/PENDING_TTD/DITOLAK: tanpa tombol; teks redup
+   "PDF tersedia setelah ditandatangani Kaprodi."
+2. Detail SELESAI: tombol aktif + teks bantu "Pilih 'Simpan' atau aplikasi
+   tujuan di lembar yang muncul."
+3. Ketuk tombol → indikator di tombol → lembar bagikan sistem muncul dengan
+   PDF; pilih simpan ke Files/Drive/kirim email; berkas bisa dibuka.
+4. **Checksum:** (a) ambil pdf_path dari DB:
+   `docker exec sivaliddoc-db psql -U postgres -d sivaliddoc -t -A -c "SELECT pdf_path FROM documents WHERE id='<ID>';"`
+   lalu `docker exec sivaliddoc-backend sha256sum <pdf_path>`; (b) kirim PDF
+   dari HP ke laptop sebagai DOKUMEN (bukan foto) via email/Drive; (c) di
+   Windows: `certutil -hashfile <file> SHA256`; (d) bandingkan dengan (a) dan
+   dengan unduhan web — harus identik.
+5. Offline saat ketuk tombol → "Tidak ada koneksi internet."
+6. Jaringan putus di tengah unduhan → pesan error, tanpa berkas parsial
+   terpakai (unduhan berikutnya membersihkan cache).
+7. Access token kedaluwarsa: di /dev (mode dev) ikuti cara pembersihan token
+   memori yang tersedia, lalu ketuk tombol → harus tetap sukses lewat
+   refresh otomatis (tanpa login ulang).
+8. Batal di lembar bagikan → tanpa pesan error.
+9. Unduh dua kali → tidak menumpuk berkas (folder cache dibersihkan tiap
+   unduhan); logout → cache PDF terhapus.

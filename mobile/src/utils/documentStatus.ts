@@ -1,0 +1,209 @@
+/**
+ * Logika murni status & timeline dokumen (Task 11.2).
+ * Tanpa import React Native agar bisa diuji headless via Node.
+ *
+ * Field yang DITERIMA dari backend (tidak semuanya dipakai):
+ * - document: id, jenis_surat, status, data_fields (JSON, berisi uploaded_files
+ *   dengan originalName/path/mimetype/size), field_hashes, rejection_reason,
+ *   pdf_path (path server, JANGAN ditampilkan), created_at, updated_at.
+ * - timeline: { action, details (JSON), timestamp } dari AuditLog.
+ *   TIDAK dipakai/ditampilkan: aktor (actor_id), ip_address, path file server,
+ *   isi details lain (previous_status/new_status/jenis_surat/root hash).
+ * Yang DITAMPILKAN: aksi (tahap), waktu, dan alasan penolakan.
+ */
+
+// ── Peta status (SATU tempat; label final dari persetujuan rencana) ─────────
+
+export type StatusTone = 'wait' | 'process' | 'done' | 'error' | 'unknown';
+
+export type StatusMeta = { label: string; tone: StatusTone };
+
+export const DOCUMENT_STATUS_META: Record<string, StatusMeta> = {
+  PENDING_VERIFIKASI: { label: 'Menunggu verifikasi', tone: 'wait' },
+  PENDING_TTD: { label: 'Menunggu tanda tangan', tone: 'process' },
+  SELESAI: { label: 'Selesai', tone: 'done' },
+  DITOLAK: { label: 'Ditolak', tone: 'error' },
+};
+
+/** Status tidak dikenal ditampilkan apa adanya (tone abu-abu). */
+export function statusMeta(status: string | null | undefined): StatusMeta {
+  if (!status) {
+    return { label: '-', tone: 'unknown' };
+  }
+  return DOCUMENT_STATUS_META[status] ?? { label: status, tone: 'unknown' };
+}
+
+// ── Format tanggal manual (tanpa Intl; zona waktu perangkat) ────────────────
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : String(n);
+}
+
+/** "14 Okt 2026" (zona waktu perangkat). */
+export function formatDateIndo(iso: string | null | undefined): string {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** "14 Okt 2026, 09:05" (zona waktu perangkat). */
+export function formatDateTimeIndo(iso: string | null | undefined): string {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+// ── Timeline ─────────────────────────────────────────────────────────────────
+
+export type TimelineStageState = 'done' | 'current' | 'pending' | 'error';
+
+export type TimelineStage = {
+  key: 'diajukan' | 'verifikasi' | 'ttd' | 'selesai';
+  title: string;
+  /** Keterangan singkat: waktu kejadian, atau status berjalan. */
+  note: string | null;
+  state: TimelineStageState;
+};
+
+export type DocumentLike = {
+  status: string;
+  created_at: string;
+  updated_at?: string;
+  rejection_reason?: string | null;
+};
+
+export type TimelineEntry = {
+  action: string;
+  timestamp: string;
+  details?: { reason?: unknown } | null;
+};
+
+/** Aksi penolakan terakhir dari audit log; null bila tidak ada. */
+function findRejection(log: TimelineEntry[]): { action: string; timestamp: string; reason: string | null } | null {
+  for (let i = log.length - 1; i >= 0; i--) {
+    const entry = log[i];
+    if (entry.action === 'VERIFY_REJECT' || entry.action === 'SIGN_REJECT') {
+      const raw = entry.details?.reason;
+      return {
+        action: entry.action,
+        timestamp: entry.timestamp,
+        reason: typeof raw === 'string' && raw.trim().length > 0 ? raw : null,
+      };
+    }
+  }
+  return null;
+}
+
+export type RejectionInfo = {
+  /** Tahap tempat penolakan terjadi; null bila dokumen tidak ditolak. */
+  stage: 'verifikasi' | 'ttd' | null;
+  /** Sumber penentuan tahap; 'fallback' berarti log tidak berisi aksi reject. */
+  source: 'VERIFY_REJECT' | 'SIGN_REJECT' | 'fallback' | null;
+  time: string | null;
+  reason: string | null;
+};
+
+/**
+ * Informasi penolakan. Fallback (aksi reject tidak ada di log): tahap
+ * verifikasi (status sebelumnya PENDING_VERIFIKASI) — dicatat di Isu Terbuka.
+ */
+export function rejectionInfo(doc: DocumentLike, log: TimelineEntry[]): RejectionInfo {
+  if (doc.status !== 'DITOLAK') {
+    return { stage: null, source: null, time: null, reason: null };
+  }
+  const rej = findRejection(log);
+  if (rej) {
+    return {
+      stage: rej.action === 'SIGN_REJECT' ? 'ttd' : 'verifikasi',
+      source: rej.action as RejectionInfo['source'],
+      time: rej.timestamp,
+      reason: rej.reason ?? doc.rejection_reason ?? null,
+    };
+  }
+  return {
+    stage: 'verifikasi',
+    source: 'fallback',
+    time: doc.updated_at ?? null,
+    reason: doc.rejection_reason ?? null,
+  };
+}
+
+/** Waktu dari entri log pertama dengan action tertentu. */
+function logTime(log: TimelineEntry[], action: string): string | null {
+  const entry = log.find((e) => e.action === action);
+  return entry?.timestamp ?? null;
+}
+
+/**
+ * Susun 4 tahap timeline dari dokumen + audit log:
+ * Diajukan → Diverifikasi BAAK → Ditandatangani Kaprodi → Selesai.
+ * - done: tahap tercapai (note = waktu nyata).
+ * - current: tahap yang sedang berjalan (sesuai status dokumen).
+ * - pending: belum tercapai (redup).
+ * - error: tahap tempat penolakan terjadi (dari aksi log; fallback ke tahap
+ *   sesuai status sebelumnya).
+ * Tahap 4 (Selesai) memakai waktu SIGN_APPROVE yang sama; fallback updated_at.
+ */
+export function buildTimeline(doc: DocumentLike, log: TimelineEntry[]): TimelineStage[] {
+  const rej = rejectionInfo(doc, log);
+  const submitTime = logTime(log, 'SUBMIT') ?? doc.created_at;
+  const verifyTime = logTime(log, 'VERIFY_FORWARD');
+  const signTime = logTime(log, 'SIGN_APPROVE');
+
+  const diajukan: TimelineStage = {
+    key: 'diajukan',
+    title: 'Diajukan',
+    note: formatDateTimeIndo(submitTime),
+    state: 'done',
+  };
+
+  let verifikasi: TimelineStage;
+  if (rej.stage === 'verifikasi') {
+    verifikasi = { key: 'verifikasi', title: 'Diverifikasi BAAK', note: formatDateTimeIndo(rej.time), state: 'error' };
+  } else if (verifyTime) {
+    verifikasi = { key: 'verifikasi', title: 'Diverifikasi BAAK', note: formatDateTimeIndo(verifyTime), state: 'done' };
+  } else if (doc.status === 'PENDING_VERIFIKASI') {
+    verifikasi = { key: 'verifikasi', title: 'Diverifikasi BAAK', note: 'Sedang diproses oleh BAAK', state: 'current' };
+  } else if (doc.status === 'SELESAI' || doc.status === 'PENDING_TTD') {
+    // Log tidak lengkap tapi status sudah melewati verifikasi: tandai done
+    // dengan waktu updated_at.
+    verifikasi = { key: 'verifikasi', title: 'Diverifikasi BAAK', note: formatDateTimeIndo(doc.updated_at ?? null), state: 'done' };
+  } else {
+    verifikasi = { key: 'verifikasi', title: 'Diverifikasi BAAK', note: null, state: 'pending' };
+  }
+
+  let ttd: TimelineStage;
+  if (rej.stage === 'ttd') {
+    ttd = { key: 'ttd', title: 'Ditandatangani Kaprodi', note: formatDateTimeIndo(rej.time), state: 'error' };
+  } else if (rej.stage === 'verifikasi') {
+    ttd = { key: 'ttd', title: 'Ditandatangani Kaprodi', note: null, state: 'pending' };
+  } else if (signTime) {
+    ttd = { key: 'ttd', title: 'Ditandatangani Kaprodi', note: formatDateTimeIndo(signTime), state: 'done' };
+  } else if (doc.status === 'PENDING_TTD') {
+    ttd = { key: 'ttd', title: 'Ditandatangani Kaprodi', note: 'Menunggu tanda tangan digital Kaprodi', state: 'current' };
+  } else if (doc.status === 'SELESAI') {
+    // Log tidak lengkap tapi dokumen sudah SELESAI: tandai done dengan waktu
+    // updated_at (tanpa log tanda tangan yang bisa dipercaya).
+    ttd = { key: 'ttd', title: 'Ditandatangani Kaprodi', note: formatDateTimeIndo(doc.updated_at ?? null), state: 'done' };
+  } else {
+    ttd = { key: 'ttd', title: 'Ditandatangani Kaprodi', note: null, state: 'pending' };
+  }
+
+  let selesai: TimelineStage;
+  if (doc.status === 'SELESAI') {
+    selesai = {
+      key: 'selesai',
+      title: 'Selesai',
+      note: formatDateTimeIndo(signTime ?? doc.updated_at ?? null),
+      state: 'done',
+    };
+  } else {
+    selesai = { key: 'selesai', title: 'Selesai', note: null, state: 'pending' };
+  }
+
+  return [diajukan, verifikasi, ttd, selesai];
+}

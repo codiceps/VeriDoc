@@ -453,3 +453,123 @@ buatan.
 Implementasi + revisi selesai, uji HP lulus oleh pemilik proyek
 (§11.1.10, §11.1.14, §11.1.17). Commit utama: `65832a9`, `a170707`,
 `b740973`, plus commit docs (`6d2b604`, `0e42b36`).
+
+## 11.2 Task 11.2 — Daftar Pengajuan + Detail dengan Timeline
+
+### 11.2.1 Endpoint & otorisasi (temuan, read-only)
+
+- Daftar: `GET /api/applications` (authenticate + authorize('mahasiswa'));
+  respons `{ documents: [...] }`; item: id, jenis_surat, status, data_fields
+  (JSON, berisi uploaded_files[originalName/path/mimetype/size]),
+  rejection_reason, created_at, updated_at. Urut created_at desc.
+  TANPA paginasi/filter (param ?page=&limit= diabaikan — dibuktikan curl).
+- Detail: `GET /api/applications/:id` → `{ document (+= pdf_path), timeline }`.
+- Kepemilikan: list difilter `user_id` dari JWT; detail 404 bila bukan milik
+  (`applicationController.detail`). Web juga memakai endpoint yang sama.
+- Respons nyata (GET read-only, token disamarkan): daftar berisi 4 dokumen
+  milik mahasiswa@test.com (2 PENDING_VERIFIKASI, 1 SELESAI, 1 lain);
+  detail SELESAI berisi timeline SUBMIT → VERIFY_FORWARD → SIGN_APPROVE
+  dengan timestamp UTC ISO.
+- Unduh lampiran: endpoint `GET /api/applications/:id/files/:filename` ADA
+  (otorisasi pemilik/BAAK/Kaprodi) — TIDAK diimplementasikan di task ini
+  (PDF Task 11.3); detail hanya menampilkan nama + ukuran.
+
+### 11.2.2 Tabel status final (enum StatusDokumen Prisma)
+
+| Status | Arti | Label mobile | Lencana |
+|---|---|---|---|
+| PENDING_VERIFIKASI | Menunggu verifikasi BAAK | Menunggu verifikasi | amber |
+| PENDING_TTD | Diteruskan BAAK, menunggu TTD Kaprodi | Menunggu tanda tangan | biru |
+| SELESAI | Ditandatangani Kaprodi, PDF siap | Selesai | hijau |
+| DITOLAK | Ditolak BAAK atau Kaprodi | Ditolak | merah |
+| (tidak dikenal) | — | tampil apa adanya | abu-abu (Isu Terbuka) |
+
+Tidak ada status revisi. Penolakan menyimpan alasan di `rejection_reason`
+(BAAK: VERIFY_REJECT dari PENDING_VERIFIKASI; Kaprodi: SIGN_REJECT dari
+PENDING_TTD).
+
+### 11.2.3 Timeline: sumber data & field
+
+Sumber: array `timeline` dari endpoint detail (AuditLog: action, details,
+timestamp). Yang DIPAKAI: action (SUBMIT, VERIFY_FORWARD, SIGN_APPROVE,
+VERIFY_REJECT, SIGN_REJECT), timestamp, details.reason (penolakan).
+Yang DITERIMA TAPI TIDAK ditampilkan/dicetak: details lain (jenis_surat,
+previous_status, new_status), aktor, ip_address, pdf_path, path file lampiran
+di server, field_hashes. Tahap DITOLAK ditentukan dari aksi log
+(VERIFY_REJECT → tahap 2 merah; SIGN_REJECT → tahap 2 done + tahap 3 merah);
+fallback bila aksi tidak ada di log: tahap verifikasi (Isu Terbuka).
+Tahap 4 (Selesai) memakai waktu SIGN_APPROVE yang sama.
+
+### 11.2.4 Rute, deep link, dan stack "Lihat detail"
+
+- `/pengajuan` = daftar; `/pengajuan/[id]` = detail; guard auth tetap dari
+  root stack (satu child `(tabs)`), tanpa perubahan redirectTo.
+- Tombol "Lihat detail" di layar sukses memakai `router.replace`:
+  stack `[..., /pengajuan, /pengajuan/baru, /pengajuan/sukses]` menjadi
+  `[..., /pengajuan, /pengajuan/<id>]` — back dari detail mendarat di daftar.
+- Back biasa dari daftar → detail (push) kembali ke daftar.
+
+### 11.2.5 Muat ulang saat fokus (tanpa polling)
+
+`useFocusEffect`: pemuatan pertama = LoadingView penuh; fokus berikutnya =
+diam-diam (daftar lama dipertahankan; gagal → pesan singkat, bukan ErrorView
+penuh). Respons terlambat/unmount diabaikan (requestSeq + mountedRef).
+Pull-to-refresh tetap tersedia.
+
+### 11.2.6 Bukti headless (mentah)
+
+`node .expo/headless2/test_doc_status.cjs` — 34 lulus, 0 gagal:
+peta status (4 enum + tidak dikenal + null); format tanggal manual tanpa Intl
+(dasar, jam:menit, ISO invalid, null, lintas tengah malam: 2026-10-18T17:30Z →
+"19 Okt 2026" pada perangkat UTC+7); timeline SELESAI (4 tahap done, tahap 4 =
+waktu SIGN_APPROVE), PENDING_VERIFIKASI (tahap 2 current), PENDING_TTD (tahap 3
+current), VERIFY_REJECT (tahap 2 error, alasan+dari log), SIGN_REJECT (tahap 2
+done, tahap 3 error), fallback tanpa aksi reject (tahap 2 error, alasan dari
+rejection_reason), SELESAI tanpa log (updated_at), status tidak dikenal (tidak
+crash).
+
+Bukti otomatis: `npx tsc --noEmit` exit 0; `npx expo lint` exit 0 (0 error,
+0 warning); `npx expo export --platform android` exit 0; cek Mandarin pada 5
+file: bersih. Tanpa perubahan backend/Docker/client.ts/AuthContext/guard/
+OfflineBanner; tanpa dependensi baru; hanya GET read-only (login akun uji,
+tanpa logout, tanpa perubahan data).
+
+### 11.2.7 Isu Terbuka Task 11.2
+
+1. Status tidak dikenal tampil apa adanya dengan lencana abu-abu (belum pernah
+   terjadi; enum tertutup di Prisma).
+2. Fallback penolakan (aksi VERIFY_REJECT/SIGN_REJECT tidak ada di log)
+   memakai tahap verifikasi + waktu updated_at; belum terjadi pada data uji.
+3. Daftar memuat semua dokumen (endpoint tanpa paginasi); bila jumlah besar,
+   paginasi perlu ditambah di backend (di luar scope).
+
+### 11.2.8 Panduan uji HP (BELUM DIJALANKAN — dilakukan oleh pengguna, Expo Go)
+
+1. Buka tab Pengajuan: daftar dokumen milik akun (jenis, tanggal Indonesia,
+   lencana status), tombol "Buat pengajuan baru" di bawah.
+   *Diharapkan:* LoadingView penuh hanya saat pertama; fokus ulang diam-diam.
+2. Tarik-untuk-refresh: spinner kecil, daftar tetap.
+3. Matikan koneksi → tarik refresh → pesan singkat amber, daftar lama tetap;
+   nyalakan koneksi → fokus ulang → pesan hilang, data segar.
+4. Ketuk kartu SELESAI: detail berisi ringkasan isian, lampiran (nama+ukuran,
+   tanpa tombol unduh), lencana, timeline 4 tahap semua hijau dengan waktu.
+5. Ketuk kartu PENDING_VERIFIKASI: tahap 1 hijau, tahap 2 biru "Sedang
+   diproses oleh BAAK", tahap 3–4 redup.
+6. Buat pengajuan baru dari HP sampai sukses → ketuk "Lihat detail" → detail
+   terbuka; tekan back → mendarat di DAFTAR (bukan form/sukses).
+7. Detail pengajuan yang ditolak (bila ada; buat via web BAAK/Kaprodi):
+   kotak merah alasan; tahap sesuai aksi penolakan merah; tahap setelahnya
+   redup.
+8. Deep link: buka `exp://.../-/pengajuan/<id>` saat sudah login → detail;
+   saat belum login → dialihkan ke login.
+9. Akses lintas pengguna (oleh pengguna, tanpa kata sandi di docs):
+   a. Dengan mahasiswa2, buat SATU pengajuan lewat web.
+   b. Ambil id-nya: `docker exec sivaliddoc-db psql -U postgres -d sivaliddoc
+      -t -A -c "SELECT id FROM documents ORDER BY created_at DESC LIMIT 1;"`
+      (sesuaikan WHERE bila perlu) — atau id terlihat di URL web BAAK.
+   c. Login sebagai mahasiswa@test.com di HP (Expo Go), ambil access token
+      dari LogView /dev, lalu:
+      `curl -s -o /dev/null -w "%{http_code}\n" http://<HOST>:3001/api/applications/<ID_MILIK_MHS2> -H "Authorization: Bearer <TOKEN_MHS1>"`
+   d. *Diharapkan:* HTTP 404 (bukan 200); di aplikasi, buka `/pengajuan/<id>`
+      tersebut menampilkan "Pengajuan tidak ditemukan."
+10. Daftar cocok dengan dashboard BAAK web (jumlah, status, urutan).

@@ -1,38 +1,203 @@
-import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { listMyDocuments, type DocumentSummary } from '@/api/documents';
 import { EmptyView } from '@/components/EmptyView';
-import { colors, radius, spacing } from '@/constants/theme';
+import { ErrorView } from '@/components/ErrorView';
+import { LoadingView } from '@/components/LoadingView';
+import { JENIS_SURAT_LABELS } from '@/constants/applicationForm';
+import { colors, radius, spacing, typography } from '@/constants/theme';
+import { formatDateIndo, statusMeta } from '@/utils/documentStatus';
+import { mapApiError, isNetworkError } from '@/utils/apiError';
 
 /**
- * Landing tab Pengajuan (Task 11.1): masih kosong, menjadi daftar pengajuan
- * di Task 11.2. Tombol menuju form pengajuan di /pengajuan/baru.
+ * Daftar pengajuan milik mahasiswa (Task 11.2).
+ * Dimuat ulang saat layar fokus (diam-diam bila daftar sudah ada), tanpa
+ * polling. Respons lambat/terlambat diabaikan (requestSeq + mountedRef).
  */
-export default function PengajuanLandingScreen() {
-  const router = useRouter();
+export default function PengajuanListScreen() {
+  const [documents, setDocuments] = useState<DocumentSummary[] | null>(null);
+  const [loading, setLoading] = useState(true); // pemuatan pertama
+  const [refreshing, setRefreshing] = useState(false); // tarik-untuk-refresh
+  const [error, setError] = useState<string | null>(null);
+  const [focusError, setFocusError] = useState<string | null>(null); // gagal muat-ulang diam
+
+  const mountedRef = useRef(true);
+  const requestSeqRef = useRef(0);
+
+  const load = useCallback(async (mode: 'initial' | 'refresh' | 'silent') => {
+    const seq = ++requestSeqRef.current;
+    if (mode === 'initial') setLoading(true);
+    if (mode === 'refresh') setRefreshing(true);
+
+    try {
+      const data = await listMyDocuments();
+      if (!mountedRef.current || seq !== requestSeqRef.current) return; // terlambat / unmount
+      hasLoadedRef.current = true;
+      setDocuments(data);
+      setError(null);
+      setFocusError(null);
+    } catch (err) {
+      if (!mountedRef.current || seq !== requestSeqRef.current) return;
+      if (mode === 'silent') {
+        // Pertahankan daftar lama; tampilkan pesan singkat.
+        setFocusError(isNetworkError(err) ? 'Tidak dapat memuat ulang. Periksa koneksi.' : mapApiError(err));
+      } else {
+        setError(mapApiError(err));
+      }
+    } finally {
+      if (mountedRef.current && seq === requestSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
+  }, []);
+
+  const hasLoadedRef = useRef(false); // daftar sudah pernah dimuat?
+
+  useFocusEffect(
+    useCallback(() => {
+      mountedRef.current = true;
+      // Diam-diam bila daftar sudah ada; penuh saat pertama.
+      void load(hasLoadedRef.current ? 'silent' : 'initial');
+      return () => {
+        mountedRef.current = false;
+      };
+    }, [load]),
+  );
+
+  const onRefresh = useCallback(() => {
+    void load('refresh');
+  }, [load]);
+
+  if (loading && documents === null) {
+    return <LoadingView message="Memuat pengajuan..." />;
+  }
+
+  if (error !== null && documents === null) {
+    return (
+      <ErrorView
+        message={error}
+        onRetry={() => {
+          setError(null);
+          void load('initial');
+        }}
+      />
+    );
+  }
+
+  const list = documents ?? [];
 
   return (
-    <View style={styles.container}>
-      <EmptyView
-        icon="document-text-outline"
-        message="Belum ada pengajuan"
-        description="Ajukan surat aktif kuliah atau surat keterangan lulus dengan menekan tombol di bawah."
-      />
-      <View style={styles.footer}>
-        <Pressable
-          testID="buat-pengajuan-baru"
-          onPress={() => router.push('/pengajuan/baru')}
-          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
-          <Text style={styles.buttonLabel}>Buat pengajuan baru</Text>
-        </Pressable>
-      </View>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+        <Text style={styles.heading}>Pengajuan</Text>
+        <Text style={styles.sub}>Semua pengajuan surat Anda.</Text>
+
+        {focusError ? <Text style={styles.focusError}>{focusError}</Text> : null}
+
+        {list.length === 0 ? (
+          <View style={styles.emptyWrap}>
+            <EmptyView
+              icon="document-text-outline"
+              message="Belum ada pengajuan"
+              description="Ajukan surat aktif kuliah atau surat keterangan lulus dengan tombol di bawah."
+            />
+          </View>
+        ) : (
+          list.map((doc) => {
+            const fields = (doc.data_fields ?? {}) as Record<string, unknown>;
+            return (
+              <Pressable
+                key={doc.id}
+                testID={`doc-${doc.id}`}
+                onPress={() => router.push(`/pengajuan/${doc.id}` as never)}
+                style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+                <View style={styles.cardTop}>
+                  <Text style={styles.cardTitle}>
+                    {JENIS_SURAT_LABELS[doc.jenis_surat as keyof typeof JENIS_SURAT_LABELS] ?? doc.jenis_surat}
+                  </Text>
+                  <StatusBadge status={doc.status} />
+                </View>
+                <Text style={styles.cardMeta}>
+                  {formatDateIndo(doc.created_at)}
+                  {typeof fields.nim === 'string' && fields.nim.length > 0 ? ` · NIM ${fields.nim}` : ''}
+                </Text>
+                <View style={styles.cardFooter}>
+                  <Ionicons name="chevron-forward" size={16} color={colors.text.muted} />
+                </View>
+              </Pressable>
+            );
+          })
+        )}
+
+        <View style={styles.footerWrap}>
+          <Pressable
+            testID="buat-pengajuan-baru"
+            onPress={() => router.push('/pengajuan/baru')}
+            style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+            <Text style={styles.buttonLabel}>Buat pengajuan baru</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/** Lencana status — label/warna dari statusMeta (satu tempat). */
+export function StatusBadge({ status }: { status: string }) {
+  const meta = statusMeta(status);
+  const styleByTone: Record<string, { bg: string; fg: string; border: string }> = {
+    wait: { bg: '#fef3c7', fg: '#92400e', border: '#f59e0b' },
+    process: { bg: '#dbeafe', fg: '#1d4ed8', border: '#3b82f6' },
+    done: { bg: '#dcfce7', fg: '#166534', border: '#22c55e' },
+    error: { bg: '#fee2e2', fg: '#b91c1c', border: '#ef4444' },
+    unknown: { bg: colors.surface, fg: colors.text.subtle, border: colors.borderStrong },
+  };
+  const tone = styleByTone[meta.tone] ?? styleByTone.unknown;
+  return (
+    <View style={[styles.badge, { backgroundColor: tone.bg, borderColor: tone.border }]}>
+      <Text style={[styles.badgeText, { color: tone.fg }]}>{meta.label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  footer: { padding: spacing.xl, paddingBottom: spacing.xxl },
+  safe: { flex: 1, backgroundColor: colors.background },
+  content: { padding: spacing.xxl, paddingBottom: spacing.xl6, flexGrow: 1 },
+  heading: { ...typography.heading, color: colors.text.primary },
+  sub: { fontSize: 13, color: colors.text.secondary, marginTop: spacing.sm },
+  focusError: {
+    marginTop: spacing.lg,
+    fontSize: 12,
+    color: colors.warning,
+  },
+  emptyWrap: { flex: 1, justifyContent: 'center', minHeight: 320 },
+  card: {
+    marginTop: spacing.lg,
+    padding: spacing.xl,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  cardTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.text.primary },
+  cardMeta: { fontSize: 12, color: colors.text.subtle, marginTop: spacing.xs },
+  cardFooter: { alignItems: 'flex-end', marginTop: spacing.xs },
+  footerWrap: { marginTop: spacing.xxl },
   button: {
     backgroundColor: colors.primary,
     paddingVertical: 13,
@@ -42,6 +207,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 46,
   },
-  buttonPressed: { opacity: 0.85 },
   buttonLabel: { color: colors.surface, fontWeight: '700', fontSize: 14 },
+  badge: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+  },
+  badgeText: { fontSize: 11, fontWeight: '700' },
+  pressed: { opacity: 0.85 },
 });

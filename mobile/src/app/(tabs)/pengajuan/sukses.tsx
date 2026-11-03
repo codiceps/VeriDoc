@@ -15,6 +15,12 @@ export default function PengajuanSuksesScreen() {
   const params = useLocalSearchParams<{ id?: string; jenis?: string }>();
   const jenis: ApplicationType | null =
     params.jenis === 'skl' || params.jenis === 'surat_aktif_kuliah' ? params.jenis : null;
+  const hasId = typeof params.id === 'string' && params.id.length > 0;
+
+  // "Lihat detail" memakai router.replace: rute sukses DIGANTI /pengajuan/<id>,
+  // sehingga back dari detail mendarat di daftar /pengajuan (bukan form/sukses).
+  // Stack sebelum: [.., /pengajuan, /pengajuan/baru, /pengajuan/sukses]
+  // → setelah: [.., /pengajuan, /pengajuan/<id>] → back → /pengajuan (daftar).
 
   return (
     <View style={styles.container}>
@@ -36,6 +42,14 @@ export default function PengajuanSuksesScreen() {
         onPress={() => router.replace('/pengajuan/baru')}>
         <Text style={styles.buttonSecondaryLabel}>Buat pengajuan lain</Text>
       </Pressable>
+      {hasId ? (
+        <Pressable
+          testID="lihat-detail"
+          style={({ pressed }) => [styles.buttonPrimary, pressed && styles.pressed]}
+          onPress={() => router.replace(`/pengajuan/${params.id}` as never)}>
+          <Text style={styles.buttonPrimaryLabel}>Lihat detail</Text>
+        </Pressable>
+      ) : null}
       <Pressable
         testID="ke-beranda"
         style={({ pressed }) => [styles.buttonPrimary, pressed && styles.pressed]}

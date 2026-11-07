@@ -672,6 +672,67 @@ textarea.form-control:focus{
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms !important;transition-duration:.01ms !important;}
 }
+
+/* --- Overhaul additions --- */
+.stat-card.clickable{cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s;}
+.stat-card.clickable:hover{transform:translateY(-3px);border-color:var(--primary-color);}
+.stat-card.active{border-color:var(--primary-color);box-shadow:0 0 0 2px var(--primary-soft);}
+
+.notif-wrap{position:relative;}
+.notif-dropdown{
+  position:absolute;top:calc(100% + 10px);right:0;width:340px;max-width:90vw;
+  background:var(--surface-color);border:1px solid var(--border-color);border-radius:14px;
+  box-shadow:var(--shadow-lg);z-index:150;display:none;flex-direction:column;overflow:hidden;
+}
+.notif-dropdown.show{display:flex;}
+.notif-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.75rem 1rem;background:var(--surface-container);border-bottom:1px solid var(--border-color);
+  font-size:.845rem;font-weight:700;
+}
+.notif-list{max-height:300px;overflow-y:auto;}
+.notif-item{
+  padding:.75rem 1rem;border-bottom:1px solid var(--border-color);font-size:.78rem;cursor:pointer;
+  transition:background .15s;
+}
+.notif-item:hover{background:var(--hover-row);}
+.notif-item.unread{background:var(--primary-soft);}
+.notif-item-title{font-weight:700;color:var(--text-primary);margin-bottom:.2rem;}
+.notif-item-msg{color:var(--text-secondary);line-height:1.3;}
+.notif-item-time{color:var(--text-muted);font-size:.7rem;margin-top:.25rem;}
+
+.search-clear{
+  position:absolute;right:2rem;top:50%;transform:translateY(-50%);
+  background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:.9rem;padding:2px 6px;
+  display:none;
+}
+.search-clear:hover{color:var(--text-primary);}
+
+.letter-preview{
+  background:#fff;color:#1e293b;border:1px solid #cbd5e1;border-radius:8px;padding:1.25rem;
+  font-family:'Times New Roman',Times,serif;box-shadow:0 4px 12px rgba(0,0,0,.08);position:relative;
+}
+[data-theme="dark"] .letter-preview{background:#f8fafc;color:#0f172a;}
+.letter-kop{display:flex;align-items:center;gap:.75rem;border-bottom:3px double #0f172a;padding-bottom:.65rem;margin-bottom:1rem;text-align:center;}
+.letter-kop .emblem{width:42px;height:42px;background:#1A56DB;color:#fff;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:.75rem;font-family:sans-serif;}
+.letter-kop-text{flex:1;font-family:sans-serif;}
+.letter-kop-text .inst{font-size:.65rem;font-weight:700;text-transform:uppercase;color:#475569;}
+.letter-kop-text .univ{font-size:.875rem;font-weight:800;color:#0f172a;}
+.letter-kop-text .dept{font-size:.68rem;color:#334155;}
+.letter-kop-text .addr{font-size:.6rem;color:#64748b;}
+.letter-title{text-align:center;font-weight:800;font-size:.875rem;text-decoration:underline;text-transform:uppercase;margin-bottom:.15rem;}
+.letter-nomor{text-align:center;font-size:.72rem;color:#475569;margin-bottom:.85rem;}
+.letter-body{font-size:.8rem;line-height:1.55;}
+.letter-table{width:100%;margin:.4rem 0 .7rem;border-collapse:collapse;}
+.letter-table td{padding:.2rem 0;vertical-align:top;font-size:.8rem;border:none;}
+.letter-table td.lbl{width:120px;color:#475569;}
+.letter-table td.val{font-weight:600;color:#0f172a;}
+.letter-stamp{position:absolute;right:1rem;bottom:1rem;border:2px dashed rgba(26,86,219,.4);padding:.3rem .6rem;border-radius:6px;color:rgba(26,86,219,.75);font-family:sans-serif;font-size:.65rem;font-weight:800;transform:rotate(-8deg);pointer-events:none;}
+
+.reject-chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.4rem;margin-bottom:.5rem;}
+.reject-chip{background:var(--surface-container);border:1px solid var(--border-color);border-radius:6px;padding:.2rem .45rem;font-size:.7rem;cursor:pointer;color:var(--text-secondary);font-family:inherit;}
+.reject-chip:hover{background:var(--primary-soft);color:var(--primary-color);border-color:var(--primary-color);}
+
 </style>
 </head>
 <body>
@@ -983,6 +1044,74 @@ textarea.form-control:focus{
 </div>
 
 <!-- ============ TOASTS ============ -->
+
+<!-- ============ MODAL MAHASISWA ============ -->
+<div class="modal-overlay" id="studentsModal">
+  <div class="modal" style="max-width:680px">
+    <div class="modal-head">
+      <h3>Data Mahasiswa Terdaftar</h3>
+      <button class="icon-btn" id="closeStudentsModal" aria-label="Tutup">✕</button>
+    </div>
+    <div style="padding:1.25rem;max-height:70vh;overflow-y:auto" id="studentsModalBody"></div>
+    <div class="modal-foot">
+      <span class="spacer"></span>
+      <button class="btn btn-secondary" id="cancelStudentsModal">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL JENIS SURAT ============ -->
+<div class="modal-overlay" id="docTypesModal">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-head">
+      <h3>Katalog & Format Jenis Surat</h3>
+      <button class="icon-btn" id="closeDocTypesModal" aria-label="Tutup">✕</button>
+    </div>
+    <div style="padding:1.25rem;max-height:70vh;overflow-y:auto;display:flex;flex-direction:column;gap:1rem">
+      <div style="border:1px solid var(--border-color);border-radius:12px;padding:1rem">
+        <h4 style="font-weight:700;color:var(--primary-color)">1. Surat Keterangan Aktif Kuliah (SK-AK)</h4>
+        <p style="font-size:.845rem;color:var(--text-secondary);margin:.3rem 0 .6rem">Diterbitkan untuk keperluan beasiswa, BPJS, atau tunjangan gaji dinas orang tua.</p>
+        <div style="font-size:.78rem;color:var(--text-muted)"><strong>Syarat Wajib:</strong> KRS semester aktif & Kartu Tanda Mahasiswa (KTM). Target SLA: 1 Hari Kerja.</div>
+      </div>
+      <div style="border:1px solid var(--border-color);border-radius:12px;padding:1rem">
+        <h4 style="font-weight:700;color:var(--primary-color)">2. Surat Keterangan Lulus (SKL)</h4>
+        <p style="font-size:.845rem;color:var(--text-secondary);margin:.3rem 0 .6rem">Surat sementara setelah yudisium sebelum penerbitan ijazah dan transkrip asli.</p>
+        <div style="font-size:.78rem;color:var(--text-muted)"><strong>Syarat Wajib:</strong> Berita Acara Kelulusan & Bebas Perpustakaan. Target SLA: 2-3 Hari Kerja.</div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="spacer"></span>
+      <button class="btn btn-secondary" id="cancelDocTypesModal">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL BANTUAN ============ -->
+<div class="modal-overlay" id="helpModal">
+  <div class="modal" style="max-width:620px">
+    <div class="modal-head">
+      <h3>Panduan Operasional & SOP BAAK</h3>
+      <button class="icon-btn" id="closeHelpModal" aria-label="Tutup">✕</button>
+    </div>
+    <div style="padding:1.25rem;max-height:70vh;overflow-y:auto;font-size:.845rem;line-height:1.6">
+      <h4 style="color:var(--primary-color);margin-bottom:.4rem">Standar Operasional Verifikasi BAAK:</h4>
+      <ol style="margin-left:1.25rem;color:var(--text-secondary)">
+        <li>Periksa kecocokan data mahasiswa (NIM, Prodi, Angkatan) dengan dokumen lampiran.</li>
+        <li>Pastikan lampiran dokumen (KRS/KTM/Berita Acara) tidak buram dan jelas terbaca.</li>
+        <li>Klik <strong>Setujui</strong> untuk meneruskan dokumen ke Kaprodi untuk tanda tangan digital.</li>
+        <li>Jika berkas tidak sesuai, klik <strong>Tolak</strong> dan berikan catatan alasan yang jelas.</li>
+      </ol>
+      <div style="margin-top:1rem;padding:.75rem;background:var(--surface-container);border-radius:8px">
+        <strong>Shortcut Keyboard:</strong> Tekan <kbd>/</kbd> untuk langsung fokus ke kotak pencarian dokumen. Tekan <kbd>Esc</kbd> untuk menutup modal.
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="spacer"></span>
+      <button class="btn btn-secondary" id="cancelHelpModal">Tutup</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast-stack" id="toastStack"></div>
 
 <script>
@@ -1164,6 +1293,7 @@ function render(){
   $('#statApproved').textContent = counts.approved;
   $('#statRejected').textContent = counts.rejected;
   $('#headPending').textContent  = counts.pending;
+  const statTotal = $('#statTotal'); if (statTotal) statTotal.textContent = state.items.length;
   $('#panelCount').textContent   = visible.length;
   $('#navBadge').textContent     = counts.pending;
 
@@ -1343,7 +1473,14 @@ $('#checkAll').addEventListener('change', e => {
 
 /* Bulk */
 $('#bulkApprove').addEventListener('click', () => setStatus([...state.selected], 'approved'));
-$('#bulkReject').addEventListener('click',  () => setStatus([...state.selected], 'rejected'));
+$('#bulkReject').addEventListener('click', () => {
+  const reason = prompt('Masukkan alasan penolakan untuk ' + state.selected.size + ' dokumen:');
+  if (reason && reason.trim()) {
+    setStatus([...state.selected], 'rejected', reason.trim());
+  } else if (reason !== null) {
+    toast('Alasan penolakan wajib diisi!', 'danger');
+  }
+});
 $('#bulkClear').addEventListener('click',   () => { state.selected.clear(); render(); });
 
 /* Modal */

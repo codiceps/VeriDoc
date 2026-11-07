@@ -32,7 +32,9 @@ app.use('/api/auth', authRouter);
 app.use('/api/verify', require('./routes/verify'));
 app.use('/api/applications', require('./routes/application'));
 app.use('/api/baak/applications', require('./routes/baak'));
+app.use('/api/baak', require('./routes/baak'));
 app.use('/api/kaprodi/applications', require('./routes/kaprodi'));
+app.use('/api/kaprodi', require('./routes/kaprodi'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/device-tokens', require('./routes/deviceTokens'));
 

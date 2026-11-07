@@ -29,14 +29,20 @@ export function NotificationProvider({ children }) {
     }
   }, [notifications, storageKey]);
 
-  // Initial sync from recent documents if user is mahasiswa
+  // Initial sync from recent documents if user is mahasiswa, baak, or kaprodi
   useEffect(() => {
-    if (!user || user.role !== 'mahasiswa') return;
+    if (!user || (user.role !== 'mahasiswa' && user.role !== 'baak' && user.role !== 'kaprodi')) return;
 
     let isMounted = true;
     const syncInitialDocs = async () => {
       try {
-        const res = await api.get('/applications');
+        const endpoint =
+          user.role === 'baak'
+            ? '/baak/applications?status=all'
+            : user.role === 'kaprodi'
+            ? '/kaprodi/applications?status=all'
+            : '/applications';
+        const res = await api.get(endpoint);
         const docs = res.data?.data?.documents || [];
         if (!isMounted) return;
 
@@ -57,17 +63,48 @@ export function NotificationProvider({ children }) {
               let title = '';
               let message = '';
 
-              if (doc.status === 'SELESAI') {
-                title = `${typeName} Selesai Ditandatangani`;
-                message = `Permohonan #${doc.id.slice(0, 8)} telah ditandatangani oleh Kaprodi dan siap diunduh.`;
-              } else if (doc.status === 'PENDING_TTD') {
-                title = `${typeName} Disetujui BAAK`;
-                message = `Permohonan #${doc.id.slice(0, 8)} telah diverifikasi BAAK dan menunggu TTD Kaprodi.`;
-              } else if (doc.status === 'DITOLAK') {
-                title = `${typeName} Ditolak`;
-                message = doc.rejection_reason
-                  ? `Alasan: ${doc.rejection_reason}`
-                  : `Permohonan #${doc.id.slice(0, 8)} ditolak. Silakan periksa catatan revisi.`;
+              if (user.role === 'baak') {
+                if (doc.status === 'PENDING_VERIFIKASI') {
+                  title = 'Pengajuan Baru Masuk';
+                  message = `Permohonan ${typeName} dari ${doc.user?.name || 'Mahasiswa'} menunggu verifikasi berkas.`;
+                } else if (doc.status === 'PENDING_TTD') {
+                  title = 'Diteruskan ke Kaprodi';
+                  message = `Permohonan #${doc.id.slice(0, 8)} telah diverifikasi dan menunggu tanda tangan Kaprodi.`;
+                } else if (doc.status === 'SELESAI') {
+                  title = 'Dokumen Selesai';
+                  message = `Permohonan #${doc.id.slice(0, 8)} telah selesai ditandatangani oleh Kaprodi.`;
+                } else if (doc.status === 'DITOLAK') {
+                  title = 'Permohonan Ditolak';
+                  message = doc.rejection_reason
+                    ? `Alasan: ${doc.rejection_reason}`
+                    : `Permohonan #${doc.id.slice(0, 8)} ditolak.`;
+                }
+              } else if (user.role === 'kaprodi') {
+                if (doc.status === 'PENDING_TTD') {
+                  title = 'Perlu Tanda Tangan Digital';
+                  message = `Permohonan ${typeName} dari ${doc.user?.name || 'Mahasiswa'} menunggu tanda tangan digital Anda.`;
+                } else if (doc.status === 'SELESAI') {
+                  title = 'Dokumen Selesai Ditandatangani';
+                  message = `Permohonan #${doc.id.slice(0, 8)} (${typeName}) telah berhasil ditandatangani.`;
+                } else if (doc.status === 'DITOLAK') {
+                  title = 'Permohonan Dikembalikan/Ditolak';
+                  message = doc.rejection_reason
+                    ? `Alasan: ${doc.rejection_reason}`
+                    : `Permohonan #${doc.id.slice(0, 8)} dikembalikan untuk revisi.`;
+                }
+              } else {
+                if (doc.status === 'SELESAI') {
+                  title = `${typeName} Selesai Ditandatangani`;
+                  message = `Permohonan #${doc.id.slice(0, 8)} telah ditandatangani oleh Kaprodi dan siap diunduh.`;
+                } else if (doc.status === 'PENDING_TTD') {
+                  title = `${typeName} Disetujui BAAK`;
+                  message = `Permohonan #${doc.id.slice(0, 8)} telah diverifikasi BAAK dan menunggu TTD Kaprodi.`;
+                } else if (doc.status === 'DITOLAK') {
+                  title = `${typeName} Ditolak`;
+                  message = doc.rejection_reason
+                    ? `Alasan: ${doc.rejection_reason}`
+                    : `Permohonan #${doc.id.slice(0, 8)} ditolak. Silakan periksa catatan revisi.`;
+                }
               }
 
               if (title) {
@@ -273,4 +310,3 @@ export function NotificationProvider({ children }) {
 export function useNotifications() {
   return useContext(NotificationContext);
 }
-

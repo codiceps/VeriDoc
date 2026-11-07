@@ -25,7 +25,7 @@ exports.listPending = async (req, res, next) => {
       where,
       orderBy: { created_at: 'desc' },
       include: {
-        user: { select: { name: true, email: true } },
+        user: { select: { id: true, name: true, email: true } },
       },
     });
 
@@ -42,7 +42,7 @@ exports.detail = async (req, res, next) => {
     const document = await prisma.document.findUnique({
       where: { id },
       include: {
-        user: { select: { name: true, email: true } },
+        user: { select: { id: true, name: true, email: true } },
       },
     });
 
@@ -126,6 +126,132 @@ exports.verify = async (req, res, next) => {
     }
 
     return success(res, { document: updatedDoc }, 'Verifikasi permohonan berhasil diproses');
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.bulkVerify = async (req, res, next) => {
+  try {
+    const { ids, action, reason } = req.body;
+    const userId = req.user.id;
+
+    if (!Array.isArray(ids) || ids.length === 0) {
+      throw new AppError('Daftar ID permohonan wajib diisi', 400);
+    }
+
+    if (!['forward', 'reject'].includes(action)) {
+      throw new AppError('Action harus berupa forward atau reject', 400);
+    }
+
+    if (action === 'reject' && (!reason || !reason.trim())) {
+      throw new AppError('Alasan penolakan wajib diisi untuk penolakan masal', 400);
+    }
+
+    const nextStatus = action === 'forward' ? 'PENDING_TTD' : 'DITOLAK';
+    const actionLabel = action === 'forward' ? 'VERIFY_FORWARD' : 'VERIFY_REJECT';
+    const finalReason = action === 'reject' ? reason.trim() : null;
+
+    const validDocs = await prisma.document.findMany({
+      where: {
+        id: { in: ids },
+        status: 'PENDING_VERIFIKASI',
+      },
+      select: { id: true, user_id: true, status: true },
+    });
+
+    if (validDocs.length === 0) {
+      return success(res, { processedCount: 0, updatedIds: [] }, 'Tidak ada permohonan berstatus PENDING_VERIFIKASI yang diproses');
+    }
+
+    const validIds = validDocs.map((d) => d.id);
+
+    await prisma.document.updateMany({
+      where: { id: { in: validIds } },
+      data: {
+        status: nextStatus,
+        rejection_reason: finalReason,
+      },
+    });
+
+    for (const doc of validDocs) {
+      await createAuditLog({
+        actorId: userId,
+        action: actionLabel,
+        entityType: 'document',
+        entityId: doc.id,
+        details: { reason: finalReason, previous_status: doc.status, new_status: nextStatus, is_bulk: true },
+        ipAddress: req.headers['x-forwarded-for'] || req.ip,
+      });
+
+      if (action === 'forward') {
+        notificationService.notifyRole('kaprodi', {
+          type: 'status_change',
+          document_id: doc.id,
+          new_status: nextStatus,
+          timestamp: new Date().toISOString(),
+        });
+      } else {
+        notificationService.notifyUser(doc.user_id, {
+          type: 'status_change',
+          document_id: doc.id,
+          new_status: nextStatus,
+          timestamp: new Date().toISOString(),
+        });
+      }
+    }
+
+    return success(res, { processedCount: validIds.length, updatedIds: validIds }, `${validIds.length} permohonan berhasil ${action === 'forward' ? 'diteruskan ke Kaprodi' : 'ditolak'}`);
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.listStudents = async (req, res, next) => {
+  try {
+    const students = await prisma.user.findMany({
+      where: { role: 'mahasiswa' },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        created_at: true,
+        documents: {
+          select: {
+            id: true,
+            jenis_surat: true,
+            status: true,
+            created_at: true,
+            data_fields: true,
+          },
+          orderBy: { created_at: 'desc' },
+        },
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    const studentList = students.map((s) => {
+      const docs = s.documents || [];
+      const latestDoc = docs[0];
+      const nim = latestDoc?.data_fields?.nim || '-';
+      const prodi = latestDoc?.data_fields?.program_studi || latestDoc?.data_fields?.prodi || '-';
+
+      return {
+        id: s.id,
+        name: s.name,
+        email: s.email,
+        nim,
+        prodi,
+        totalApplications: docs.length,
+        pendingCount: docs.filter((d) => d.status === 'PENDING_VERIFIKASI').length,
+        approvedCount: docs.filter((d) => d.status === 'PENDING_TTD' || d.status === 'SELESAI').length,
+        rejectedCount: docs.filter((d) => d.status === 'DITOLAK').length,
+        latestStatus: latestDoc?.status || null,
+        latestDate: latestDoc?.created_at || s.created_at,
+      };
+    });
+
+    return success(res, { students: studentList });
   } catch (err) {
     next(err);
   }

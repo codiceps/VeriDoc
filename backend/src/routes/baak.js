@@ -8,6 +8,8 @@ router.use(authenticate);
 router.use(authorize('baak'));
 
 router.get('/', baakController.listPending);
+router.get('/students', baakController.listStudents);
+router.post('/bulk-verify', baakController.bulkVerify);
 router.get('/:id', baakController.detail);
 router.post('/:id/verify', validateBaakVerify, baakController.verify);
 

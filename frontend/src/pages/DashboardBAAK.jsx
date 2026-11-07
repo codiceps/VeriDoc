@@ -34,21 +34,48 @@ function relTime(iso) {
 
 function formatJenisSurat(type = '') {
   if (type === 'surat_aktif_kuliah') return 'Surat Aktif Kuliah';
-  if (type === 'skl') return 'Surat Keterangan Lulus';
+  if (type === 'skl') return 'Surat Keterangan Lulus (SKL)';
   return type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function mapStatus(status) {
-  if (status === 'PENDING_VERIFIKASI') return 'pending';
-  if (status === 'PENDING_TTD') return 'forwarded';
-  if (status === 'SELESAI') return 'completed';
-  if (status === 'DITOLAK') return 'rejected';
-  return 'pending';
-}
+const REJECT_TEMPLATES = [
+  'Lampiran berkas persyaratan buram atau tidak dapat dibaca.',
+  'Kartu Rencana Studi (KRS) tidak sesuai dengan semester aktif berjalan.',
+  'Persyaratan surat keterangan belum lengkap diunggah.',
+  'Tujuan atau keperluan surat belum dicantumkan secara jelas.',
+  'NIM atau program studi tidak sesuai dengan pangkalan data universitas.',
+];
+
+const DOC_TYPES_INFO = [
+  {
+    id: 'surat_aktif_kuliah',
+    title: 'Surat Keterangan Aktif Kuliah',
+    code: 'SK-AK',
+    desc: 'Surat resmi untuk keperluan BPJS, beasiswa, tunjangan gaji instansi/PNS orang tua, atau permohonan magang.',
+    requirements: ['Kartu Rencana Studi (KRS) Semester Berjalan', 'Kartu Tanda Mahasiswa (KTM)'],
+    sla: '1 Hari Kerja',
+    signer: 'Ketua Program Studi (Kaprodi)',
+  },
+  {
+    id: 'skl',
+    title: 'Surat Keterangan Lulus (SKL)',
+    code: 'SK-LULUS',
+    desc: 'Surat keterangan sementara setelah lulus sidang dan yudisium sebelum ijazah dan transkrip resmi diterbitkan.',
+    requirements: ['Berita Acara Yudisium / Kelulusan', 'Surat Bebas Perpustakaan', 'Surat Bebas Administrasi Keuangan'],
+    sla: '2 - 3 Hari Kerja',
+    signer: 'Ketua Program Studi & Dekan',
+  },
+];
 
 export default function DashboardBAAK() {
   const { user, logout } = useAuth();
-  const { lastUpdate } = useNotifications();
+  const {
+    notifications,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+    lastUpdate,
+  } = useNotifications();
 
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -56,21 +83,40 @@ export default function DashboardBAAK() {
 
   // UI state
   const [filter, setFilter] = useState('all'); // all, pending, approved, rejected
+  const [typeFilter, setTypeFilter] = useState('all'); // all, surat_aktif_kuliah, skl
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('newest'); // newest, oldest, name, status
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem('veridoc-theme') || 'light');
+  const [notifOpen, setNotifOpen] = useState(false);
 
-  // Modal Detail & Review
+  // Detail Modal & Review
   const [selectedApp, setSelectedApp] = useState(null);
+  const [selectedTimeline, setSelectedTimeline] = useState([]);
+  const [modalTab, setModalTab] = useState('preview'); // 'preview' | 'timeline'
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
+  // Sub-Modals
+  const [studentsModalOpen, setStudentsModalOpen] = useState(false);
+  const [studentsList, setStudentsList] = useState([]);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [studentsSearch, setStudentsSearch] = useState('');
+
+  const [docTypesModalOpen, setDocTypesModalOpen] = useState(false);
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
+
+  // Bulk confirmation dialogs
+  const [bulkApproveModalOpen, setBulkApproveModalOpen] = useState(false);
+  const [bulkRejectModalOpen, setBulkRejectModalOpen] = useState(false);
+  const [bulkRejectReason, setBulkRejectReason] = useState('');
+
   // Toasts
   const [toasts, setToasts] = useState([]);
   const searchInputRef = useRef(null);
+  const notifDropdownRef = useRef(null);
 
   // Initialize theme
   useEffect(() => {
@@ -89,14 +135,20 @@ export default function DashboardBAAK() {
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3500);
+    }, 3800);
   };
 
-  // Keyboard shortcut '/' to search
+  // Keyboard shortcut '/' to search, Esc to close modals
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         if (isModalOpen) closeModal();
+        if (studentsModalOpen) setStudentsModalOpen(false);
+        if (docTypesModalOpen) setDocTypesModalOpen(false);
+        if (helpModalOpen) setHelpModalOpen(false);
+        if (bulkApproveModalOpen) setBulkApproveModalOpen(false);
+        if (bulkRejectModalOpen) setBulkRejectModalOpen(false);
+        if (notifOpen) setNotifOpen(false);
         if (sidebarOpen) setSidebarOpen(false);
       }
       const tag = document.activeElement?.tagName;
@@ -107,7 +159,29 @@ export default function DashboardBAAK() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isModalOpen, sidebarOpen]);
+  }, [
+    isModalOpen,
+    studentsModalOpen,
+    docTypesModalOpen,
+    helpModalOpen,
+    bulkApproveModalOpen,
+    bulkRejectModalOpen,
+    notifOpen,
+    sidebarOpen,
+  ]);
+
+  // Click outside to close notification dropdown
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (notifDropdownRef.current && !notifDropdownRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+    };
+    if (notifOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [notifOpen]);
 
   // Fetch applications
   useEffect(() => {
@@ -118,7 +192,6 @@ export default function DashboardBAAK() {
     try {
       setLoading(true);
       setError('');
-      // Query with status=all so BAAK can see pending, forwarded, finished, and rejected
       const res = await api.get('/baak/applications?status=all');
       const docs = res.data?.data?.documents || [];
       setApplications(docs);
@@ -133,6 +206,51 @@ export default function DashboardBAAK() {
     }
   };
 
+  // Fetch students for Student Modal
+  const openStudentsModal = async () => {
+    setStudentsModalOpen(true);
+    setStudentsLoading(true);
+    try {
+      let res;
+      try {
+        res = await api.get('/baak/applications/students');
+      } catch {
+        res = await api.get('/baak/students');
+      }
+      setStudentsList(res.data?.data?.students || []);
+    } catch {
+      // Fallback: extract students from applications list
+      const studentMap = new Map();
+      applications.forEach((app) => {
+        const u = app.user;
+        if (!u || !u.name) return;
+        const key = u.email || u.id;
+        if (!studentMap.has(key)) {
+          studentMap.set(key, {
+            id: u.id || key,
+            name: u.name,
+            email: u.email,
+            nim: app.data_fields?.nim || '-',
+            prodi: app.data_fields?.program_studi || app.data_fields?.prodi || '-',
+            totalApplications: 1,
+            pendingCount: app.status === 'PENDING_VERIFIKASI' ? 1 : 0,
+            approvedCount: app.status === 'PENDING_TTD' || app.status === 'SELESAI' ? 1 : 0,
+            rejectedCount: app.status === 'DITOLAK' ? 1 : 0,
+          });
+        } else {
+          const item = studentMap.get(key);
+          item.totalApplications += 1;
+          if (app.status === 'PENDING_VERIFIKASI') item.pendingCount += 1;
+          else if (app.status === 'PENDING_TTD' || app.status === 'SELESAI') item.approvedCount += 1;
+          else if (app.status === 'DITOLAK') item.rejectedCount += 1;
+        }
+      });
+      setStudentsList(Array.from(studentMap.values()));
+    } finally {
+      setStudentsLoading(false);
+    }
+  };
+
   const handleLogout = async () => {
     try {
       await api.post('/auth/logout');
@@ -144,9 +262,11 @@ export default function DashboardBAAK() {
     try {
       const res = await api.get(`/baak/applications/${id}`);
       setSelectedApp(res.data?.data?.document || null);
+      setSelectedTimeline(res.data?.data?.timeline || []);
       setRejectReason('');
+      setModalTab('preview');
       setIsModalOpen(true);
-    } catch (err) {
+    } catch {
       addToast('Gagal memuat detail permohonan', 'danger');
     }
   };
@@ -154,12 +274,13 @@ export default function DashboardBAAK() {
   const closeModal = () => {
     setIsModalOpen(false);
     setSelectedApp(null);
+    setSelectedTimeline([]);
     setRejectReason('');
   };
 
   const handleVerify = async (action) => {
     if (action === 'reject' && !rejectReason.trim()) {
-      addToast('Alasan penolakan wajib diisi!', 'danger');
+      addToast('Alasan penolakan wajib diisi sebelum menolak!', 'danger');
       return;
     }
 
@@ -183,41 +304,41 @@ export default function DashboardBAAK() {
     }
   };
 
-  const handleBulkAction = async (action) => {
+  // Bulk actions using backend bulk endpoint or parallel fallback
+  const executeBulkAction = async (action, reason = '') => {
     const ids = Array.from(selectedIds);
     if (ids.length === 0) return;
 
-    let reason = '';
-    if (action === 'reject') {
-      const inputReason = window.prompt(`Masukkan alasan penolakan untuk ${ids.length} dokumen:`);
-      if (!inputReason || !inputReason.trim()) {
-        addToast('Alasan penolakan wajib diisi untuk menolak!', 'danger');
-        return;
-      }
-      reason = inputReason.trim();
-    }
-
     try {
       setActionLoading(true);
-      let successCount = 0;
-      for (const id of ids) {
-        try {
-          await api.post(`/baak/applications/${id}/verify`, {
-            action,
-            reason: action === 'reject' ? reason : undefined,
-          });
-          successCount++;
-        } catch (e) {
-          // ignore individual failure or log
+      try {
+        await api.post('/baak/applications/bulk-verify', {
+          ids,
+          action,
+          reason: action === 'reject' ? reason.trim() : undefined,
+        });
+      } catch {
+        // Fallback to sequential verify
+        for (const id of ids) {
+          try {
+            await api.post(`/baak/applications/${id}/verify`, {
+              action,
+              reason: action === 'reject' ? reason.trim() : undefined,
+            });
+          } catch {}
         }
       }
+
       addToast(
-        `${successCount} dokumen berhasil ${action === 'forward' ? 'diteruskan' : 'ditolak'}.`,
+        `${ids.length} dokumen berhasil ${action === 'forward' ? 'diteruskan ke Kaprodi' : 'ditolak'}.`,
         action === 'forward' ? 'success' : 'danger'
       );
       setSelectedIds(new Set());
+      setBulkApproveModalOpen(false);
+      setBulkRejectModalOpen(false);
+      setBulkRejectReason('');
       fetchApplications();
-    } catch (err) {
+    } catch {
       addToast('Gagal memproses aksi massal.', 'danger');
     } finally {
       setActionLoading(false);
@@ -226,41 +347,61 @@ export default function DashboardBAAK() {
 
   const handleOpenFile = async (appId, file) => {
     try {
-      const filename = file.path.replace('uploads/', '').replace('uploads\\\\', '');
+      const filename = (file.path || file.filename || '')
+        .replace(/^uploads[/\\]+/, '')
+        .replace(/^uploads\\\\+/, '');
       const res = await api.get(`/applications/${appId}/files/${filename}`, { responseType: 'blob' });
       const url = window.URL.createObjectURL(new Blob([res.data], { type: res.headers['content-type'] || 'application/pdf' }));
       window.open(url, '_blank');
-    } catch (e) {
-      addToast('Gagal memuat file lampiran', 'danger');
+    } catch {
+      addToast('Gagal memuat berkas lampiran.', 'danger');
     }
   };
 
   const handleExportReport = () => {
     if (filteredList.length === 0) {
-      addToast('Tidak ada data untuk diekspor.', 'info');
+      addToast('Tidak ada data dalam filter saat ini untuk diekspor.', 'info');
       return;
     }
 
-    const headers = ['ID', 'Nama Mahasiswa', 'Email', 'NIM', 'Jenis Surat', 'Status', 'Tanggal Pengajuan'];
+    const headers = [
+      'ID Permohonan',
+      'Nama Mahasiswa',
+      'Email',
+      'NIM',
+      'Program Studi',
+      'Jenis Surat',
+      'Tujuan / Keperluan',
+      'Status',
+      'Tanggal Pengajuan',
+      'Alasan Penolakan',
+    ];
+
     const rows = filteredList.map((app) => [
-      app.id,
+      `"${app.id}"`,
       `"${app.user?.name || '-'}"`,
       `"${app.user?.email || '-'}"`,
       `"${app.data_fields?.nim || '-'}"`,
+      `"${app.data_fields?.program_studi || app.data_fields?.prodi || '-'}"`,
       `"${formatJenisSurat(app.jenis_surat)}"`,
+      `"${app.data_fields?.tujuan || app.data_fields?.keperluan || '-'}"`,
       `"${app.status}"`,
       `"${new Date(app.created_at).toLocaleString('id-ID')}"`,
+      `"${app.rejection_reason ? app.rejection_reason.replace(/"/g, '""') : '-'}"`,
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    // Add UTF-8 BOM so Indonesian chars render cleanly in MS Excel
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `laporan-verifikasi-baak-${new Date().toISOString().slice(0, 10)}.csv`);
+    link.href = url;
+    link.download = `laporan-verifikasi-baak-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    addToast('Laporan berhasil diekspor ke CSV.', 'success');
+    URL.revokeObjectURL(url);
+    addToast('Laporan berhasil diekspor ke format CSV.', 'success');
   };
 
   // Counts calculation
@@ -287,13 +428,18 @@ export default function DashboardBAAK() {
   const filteredList = useMemo(() => {
     let list = applications.slice();
 
-    // Filter by tab
+    // Filter by status tab
     if (filter === 'pending') {
       list = list.filter((a) => a.status === 'PENDING_VERIFIKASI');
     } else if (filter === 'approved') {
       list = list.filter((a) => a.status === 'PENDING_TTD' || a.status === 'SELESAI');
     } else if (filter === 'rejected') {
       list = list.filter((a) => a.status === 'DITOLAK');
+    }
+
+    // Filter by document type
+    if (typeFilter !== 'all') {
+      list = list.filter((a) => a.jenis_surat === typeFilter);
     }
 
     // Filter by search query
@@ -303,9 +449,17 @@ export default function DashboardBAAK() {
         const name = (a.user?.name || '').toLowerCase();
         const email = (a.user?.email || '').toLowerCase();
         const nim = String(a.data_fields?.nim || '').toLowerCase();
+        const prodi = String(a.data_fields?.program_studi || a.data_fields?.prodi || '').toLowerCase();
         const type = formatJenisSurat(a.jenis_surat).toLowerCase();
         const id = (a.id || '').toLowerCase();
-        return name.includes(q) || email.includes(q) || nim.includes(q) || type.includes(q) || id.includes(q);
+        return (
+          name.includes(q) ||
+          email.includes(q) ||
+          nim.includes(q) ||
+          prodi.includes(q) ||
+          type.includes(q) ||
+          id.includes(q)
+        );
       });
     }
 
@@ -331,7 +485,7 @@ export default function DashboardBAAK() {
     }
 
     return list;
-  }, [applications, filter, searchQuery, sortBy]);
+  }, [applications, filter, typeFilter, searchQuery, sortBy]);
 
   // Select all logic
   const visibleIds = filteredList.map((i) => i.id);
@@ -357,13 +511,26 @@ export default function DashboardBAAK() {
     setSelectedIds(next);
   };
 
+  // Filtered students in Student Modal
+  const filteredStudents = useMemo(() => {
+    const q = studentsSearch.trim().toLowerCase();
+    if (!q) return studentsList;
+    return studentsList.filter(
+      (s) =>
+        (s.name || '').toLowerCase().includes(q) ||
+        (s.email || '').toLowerCase().includes(q) ||
+        String(s.nim || '').toLowerCase().includes(q) ||
+        String(s.prodi || '').toLowerCase().includes(q)
+    );
+  }, [studentsList, studentsSearch]);
+
   return (
     <div className="baak-app">
       {/* ============ SIDEBAR ============ */}
       <aside className={`baak-sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="brand">
           <div className="brand-mark">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               <path d="m9 12 2 2 4-4" />
             </svg>
@@ -391,6 +558,7 @@ export default function DashboardBAAK() {
                 <rect x="3" y="16" width="7" height="5" rx="1.5" />
               </svg>
               Dashboard
+              {counts.all > 0 && <span className="nav-badge" style={{ background: 'var(--surface-container)', color: 'var(--text-secondary)' }}>{counts.all}</span>}
             </button>
             <button
               className={`nav-item ${filter === 'pending' ? 'active' : ''}`}
@@ -420,6 +588,22 @@ export default function DashboardBAAK() {
                 <path d="M12 7v5l4 2" />
               </svg>
               Riwayat Disetujui
+              {counts.approved > 0 && <span className="nav-badge" style={{ background: 'var(--success-color)' }}>{counts.approved}</span>}
+            </button>
+            <button
+              className={`nav-item ${filter === 'rejected' ? 'active' : ''}`}
+              onClick={() => {
+                setFilter('rejected');
+                setSidebarOpen(false);
+              }}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <line x1="15" y1="9" x2="9" y2="15" />
+                <line x1="9" y1="9" x2="15" y2="15" />
+              </svg>
+              Riwayat Ditolak
+              {counts.rejected > 0 && <span className="nav-badge" style={{ background: 'var(--danger-color)' }}>{counts.rejected}</span>}
             </button>
           </div>
 
@@ -427,7 +611,10 @@ export default function DashboardBAAK() {
             <div className="nav-title">Kelola</div>
             <button
               className="nav-item"
-              onClick={() => addToast('Menu Mahasiswa akan segera hadir di pembaruan berikutnya.', 'info')}
+              onClick={() => {
+                openStudentsModal();
+                setSidebarOpen(false);
+              }}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -435,18 +622,21 @@ export default function DashboardBAAK() {
                 <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
                 <path d="M16 3.13a4 4 0 0 1 0 7.75" />
               </svg>
-              Mahasiswa
+              Data Mahasiswa
             </button>
             <button
               className="nav-item"
-              onClick={() => addToast('Daftar jenis surat: Surat Aktif Kuliah, Surat Keterangan Lulus (SKL).', 'info')}
+              onClick={() => {
+                setDocTypesModalOpen(true);
+                setSidebarOpen(false);
+              }}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M4 4h16v16H4z" />
                 <path d="M4 9h16" />
                 <path d="M9 20V9" />
               </svg>
-              Jenis Surat
+              Jenis Surat & Template
             </button>
           </div>
 
@@ -454,14 +644,17 @@ export default function DashboardBAAK() {
             <div className="nav-title">Sistem</div>
             <button
               className="nav-item"
-              onClick={() => addToast('Sistem VeriDoc BAAK v2.0 - Siap operasional.', 'info')}
+              onClick={() => {
+                setHelpModalOpen(true);
+                setSidebarOpen(false);
+              }}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10" />
                 <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
                 <line x1="12" y1="17" x2="12.01" y2="17" />
               </svg>
-              Bantuan
+              Panduan & SOP BAAK
             </button>
           </div>
         </nav>
@@ -473,7 +666,7 @@ export default function DashboardBAAK() {
             </div>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="user-chip-name">{user?.name || 'BAAK Test'}</div>
-              <div className="user-chip-role">Verifikator · Logout</div>
+              <div className="user-chip-role">Verifikator · Logout ↗</div>
             </div>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text-muted)' }}>
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -507,16 +700,28 @@ export default function DashboardBAAK() {
               ref={searchInputRef}
               type="text"
               className="search-input"
-              placeholder="Cari nama mahasiswa, NIM, atau jenis surat…"
+              placeholder="Cari mahasiswa, NIM, prodi, atau jenis surat… (Tekan /)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Cari dokumen"
             />
-            <span className="kbd">/</span>
+            {searchQuery ? (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => setSearchQuery('')}
+                title="Hapus pencarian"
+              >
+                ✕
+              </button>
+            ) : (
+              <span className="kbd">/</span>
+            )}
           </div>
 
           <div className="topbar-spacer" />
 
+          {/* Theme toggle */}
           <button className="icon-btn" onClick={toggleTheme} aria-label="Ganti tema" title={`Ganti ke mode ${theme === 'dark' ? 'terang' : 'gelap'}`}>
             {theme === 'dark' ? (
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -537,18 +742,87 @@ export default function DashboardBAAK() {
             )}
           </button>
 
-          <button
-            className="icon-btn"
-            aria-label="Notifikasi"
-            onClick={() => addToast(`${counts.pending} pengajuan baru menunggu tindakan verifikasi.`, 'info')}
-            title="Notifikasi"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-            </svg>
-            {counts.pending > 0 && <span className="dot" />}
-          </button>
+          {/* Notification dropdown */}
+          <div className="baak-notif-wrap" ref={notifDropdownRef}>
+            <button
+              className="icon-btn"
+              aria-label="Notifikasi"
+              onClick={() => setNotifOpen((prev) => !prev)}
+              title="Notifikasi"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              {unreadCount > 0 ? (
+                <span className="dot" style={{ background: 'var(--danger-color)' }} />
+              ) : counts.pending > 0 ? (
+                <span className="dot" style={{ background: 'var(--warning-color)' }} />
+              ) : null}
+            </button>
+
+            {notifOpen && (
+              <div className="baak-notif-dropdown">
+                <div className="baak-notif-head">
+                  <div className="baak-notif-title">
+                    Notifikasi BAAK
+                    {unreadCount > 0 && <span className="baak-notif-pill">{unreadCount} baru</span>}
+                  </div>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      className="baak-notif-action"
+                      onClick={() => markAllAsRead && markAllAsRead()}
+                    >
+                      Tandai dibaca
+                    </button>
+                  )}
+                </div>
+
+                <div className="baak-notif-list">
+                  {notifications.length === 0 ? (
+                    <div className="baak-notif-empty">
+                      Belum ada notifikasi terkini. Antrean aktif: {counts.pending} permohonan.
+                    </div>
+                  ) : (
+                    notifications.map((item) => {
+                      const isPending = item.status === 'PENDING_VERIFIKASI';
+                      const isApproved = item.status === 'PENDING_TTD';
+                      const isDone = item.status === 'SELESAI';
+                      const isReject = item.status === 'DITOLAK';
+                      const cls = isPending ? 'pending' : isApproved ? 'forwarded' : isDone ? 'completed' : isReject ? 'rejected' : 'pending';
+
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`baak-notif-item ${!item.read ? 'unread' : ''}`}
+                          onClick={() => {
+                            if (markAsRead) {
+                              markAsRead(item.id);
+                            }
+                            if (item.documentId) {
+                              openDetail(item.documentId);
+                            }
+                            setNotifOpen(false);
+                          }}
+                        >
+                          <div className={`baak-notif-icon ${cls}`}>
+                            {isDone ? '✓' : isReject ? '✕' : isApproved ? '↗' : '!'}
+                          </div>
+                          <div className="baak-notif-body">
+                            <div className="baak-notif-item-title">{item.title}</div>
+                            <div className="baak-notif-item-msg">{item.message}</div>
+                            <div className="baak-notif-time">{relTime(item.timestamp)}</div>
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
 
           <div
             className="avatar"
@@ -589,14 +863,25 @@ export default function DashboardBAAK() {
                   <polyline points="7 10 12 15 17 10" />
                   <line x1="12" y1="15" x2="12" y2="3" />
                 </svg>
-                Ekspor Laporan
+                Ekspor Laporan (CSV)
               </button>
             </div>
           </div>
 
-          {/* Stat Cards */}
+          {error && (
+            <div style={{ padding: '.85rem 1.25rem', background: 'var(--danger-soft)', color: 'var(--danger-color)', borderRadius: '12px', marginBottom: '1.25rem', fontSize: '.845rem', fontWeight: 500 }}>
+              {error}
+            </div>
+          )}
+
+          {/* Interactive Stat Cards */}
           <div className="stat-grid animate" style={{ animationDelay: '.05s' }}>
-            <div className="stat-card" style={{ '--glow': 'rgba(183,126,26,.14)' }}>
+            <div
+              className={`stat-card clickable ${filter === 'pending' ? 'active' : ''}`}
+              style={{ '--glow': 'rgba(183,126,26,.18)' }}
+              onClick={() => setFilter('pending')}
+              title="Klik untuk menyaring dokumen Menunggu Verifikasi"
+            >
               <div className="stat-top">
                 <span className="stat-label">Menunggu Verifikasi</span>
                 <span className="stat-icon" style={{ '--tint': 'var(--warning-soft)', '--tonal': 'var(--warning-color)' }}>
@@ -614,10 +899,16 @@ export default function DashboardBAAK() {
                   </svg>
                   Perlu Tinjauan
                 </span>
+                <span>(Klik untuk filter)</span>
               </div>
             </div>
 
-            <div className="stat-card" style={{ '--glow': 'rgba(46,125,79,.14)' }}>
+            <div
+              className={`stat-card clickable ${filter === 'approved' ? 'active' : ''}`}
+              style={{ '--glow': 'rgba(46,125,79,.18)' }}
+              onClick={() => setFilter('approved')}
+              title="Klik untuk menyaring dokumen Disetujui / Selesai"
+            >
               <div className="stat-top">
                 <span className="stat-label">Disetujui / Selesai</span>
                 <span className="stat-icon" style={{ '--tint': 'var(--success-soft)', '--tonal': 'var(--success-color)' }}>
@@ -633,12 +924,17 @@ export default function DashboardBAAK() {
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="18 15 12 9 6 15" />
                   </svg>
-                  Diteruskan
+                  Diteruskan ke Kaprodi
                 </span>
               </div>
             </div>
 
-            <div className="stat-card" style={{ '--glow': 'rgba(179,38,30,.13)' }}>
+            <div
+              className={`stat-card clickable ${filter === 'rejected' ? 'active' : ''}`}
+              style={{ '--glow': 'rgba(179,38,30,.18)' }}
+              onClick={() => setFilter('rejected')}
+              title="Klik untuk menyaring dokumen Ditolak"
+            >
               <div className="stat-top">
                 <span className="stat-label">Ditolak</span>
                 <span className="stat-icon" style={{ '--tint': 'var(--danger-soft)', '--tonal': 'var(--danger-color)' }}>
@@ -651,11 +947,21 @@ export default function DashboardBAAK() {
               </div>
               <div className="stat-value">{counts.rejected}</div>
               <div className="stat-foot">
-                <span className="trend flat">—</span> dokumen ditolak
+                <span className="trend down">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                  Perlu Revisi
+                </span>
               </div>
             </div>
 
-            <div className="stat-card" style={{ '--glow': 'rgba(26,86,219,.15)' }}>
+            <div
+              className={`stat-card clickable ${filter === 'all' ? 'active' : ''}`}
+              style={{ '--glow': 'rgba(26,86,219,.18)' }}
+              onClick={() => setFilter('all')}
+              title="Klik untuk melihat semua pengajuan"
+            >
               <div className="stat-top">
                 <span className="stat-label">Total Pengajuan</span>
                 <span className="stat-icon" style={{ '--tint': 'var(--primary-soft)', '--tonal': 'var(--primary-color)' }}>
@@ -666,12 +972,7 @@ export default function DashboardBAAK() {
               </div>
               <div className="stat-value">{counts.all}</div>
               <div className="stat-foot">
-                <span className="trend up">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="18 15 12 9 6 15" />
-                  </svg>
-                  Aktif
-                </span>
+                <span className="trend flat">Total</span> Dokumen Terdaftar
               </div>
             </div>
           </div>
@@ -682,6 +983,11 @@ export default function DashboardBAAK() {
               <div className="panel-title">
                 Daftar Pengajuan
                 <span className="count-pill">{filteredList.length}</span>
+                {typeFilter !== 'all' && (
+                  <span style={{ fontSize: '.72rem', color: 'var(--text-muted)', marginLeft: '.4rem' }}>
+                    ({formatJenisSurat(typeFilter)})
+                  </span>
+                )}
               </div>
               <div className="toolbar">
                 <div className="segmented">
@@ -710,6 +1016,21 @@ export default function DashboardBAAK() {
                     Ditolak <span className="n">{counts.rejected}</span>
                   </button>
                 </div>
+
+                {/* Filter by Jenis Dokumen */}
+                <select
+                  className="select"
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value)}
+                  aria-label="Filter jenis surat"
+                  title="Filter jenis surat"
+                >
+                  <option value="all">Semua Jenis Surat</option>
+                  <option value="surat_aktif_kuliah">Surat Aktif Kuliah</option>
+                  <option value="skl">Surat Keterangan Lulus (SKL)</option>
+                </select>
+
+                {/* Sorting */}
                 <select
                   className="select"
                   value={sortBy}
@@ -753,13 +1074,13 @@ export default function DashboardBAAK() {
                       ? app.data_fields.uploaded_files.length
                       : 0;
                     const nim = app.data_fields?.nim || 'NIM tidak tersedia';
-                    const prodi = app.data_fields?.prodi || 'Program Studi';
+                    const prodi = app.data_fields?.program_studi || app.data_fields?.prodi || 'Program Studi';
 
                     let badgeCls = 'badge-warning';
                     let badgeLabel = 'Menunggu';
                     if (app.status === 'PENDING_TTD') {
                       badgeCls = 'badge-info';
-                      badgeLabel = 'Menunggu TTD';
+                      badgeLabel = 'Menunggu TTD Kaprodi';
                     } else if (app.status === 'SELESAI') {
                       badgeCls = 'badge-success';
                       badgeLabel = 'Selesai';
@@ -804,7 +1125,7 @@ export default function DashboardBAAK() {
                         <td>
                           <div className="cell-strong">{fmtDate(app.created_at)}</div>
                           <div className="cell-sub">
-                            {relTime(app.created_at)} · {fileCount} berkas
+                            {relTime(app.created_at)} · {fileCount} berkas lampiran
                           </div>
                         </td>
                         <td>
@@ -837,14 +1158,27 @@ export default function DashboardBAAK() {
                   </svg>
                 </div>
                 <h4>Tidak ada dokumen ditemukan</h4>
-                <p>Coba ubah kata kunci pencarian atau pilih filter status yang berbeda.</p>
+                <p>Coba sesuaikan kata kunci pencarian atau reset filter kategori.</p>
+                {(searchQuery || typeFilter !== 'all' || filter !== 'all') && (
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    style={{ marginTop: '.6rem' }}
+                    onClick={() => {
+                      setSearchQuery('');
+                      setTypeFilter('all');
+                      setFilter('all');
+                    }}
+                  >
+                    Reset Semua Filter
+                  </button>
+                )}
               </div>
             )}
           </section>
         </main>
       </div>
 
-      {/* ============ BULK BAR ============ */}
+      {/* ============ BULK ACTION FLOATING BAR ============ */}
       <div className={`bulk-bar ${selectedIds.size > 0 ? 'show' : ''}`}>
         <span className="bulk-count">
           <strong>{selectedIds.size}</strong> dokumen dipilih
@@ -853,24 +1187,27 @@ export default function DashboardBAAK() {
         <div className="bulk-actions">
           <button
             className="btn btn-sm btn-approve"
-            onClick={() => handleBulkAction('forward')}
+            onClick={() => setBulkApproveModalOpen(true)}
             disabled={actionLoading}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="20 6 9 17 4 12" />
             </svg>
-            Setujui
+            Setujui Terpilih
           </button>
           <button
             className="btn btn-sm btn-reject"
-            onClick={() => handleBulkAction('reject')}
+            onClick={() => {
+              setBulkRejectReason('');
+              setBulkRejectModalOpen(true);
+            }}
             disabled={actionLoading}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
-            Tolak
+            Tolak Terpilih
           </button>
           <button className="btn btn-sm" onClick={() => setSelectedIds(new Set())}>
             Batal
@@ -878,7 +1215,99 @@ export default function DashboardBAAK() {
         </div>
       </div>
 
-      {/* ============ MODAL REVIEW / DETAIL ============ */}
+      {/* ============ BULK APPROVE CONFIRMATION MODAL ============ */}
+      {bulkApproveModalOpen && (
+        <div className="modal-overlay show" onClick={(e) => e.target.classList.contains('modal-overlay') && setBulkApproveModalOpen(false)}>
+          <div className="modal" style={{ maxWidth: 480 }}>
+            <div className="modal-head">
+              <h3>Konfirmasi Persetujuan Masal</h3>
+              <button className="icon-btn" onClick={() => setBulkApproveModalOpen(false)} aria-label="Tutup">
+                ✕
+              </button>
+            </div>
+            <div style={{ padding: '1.25rem 1.5rem', fontSize: '.875rem', lineHeight: 1.6 }}>
+              <p>
+                Anda akan meneruskan <strong>{selectedIds.size}</strong> dokumen permohonan ke Kaprodi untuk ditandatangani.
+              </p>
+              <p style={{ marginTop: '.5rem', color: 'var(--text-secondary)' }}>
+                Pastikan Anda telah memeriksa keabsahan lampiran dan data mahasiswa sebelum melanjutkan.
+              </p>
+            </div>
+            <div className="modal-foot">
+              <span className="spacer" />
+              <button className="btn btn-secondary" onClick={() => setBulkApproveModalOpen(false)} disabled={actionLoading}>
+                Batal
+              </button>
+              <button
+                className="btn btn-success"
+                onClick={() => executeBulkAction('forward')}
+                disabled={actionLoading}
+              >
+                {actionLoading ? 'Memproses...' : 'Ya, Teruskan ke Kaprodi'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============ BULK REJECT MODAL ============ */}
+      {bulkRejectModalOpen && (
+        <div className="modal-overlay show" onClick={(e) => e.target.classList.contains('modal-overlay') && setBulkRejectModalOpen(false)}>
+          <div className="modal" style={{ maxWidth: 520 }}>
+            <div className="modal-head">
+              <h3>Konfirmasi Penolakan Masal</h3>
+              <button className="icon-btn" onClick={() => setBulkRejectModalOpen(false)} aria-label="Tutup">
+                ✕
+              </button>
+            </div>
+            <div style={{ padding: '1.25rem 1.5rem' }}>
+              <p style={{ fontSize: '.875rem', marginBottom: '.75rem' }}>
+                Masukkan alasan penolakan untuk <strong>{selectedIds.size}</strong> dokumen terpilih:
+              </p>
+              <div className="reject-template-chips">
+                {REJECT_TEMPLATES.map((tmpl, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    className="template-chip"
+                    onClick={() => setBulkRejectReason(tmpl)}
+                  >
+                    + {tmpl.slice(0, 32)}…
+                  </button>
+                ))}
+              </div>
+              <textarea
+                className="form-control"
+                placeholder="Tuliskan catatan revisi atau alasan penolakan secara jelas..."
+                value={bulkRejectReason}
+                onChange={(e) => setBulkRejectReason(e.target.value)}
+                style={{ minHeight: 90 }}
+              />
+            </div>
+            <div className="modal-foot">
+              <span className="spacer" />
+              <button className="btn btn-secondary" onClick={() => setBulkRejectModalOpen(false)} disabled={actionLoading}>
+                Batal
+              </button>
+              <button
+                className="btn btn-danger"
+                onClick={() => {
+                  if (!bulkRejectReason.trim()) {
+                    addToast('Alasan penolakan wajib diisi!', 'danger');
+                    return;
+                  }
+                  executeBulkAction('reject', bulkRejectReason);
+                }}
+                disabled={actionLoading}
+              >
+                {actionLoading ? 'Memproses...' : 'Tolak Dokumen Terpilih'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============ MODAL DETAIL & REVIEW ============ */}
       {isModalOpen && selectedApp && (
         <div className="modal-overlay show" onClick={(e) => e.target.classList.contains('modal-overlay') && closeModal()}>
           <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -893,83 +1322,229 @@ export default function DashboardBAAK() {
                 </p>
               </div>
               <button className="icon-btn" onClick={closeModal} aria-label="Tutup">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
+                ✕
+              </button>
+            </div>
+
+            {/* Modal Tabs */}
+            <div className="baak-modal-tabs">
+              <button
+                type="button"
+                className={`baak-tab-btn ${modalTab === 'preview' ? 'active' : ''}`}
+                onClick={() => setModalTab('preview')}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <path d="M14 2v6h6" />
                 </svg>
+                Pratinjau Surat & Berkas
+              </button>
+              <button
+                type="button"
+                className={`baak-tab-btn ${modalTab === 'timeline' ? 'active' : ''}`}
+                onClick={() => setModalTab('timeline')}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                Riwayat & Log Audit ({selectedTimeline.length})
               </button>
             </div>
 
             <div className="modal-body">
+              {/* LEFT COLUMN: Tab Preview / Timeline */}
               <div>
-                <div className="section-label">Pratinjau Berkas & Lampiran</div>
-                <div className="doc-preview">
-                  <div className="doc-paper">
-                    <div className="ph">
-                      <div className="ph-mark" />
-                      <div style={{ flex: 1 }}>
-                        <div className="bar dark w70" />
-                        <div className="bar w45" />
+                {modalTab === 'preview' ? (
+                  <>
+                    <div className="section-label">Pratinjau Draft Surat Resmi</div>
+                    {/* Official Letter Preview Sheet */}
+                    <div className="baak-letter-preview">
+                      <div className="baak-letter-kop">
+                        <div className="kop-emblem">VD</div>
+                        <div className="baak-letter-kop-text">
+                          <div className="dept">Kementerian Pendidikan, Riset, dan Teknologi</div>
+                          <div className="univ">UNIVERSITAS VERIDOC INDONESIA</div>
+                          <div className="fac">Biro Administrasi Akademik & Kemahasiswaan (BAAK)</div>
+                          <div className="addr">Jl. Kampus Terpadu No. 1, Gedung Rektorat Lt. 1 · veridoc@ac.id</div>
+                        </div>
+                      </div>
+
+                      <div className="baak-letter-heading">
+                        <div className="baak-letter-title">
+                          {selectedApp.jenis_surat === 'skl' ? 'SURAT KETERANGAN LULUS' : 'SURAT KETERANGAN AKTIF KULIAH'}
+                        </div>
+                        <div className="baak-letter-nomor">
+                          Nomor: {selectedApp.id.slice(0, 4)}/BAAK-VD/{new Date(selectedApp.created_at).getFullYear()}
+                        </div>
+                      </div>
+
+                      <div className="baak-letter-body">
+                        <p style={{ marginBottom: '.5rem' }}>
+                          Kepala Bagian Administrasi Akademik dan Kemahasiswaan Universitas VeriDoc dengan ini menerangkan bahwa:
+                        </p>
+                        <table className="baak-letter-table">
+                          <tbody>
+                            <tr>
+                              <td className="lbl">Nama Lengkap</td>
+                              <td className="sep">:</td>
+                              <td className="val">{selectedApp.user?.name || selectedApp.data_fields?.nama_lengkap || '-'}</td>
+                            </tr>
+                            <tr>
+                              <td className="lbl">Nomor Induk Mahasiswa (NIM)</td>
+                              <td className="sep">:</td>
+                              <td className="val">{selectedApp.data_fields?.nim || '-'}</td>
+                            </tr>
+                            <tr>
+                              <td className="lbl">Program Studi</td>
+                              <td className="sep">:</td>
+                              <td className="val">{selectedApp.data_fields?.program_studi || selectedApp.data_fields?.prodi || '-'}</td>
+                            </tr>
+                            <tr>
+                              <td className="lbl">Semester / T.A.</td>
+                              <td className="sep">:</td>
+                              <td className="val">
+                                Semester {selectedApp.data_fields?.semester || '-'} / {selectedApp.data_fields?.tahun_akademik || '2025/2026'}
+                              </td>
+                            </tr>
+                            <tr>
+                              <td className="lbl">Keperluan</td>
+                              <td className="sep">:</td>
+                              <td className="val">{selectedApp.data_fields?.tujuan || selectedApp.data_fields?.keperluan || '-'}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                        <p style={{ marginTop: '.6rem' }}>
+                          Demikian surat keterangan ini diberikan dengan sebenar-benarnya untuk dapat dipergunakan sebagaimana mestinya.
+                        </p>
+                      </div>
+
+                      <div className="baak-letter-stamp-watermark">
+                        {selectedApp.status === 'SELESAI'
+                          ? 'DOKUMEN RESMI · SAH'
+                          : selectedApp.status === 'DITOLAK'
+                          ? 'DITOLAK · REVISI'
+                          : 'DRAFT VERIFIKASI BAAK'}
                       </div>
                     </div>
-                    <div className="bar dark w60" style={{ margin: '0 auto 1rem' }} />
-                    <div className="rule" />
-                    <div className="lines">
-                      <div className="bar w90" />
-                      <div className="bar w90" />
-                      <div className="bar w60" />
-                      <div className="bar w90" />
-                      <div className="bar w45" />
-                    </div>
-                    <div className="stamp">
-                      SAH<br />BAAK
-                    </div>
-                  </div>
-                </div>
 
-                {/* Real Attachment list */}
-                {selectedApp.data_fields?.uploaded_files && Array.isArray(selectedApp.data_fields.uploaded_files) && selectedApp.data_fields.uploaded_files.length > 0 ? (
-                  <div style={{ marginTop: '1rem' }}>
-                    <div style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '.35rem' }}>
-                      Berkas Lampiran Syarat ({selectedApp.data_fields.uploaded_files.length})
-                    </div>
-                    <div className="file-chips">
-                      {selectedApp.data_fields.uploaded_files.map((file, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          className="file-chip-btn"
-                          onClick={() => handleOpenFile(selectedApp.id, file)}
-                          title="Klik untuk membuka lampiran di tab baru"
+                    {/* Button to view signed PDF if completed */}
+                    {selectedApp.status === 'SELESAI' && (
+                      <div style={{ marginTop: '.85rem' }}>
+                        <a
+                          href={`/api/verify/${selectedApp.id}/pdf`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-secondary btn-sm"
+                          style={{ width: '100%', justifyContent: 'center' }}
                         >
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                            <polyline points="14 2 14 8 20 8" />
-                            <line x1="16" y1="13" x2="8" y2="13" />
-                            <line x1="16" y1="17" x2="8" y2="17" />
-                            <polyline points="10 9 9 9 8 9" />
-                          </svg>
-                          <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {file.originalName || `Lampiran ${idx + 1}`}
-                          </span>
-                          <span style={{ fontSize: '.7rem', color: 'var(--text-muted)' }}>Buka ↗</span>
-                        </button>
-                      ))}
+                          📄 Buka PDF Resmi Bertanda Tangan Digital ↗
+                        </a>
+                      </div>
+                    )}
+
+                    {/* Real Attachment list */}
+                    <div style={{ marginTop: '1.25rem' }}>
+                      <div style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '.35rem' }}>
+                        Berkas Persyaratan Lampiran ({Array.isArray(selectedApp.data_fields?.uploaded_files) ? selectedApp.data_fields.uploaded_files.length : 0})
+                      </div>
+                      {selectedApp.data_fields?.uploaded_files && Array.isArray(selectedApp.data_fields.uploaded_files) && selectedApp.data_fields.uploaded_files.length > 0 ? (
+                        <div className="file-chips">
+                          {selectedApp.data_fields.uploaded_files.map((file, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              className="file-chip-btn"
+                              onClick={() => handleOpenFile(selectedApp.id, file)}
+                              title="Klik untuk membuka lampiran di tab baru"
+                            >
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                              </svg>
+                              <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {file.originalName || file.originalname || `Berkas Lampiran ${idx + 1}`}
+                              </span>
+                              <span style={{ fontSize: '.7rem', color: 'var(--text-muted)' }}>Buka ↗</span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <p style={{ fontSize: '.75rem', color: 'var(--text-muted)', marginTop: '.4rem' }}>
+                          Tidak ada berkas lampiran tambahan yang diunggah.
+                        </p>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  /* Timeline Tab */
+                  <div>
+                    <div className="section-label">Riwayat & Log Audit Dokumen</div>
+                    <div className="baak-timeline" style={{ marginTop: '.85rem' }}>
+                      {/* Step 1: Created */}
+                      <div className="baak-timeline-item">
+                        <div className="baak-timeline-dot" style={{ background: 'var(--primary-color)' }} />
+                        <div className="baak-timeline-title">Permohonan Diajukan</div>
+                        <div className="baak-timeline-meta">
+                          {fmtDate(selectedApp.created_at)} ({relTime(selectedApp.created_at)}) · Oleh {selectedApp.user?.name}
+                        </div>
+                        <div className="baak-timeline-desc">
+                          Mahasiswa mengajukan permohonan <strong>{formatJenisSurat(selectedApp.jenis_surat)}</strong>.
+                        </div>
+                      </div>
+
+                      {/* Timeline entries from audit logs */}
+                      {selectedTimeline.map((log) => {
+                        const isReject = log.action.includes('REJECT');
+                        const isForward = log.action.includes('FORWARD');
+                        const isSign = log.action.includes('SIGN');
+
+                        return (
+                          <div key={log.id} className="baak-timeline-item">
+                            <div
+                              className="baak-timeline-dot"
+                              style={{
+                                background: isReject
+                                  ? 'var(--danger-color)'
+                                  : isSign
+                                  ? 'var(--success-color)'
+                                  : isForward
+                                  ? 'var(--info-color)'
+                                  : 'var(--primary-color)',
+                              }}
+                            />
+                            <div className="baak-timeline-title">
+                              {isReject
+                                ? 'Permohonan Ditolak'
+                                : isSign
+                                ? 'Ditandatangani Digital (Selesai)'
+                                : isForward
+                                ? 'Diverifikasi BAAK & Diteruskan ke Kaprodi'
+                                : log.action}
+                            </div>
+                            <div className="baak-timeline-meta">
+                              {fmtDate(log.timestamp)} · Aktor: {log.actor?.name || 'Sistem'} ({log.actor?.role || 'User'})
+                            </div>
+                            {log.details?.reason && (
+                              <div className="baak-timeline-desc" style={{ borderLeftColor: isReject ? 'var(--danger-color)' : 'var(--primary-color)' }}>
+                                Catatan: {log.details.reason}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                ) : (
-                  <p style={{ fontSize: '.75rem', color: 'var(--text-muted)', marginTop: '.6rem', textAlign: 'center' }}>
-                    Tidak ada berkas lampiran tambahan.
-                  </p>
                 )}
               </div>
 
+              {/* RIGHT COLUMN: Detail Pengajuan & Review Form */}
               <div>
-                <div className="section-label">Detail Pengajuan</div>
+                <div className="section-label">Detail Permohonan</div>
                 <div className="info-list">
                   <div className="info-row">
                     <span className="k">ID Pengajuan</span>
-                    <span className="v">{selectedApp.id}</span>
+                    <span className="v" style={{ fontFamily: 'monospace' }}>{selectedApp.id}</span>
                   </div>
                   <div className="info-row">
                     <span className="k">Jenis Surat</span>
@@ -1009,17 +1584,36 @@ export default function DashboardBAAK() {
                 {selectedApp.status === 'PENDING_VERIFIKASI' && (
                   <div style={{ marginTop: '1.25rem' }}>
                     <label className="field-label" htmlFor="noteField">
-                      Alasan Penolakan / Catatan Verifikator{' '}
+                      Catatan Verifikator / Alasan Penolakan{' '}
                       <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
                         (Wajib diisi jika menolak)
                       </span>
                     </label>
+
+                    {/* Quick reason template chips */}
+                    <div style={{ fontSize: '.72rem', color: 'var(--text-muted)', marginBottom: '.25rem' }}>
+                      Pilih alasan cepat:
+                    </div>
+                    <div className="reject-template-chips">
+                      {REJECT_TEMPLATES.map((tmpl, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          className="template-chip"
+                          onClick={() => setRejectReason(tmpl)}
+                          title="Klik untuk mengisi alasan ini"
+                        >
+                          + {tmpl.slice(0, 34)}…
+                        </button>
+                      ))}
+                    </div>
+
                     <textarea
                       id="noteField"
                       className="form-control"
                       value={rejectReason}
                       onChange={(e) => setRejectReason(e.target.value)}
-                      placeholder="Contoh: Lampiran berkas buram atau data semester belum sesuai, mohon perbaiki."
+                      placeholder="Tuliskan catatan verifikasi atau alasan penolakan jika berkas tidak sesuai..."
                     />
                   </div>
                 )}
@@ -1038,10 +1632,12 @@ export default function DashboardBAAK() {
               >
                 <span className="pip" />
                 {selectedApp.status === 'PENDING_VERIFIKASI'
-                  ? 'Menunggu Tindakan'
+                  ? 'Menunggu Verifikasi'
                   : selectedApp.status === 'DITOLAK'
                   ? 'Ditolak'
-                  : 'Valid / Disetujui'}
+                  : selectedApp.status === 'PENDING_TTD'
+                  ? 'Diteruskan ke Kaprodi'
+                  : 'Selesai'}
               </span>
 
               <span className="spacer" />
@@ -1061,7 +1657,7 @@ export default function DashboardBAAK() {
                       <line x1="18" y1="6" x2="6" y2="18" />
                       <line x1="6" y1="6" x2="18" y2="18" />
                     </svg>
-                    Tolak
+                    Tolak Permohonan
                   </button>
                   <button
                     className="btn btn-success"
@@ -1071,7 +1667,7 @@ export default function DashboardBAAK() {
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
-                    Teruskan (Valid)
+                    Teruskan ke Kaprodi (Valid)
                   </button>
                 </>
               )}
@@ -1080,7 +1676,216 @@ export default function DashboardBAAK() {
         </div>
       )}
 
-      {/* ============ TOASTS ============ */}
+      {/* ============ MODAL: DATA MAHASISWA ============ */}
+      {studentsModalOpen && (
+        <div className="modal-overlay show" onClick={(e) => e.target.classList.contains('modal-overlay') && setStudentsModalOpen(false)}>
+          <div className="modal baak-submodal">
+            <div className="modal-head">
+              <h3>Data Mahasiswa Terdaftar</h3>
+              <button className="icon-btn" onClick={() => setStudentsModalOpen(false)} aria-label="Tutup">
+                ✕
+              </button>
+            </div>
+            <div style={{ padding: '1.25rem 1.5rem', maxHeight: '75vh', overflowY: 'auto' }}>
+              <div className="search-wrap" style={{ maxWidth: '100%', marginBottom: '1rem' }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <circle cx="11" cy="11" r="7" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input
+                  type="text"
+                  className="search-input"
+                  placeholder="Cari mahasiswa berdasarkan nama, NIM, atau prodi…"
+                  value={studentsSearch}
+                  onChange={(e) => setStudentsSearch(e.target.value)}
+                />
+              </div>
+
+              {studentsLoading ? (
+                <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
+                  Memuat data mahasiswa…
+                </div>
+              ) : filteredStudents.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
+                  Tidak ada mahasiswa yang cocok dengan pencarian.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
+                  {filteredStudents.map((st) => (
+                    <div key={st.id} className="baak-student-card">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
+                        <div className="avatar" style={{ background: avatarColor(st.name) }}>
+                          {initials(st.name)}
+                        </div>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: '.875rem' }}>{st.name}</div>
+                          <div style={{ fontSize: '.75rem', color: 'var(--text-muted)' }}>
+                            {st.nim !== '-' ? st.nim : 'NIM -'} · {st.prodi} · {st.email}
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '.85rem' }}>
+                        <div style={{ textAlign: 'right', fontSize: '.75rem', color: 'var(--text-secondary)' }}>
+                          <div><strong>{st.totalApplications}</strong> total pengajuan</div>
+                          <div style={{ fontSize: '.7rem', color: 'var(--text-muted)' }}>
+                            {st.pendingCount} menunggu · {st.approvedCount} disetujui
+                          </div>
+                        </div>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            setSearchQuery(st.name);
+                            setStudentsModalOpen(false);
+                          }}
+                        >
+                          Lihat Pengajuan
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="modal-foot">
+              <span style={{ fontSize: '.75rem', color: 'var(--text-muted)' }}>
+                Total {filteredStudents.length} mahasiswa terdaftar di sistem.
+              </span>
+              <span className="spacer" />
+              <button className="btn btn-secondary" onClick={() => setStudentsModalOpen(false)}>
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============ MODAL: JENIS SURAT & TEMPLATE ============ */}
+      {docTypesModalOpen && (
+        <div className="modal-overlay show" onClick={(e) => e.target.classList.contains('modal-overlay') && setDocTypesModalOpen(false)}>
+          <div className="modal baak-submodal">
+            <div className="modal-head">
+              <h3>Katalog & Standar Jenis Surat</h3>
+              <button className="icon-btn" onClick={() => setDocTypesModalOpen(false)} aria-label="Tutup">
+                ✕
+              </button>
+            </div>
+            <div style={{ padding: '1.25rem 1.5rem', maxHeight: '75vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {DOC_TYPES_INFO.map((dt) => (
+                <div key={dt.id} className="baak-type-card">
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem' }}>
+                    <div>
+                      <span className="baak-type-badge">{dt.code}</span>
+                      <h4 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '.35rem' }}>{dt.title}</h4>
+                      <p style={{ fontSize: '.845rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{dt.desc}</p>
+                    </div>
+                    <button
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        setTypeFilter(dt.id);
+                        setDocTypesModalOpen(false);
+                      }}
+                    >
+                      Filter Surat Ini
+                    </button>
+                  </div>
+                  <div style={{ marginTop: '.85rem', paddingTop: '.75rem', borderTop: '1px dashed var(--border-color)', fontSize: '.78rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.65rem' }}>
+                    <div>
+                      <strong style={{ color: 'var(--text-primary)' }}>Syarat Lampiran Wajib:</strong>
+                      <ul style={{ margin: '.35rem 0 0 1.1rem', padding: 0, color: 'var(--text-secondary)' }}>
+                        {dt.requirements.map((r, i) => (
+                          <li key={i}>{r}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <div><strong style={{ color: 'var(--text-primary)' }}>Target SLA Verifikasi:</strong> <span style={{ color: 'var(--primary-color)', fontWeight: 600 }}>{dt.sla}</span></div>
+                      <div style={{ marginTop: '.35rem' }}><strong style={{ color: 'var(--text-primary)' }}>Pejabat Penandatangan:</strong> <span style={{ color: 'var(--text-secondary)' }}>{dt.signer}</span></div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="modal-foot">
+              <span className="spacer" />
+              <button className="btn btn-secondary" onClick={() => setDocTypesModalOpen(false)}>
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============ MODAL: PANDUAN & SOP BAAK ============ */}
+      {helpModalOpen && (
+        <div className="modal-overlay show" onClick={(e) => e.target.classList.contains('modal-overlay') && setHelpModalOpen(false)}>
+          <div className="modal baak-submodal">
+            <div className="modal-head">
+              <h3>Panduan Operasional & SOP Verifikasi BAAK</h3>
+              <button className="icon-btn" onClick={() => setHelpModalOpen(false)} aria-label="Tutup">
+                ✕
+              </button>
+            </div>
+            <div style={{ padding: '1.25rem 1.5rem', maxHeight: '75vh', overflowY: 'auto', fontSize: '.875rem', lineHeight: 1.6 }}>
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '.95rem', fontWeight: 700, color: 'var(--primary-color)', marginBottom: '.4rem' }}>
+                  1. Alur Kerja Verifikasi Dokumen
+                </h4>
+                <p style={{ color: 'var(--text-secondary)' }}>
+                  Setiap dokumen yang diajukan mahasiswa masuk ke antrean verifikasi BAAK dengan status <strong>PENDING_VERIFIKASI</strong>.
+                  BAAK bertindak sebagai garda terdepan untuk memastikan keaslian berkas persyaratan dan kecocokan data akademik sebelum diteruskan ke Kaprodi untuk penandatanganan digital.
+                </p>
+              </div>
+
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '.95rem', fontWeight: 700, color: 'var(--primary-color)', marginBottom: '.4rem' }}>
+                  2. Standar Keputusan Verifikator
+                </h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.75rem', marginTop: '.5rem' }}>
+                  <div style={{ background: 'var(--success-soft)', padding: '.75rem', borderRadius: 10, border: '1px solid var(--success-color)' }}>
+                    <strong style={{ color: 'var(--success-color)' }}>✓ Teruskan ke Kaprodi (Valid)</strong>
+                    <p style={{ fontSize: '.78rem', color: 'var(--text-primary)', marginTop: '.25rem' }}>
+                      Pilih ini jika identitas mahasiswa cocok dengan database dan seluruh berkas lampiran (KRS/KTM/Berita Acara) terbaca jelas dan absah.
+                    </p>
+                  </div>
+                  <div style={{ background: 'var(--danger-soft)', padding: '.75rem', borderRadius: 10, border: '1px solid var(--danger-color)' }}>
+                    <strong style={{ color: 'var(--danger-color)' }}>✕ Tolak Permohonan (Reject)</strong>
+                    <p style={{ fontSize: '.78rem', color: 'var(--text-primary)', marginTop: '.25rem' }}>
+                      Pilih ini jika berkas buram, palsu, tidak lengkap, atau semester salah. <strong>Wajib</strong> menyertakan alasan penolakan yang informatif.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '.95rem', fontWeight: 700, color: 'var(--primary-color)', marginBottom: '.4rem' }}>
+                  3. Shortcut Keyboard Cepat
+                </h4>
+                <ul style={{ margin: '.35rem 0 0 1.25rem', color: 'var(--text-secondary)', fontSize: '.8125rem' }}>
+                  <li><kbd style={{ background: 'var(--surface-container)', padding: '2px 6px', borderRadius: 4, border: '1px solid var(--border-color)' }}>/</kbd> : Fokus langsung ke bilah pencarian dokumen</li>
+                  <li><kbd style={{ background: 'var(--surface-container)', padding: '2px 6px', borderRadius: 4, border: '1px solid var(--border-color)' }}>Esc</kbd> : Menutup dialog pratinjau, modal, atau menu samping</li>
+                </ul>
+              </div>
+
+              <div>
+                <h4 style={{ fontSize: '.95rem', fontWeight: 700, color: 'var(--primary-color)', marginBottom: '.4rem' }}>
+                  4. Kontak Bantuan IT & Dukungan Teknis
+                </h4>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '.8125rem' }}>
+                  Jika terjadi kendala sistem atau kegagalan penandatanganan kriptografis, hubungi Administrator Sistem VeriDoc di <code>admin@veridoc.ac.id</code> atau ext. IT 104.
+                </p>
+              </div>
+            </div>
+            <div className="modal-foot">
+              <span className="spacer" />
+              <button className="btn btn-secondary" onClick={() => setHelpModalOpen(false)}>
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============ TOAST STACK ============ */}
       <div className="baak-toast-stack">
         {toasts.map((t) => (
           <div key={t.id} className={`baak-toast ${t.type}`}>

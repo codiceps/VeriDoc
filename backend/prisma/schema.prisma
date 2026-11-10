@@ -60,6 +60,7 @@ model RootCa {
   created_at            DateTime @default(now())
 
   certificates Certificate[]
+  issuedCertificates Certificate[] @relation("CertificateIssuer")
 
   @@map("root_ca")
 }
@@ -76,9 +77,14 @@ model Certificate {
   issued_at                 DateTime
   expires_at                DateTime
   created_at                DateTime        @default(now())
+  // IssuerSerial root CA penerbit + tanda tangan root atas sertifikat ini (kanonik
+  // generateSignedCert); root CA self-signed mengisi serial + tanda tangannya sendiri
+  signature_issuer          String?
+  issuer_signature          String?
 
   user       User        @relation(fields: [user_id], references: [id])
   root_ca    RootCa      @relation(fields: [root_ca_id], references: [id])
+  issuedBy   RootCa?     @relation("CertificateIssuer", fields: [signature_issuer], references: [serial_number], onDelete: Restrict, onUpdate: Cascade)
   signatures Signature[]
 
   @@map("certificates")

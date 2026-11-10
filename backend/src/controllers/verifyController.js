@@ -2,21 +2,66 @@ const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const crypto = require('crypto');
 
+/*
+ * Validasi rantai sertifikat (Konsolidasi K10).
+ * Memastikan sertifikat penandatangan benar-benar diterbitkan root CA:
+ * 1) verifikasi tanda tangan root (certificate.issuer_signature, hex) atas
+ *    certData kanonik generateSignedCert (JSON {serial, commonName,
+ *    issuerSerial, publicKey, validFrom, validTo}) dengan root_ca.public_key_pem;
+ * 2) certificate.signature_issuer wajib cocok dengan serial root CA;
+ * 3) masa berlaku root CA dan sertifikat diperiksa pada waktu verifikasi.
+ */
+exports.verifyCertificateChain = (certificate, rootCa) => {
+  try {
+    if (!certificate || !rootCa || !certificate.issuer_signature || !certificate.signature_issuer) return false;
+
+    // 1) Verifikasi tanda tangan root atas certData kanonik
+    const certData = JSON.stringify({
+      serial: certificate.serial_number,
+      commonName: certificate.common_name,
+      issuerSerial: certificate.signature_issuer,
+      publicKey: certificate.public_key_pem,
+      validFrom: new Date(certificate.issued_at).toISOString(),
+      validTo: new Date(certificate.expires_at).toISOString(),
+    });
+    const verify = crypto.createVerify('SHA256');
+    verify.update(certData);
+    verify.end();
+    const issuerSignatureValid = verify.verify(rootCa.public_key_pem, certificate.issuer_signature, 'hex');
+    if (!issuerSignatureValid) return false;
+
+    // 2) IssuerSerial wajib cocok dengan serial root CA penerbit
+    if (certificate.signature_issuer !== rootCa.serial_number) return false;
+
+    // 3) Masa berlaku root CA dan sertifikat
+    const now = new Date();
+    const certPeriodValid = now >= new Date(certificate.issued_at) && now <= new Date(certificate.expires_at);
+    const rootPeriodValid = now >= new Date(rootCa.valid_from) && now <= new Date(rootCa.valid_to);
+    return certPeriodValid && rootPeriodValid;
+  } catch {
+    return false;
+  }
+};
+
 exports.verifyDocument = async (req, res, next) => {
   try {
     const { documentId } = req.params;
     console.log("Verify called with documentId:", documentId);
 
-    // 1. Fetch document and related signature and certificate
+    // 1. Fetch document and related signature and certificate (plus root CA penerbit)
     const document = await prisma.document.findUnique({
       where: { id: documentId },
       include: {
         signature: {
           include: {
-            certificate: true
-          }
-        }
-      }
+            certificate: {
+              include: {
+                issuedBy: true,
+              },
+            },
+          },
+        },
+      },
     });
 
     if (!document) {
@@ -49,6 +94,12 @@ exports.verifyDocument = async (req, res, next) => {
         }
       });
     }
+
+    // Validasi rantai sertifikat sampai root CA (lihat verifyCertificateChain di atas).
+    // Sumber root: relasi signature_issuer; fallback root_ca_id (kompatibel data lama).
+    const certificate = signature.certificate;
+    const rootCa = certificate.issuedBy || certificate.root_ca;
+    const chainValid = exports.verifyCertificateChain(certificate, rootCa);
 
     // 3. Recompute Field Hashes
     const dataFields = document.data_fields || {};
@@ -117,7 +168,7 @@ exports.verifyDocument = async (req, res, next) => {
 
     // Final verification status
     const allFieldsValid = fieldStatus.every(f => f.status === 'VALID');
-    const fullyVerified = allFieldsValid && rootHashValid && signatureValid && certValid;
+    const fullyVerified = allFieldsValid && rootHashValid && signatureValid && certValid && chainValid;
 
     // Filter response body: no user_id, actor_id, or internal metadata
     return res.status(200).json({
@@ -134,6 +185,7 @@ exports.verifyDocument = async (req, res, next) => {
           all_fields_match: allFieldsValid,
           root_hash_match: rootHashValid,
           signature_valid: signatureValid,
+          chain_valid: chainValid,
           certificate_status: certValid ? 'AKTIF' : 'EXPIRED'
         },
         certificate_info: {

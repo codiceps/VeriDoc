@@ -239,9 +239,40 @@ exports.getFile = async (req, res, next) => {
       throw new AppError('Forbidden', 403);
     }
 
+    /*
+     * Pertahanan 1 — whitelist nama berkas. Validasi SETELAH decode (Express sudah
+     * mendekode params) dan SEBELUM dipakai di path. Tolak selain [A-Za-z0-9._-],
+     * serta '/', '\\', '..', dan byte NUL (poison null-byte).
+     */
+    const NAME_RE = /^[A-Za-z0-9._-]+$/;
+    if (!NAME_RE.test(filename) || filename.includes('/') || filename.includes('\\')
+      || filename.includes('..') || filename.includes('\u0000')) {
+      throw new AppError('Nama berkas tidak valid', 400);
+    }
+
+    /*
+     * Pertahanan 2 — berkas harus benar-benar milik dokumen :id (metadata
+     * data_fields.uploaded_files), bukan sekadar ada di uploads/.
+     */
+    const meta = (document.data_fields || {}).uploaded_files || [];
+    const owned = Array.isArray(meta) && meta.some((f) => typeof f?.path === 'string'
+      && f.path.replace(/^uploads[/\\]+/, '') === filename);
+    if (!owned) {
+      throw new AppError('Berkas tidak ditemukan pada permohonan ini', 404);
+    }
+
+    /*
+     * Pertahanan 3 — containment check: hasil path.resolve wajib tetap di dalam
+     * UPLOADS_DIR. Whitelist membuat ini redundan, dipertahankan sebagai jaring
+     * pengaman bila validasi nama berubah di masa depan.
+     */
     const path = require('path');
     const fs = require('fs');
-    const fullPath = path.resolve(`uploads/${filename}`);
+    const UPLOADS_DIR = path.resolve('uploads');
+    const fullPath = path.resolve(UPLOADS_DIR, filename);
+    if (!fullPath.startsWith(UPLOADS_DIR + path.sep)) {
+      throw new AppError('Akses berkas di luar direktori uploads tidak diizinkan', 403);
+    }
 
     if (!fs.existsSync(fullPath)) {
       throw new AppError('File tidak ditemukan', 404);

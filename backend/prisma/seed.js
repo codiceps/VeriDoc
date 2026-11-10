@@ -233,6 +233,9 @@ async function main() {
       status: 'AKTIF',
       issued_at: kaprodiCert.validFrom,
       expires_at: kaprodiCert.validTo,
+      // IssuerSerial root CA + tanda tangan root atas sertifikat (kanonik generateSignedCert)
+      signature_issuer: rootCaCert.serialNumber,
+      issuer_signature: kaprodiCert.signature,
     },
   });
   console.log(`  ✅ Certificate Kaprodi: ${kaprodiCert.serialNumber}`);

@@ -7,3 +7,6 @@ build/
 uploads/
 backend/uploads/
 .idea/
+fake.key
+fake.crt
+backup_sebelum_uji.sql

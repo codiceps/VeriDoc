@@ -8,9 +8,12 @@ services:
       POSTGRES_PASSWORD: mysecretpassword
       POSTGRES_DB: sivaliddoc
     ports:
-      - "5432:5432"
+      - "5434:5432"   # host 5434 (hindari bentrok PostgreSQL 18 native (5432) dan kontainer proyek lain journalix-db (5433) di host); dalam kontainer tetap 5432
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # Migrasi + schema Prisma ikut ter-mount agar `prisma migrate deploy` di kontainer
+      # selalu memakai versi terbaru dari repo (lihat migrasi 20261108110000).
+      - ./backend/prisma:/app/prisma
 
   backend:
     build:
@@ -34,6 +37,7 @@ services:
       - ./backend/src:/app/src
       - ./backend/keys:/app/keys
       - ./backend/uploads:/app/uploads
+      - ./backend/prisma:/app/prisma
 
   frontend:
     build:

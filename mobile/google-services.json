@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "638028542133",
+    "project_id": "veridoc-15b5c",
+    "storage_bucket": "veridoc-15b5c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:638028542133:android:a289cb991e0547a940cefc",
+        "android_client_info": {
+          "package_name": "com.codiceps.veridoc"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAPzb4err2PXRibfo_zM7zPuhQ7E-mjkaI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

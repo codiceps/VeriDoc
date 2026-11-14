@@ -50,3 +50,4 @@ yarn-error.*
 *.tsbuildinfo
 /ios
 /android
+docker-compose.yml

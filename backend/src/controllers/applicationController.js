@@ -59,13 +59,33 @@ exports.create = async (req, res, next) => {
   }
 };
 
+const PAGE_DEFAULT = 1;
+const LIMIT_DEFAULT = 20;
+const LIMIT_MAX = 50;
+
+function parsePagination(query) {
+  const hasPage = query.page !== undefined;
+  const hasLimit = query.limit !== undefined;
+  if (!hasPage && !hasLimit) return null;
+
+  const page = hasPage ? Number.parseInt(query.page, 10) : PAGE_DEFAULT;
+  const limit = hasLimit ? Number.parseInt(query.limit, 10) : LIMIT_DEFAULT;
+  if (!Number.isInteger(page) || page < 1) {
+    throw new AppError('Parameter page tidak valid', 400);
+  }
+  if (!Number.isInteger(limit) || limit < 1 || limit > LIMIT_MAX) {
+    throw new AppError('Parameter limit tidak valid (1-50)', 400);
+  }
+  return { page, limit };
+}
+
 exports.list = async (req, res, next) => {
   try {
     const userId = req.user.id;
+    const pagination = parsePagination(req.query);
 
-    const documents = await prisma.document.findMany({
+    const baseQuery = {
       where: { user_id: userId },
-      orderBy: { created_at: 'desc' },
       select: {
         id: true,
         jenis_surat: true,
@@ -75,9 +95,45 @@ exports.list = async (req, res, next) => {
         created_at: true,
         updated_at: true,
       },
-    });
+    };
 
-    return success(res, { documents });
+    /*
+     * Mode tanpa paginasi: jalur lama persis (kompatibel mundur untuk web
+     * ApplicationList/DashboardMahasiswa dan klien lama).
+     */
+    if (!pagination) {
+      const documents = await prisma.document.findMany({
+        ...baseQuery,
+        orderBy: { created_at: 'desc' },
+      });
+      return success(res, { documents });
+    }
+
+    /*
+     * Mode paginasi (?page dan/atau ?limit): urutan deterministik
+     * created_at lalu id (penyangga item created_at sama), total via count
+     * dalam satu transaksi.
+     */
+    const { page, limit } = pagination;
+    const [documents, total] = await prisma.$transaction([
+      prisma.document.findMany({
+        ...baseQuery,
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.document.count({ where: { user_id: userId } }),
+    ]);
+
+    return success(res, {
+      documents,
+      pagination: {
+        total,
+        page,
+        limit,
+        hasMore: page * limit < total,
+      },
+    });
   } catch (err) {
     next(err);
   }

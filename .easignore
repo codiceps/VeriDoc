@@ -1,0 +1,52 @@
+# .easignore — mengontrol isi unggahan EAS Build.
+# Bila file ini ada, EAS memakainya MENGGANTIKAN .gitignore saat mengunggah
+# (docs resmi EAS: "The .easignore file specifies which files should be
+# excluded from the build archive... it overrides the .gitignore file").
+# Direktori non-mobile dan file sensitif dikecualikan; aset mobile/assets
+# dan google-services.json TIDAK dikecualikan.
+
+# === Direktori non-mobile (backend & web dijalankan di laptop, bukan EAS) ===
+backend/
+frontend/
+docs/
+sprint/
+brain/
+design/
+extracted_docx/
+
+# === Sensitif: eksplisit (tetap ada walau parent di atas berubah) ===
+backend/keys/
+backend/uploads/
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.jks
+
+# === Salinan pola .gitignore (root) ===
+node_modules/
+dist/
+build/
+.DS_Store
+*.log
+uploads/
+.idea/
+backup_sebelum_uji.sql
+
+# === Salinan pola mobile/.gitignore ===
+.expo/
+web-build/
+expo-env.d.ts
+.kotlin/
+*.orig.*
+*.p8
+*.mobileprovision
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.tsbuildinfo
+/ios
+/android

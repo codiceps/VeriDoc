@@ -149,3 +149,45 @@ di-gitignore). Konsekuensi:
 | `eas build --profile development --platform android` | BELUM DIJALANKAN (pengguna) |
 | Pasang APK + login pertama dari HP (§12.0.2a) | BELUM DIJALANKAN (pengguna) |
 | Uji deep link `veridoc://` (§12.0.2b) | BELUM DIJALANKAN (pengguna) |
+
+## 12.0b Paginasi daftar pengajuan Mahasiswa — BELUM DIUJI DI HP
+
+**Backend** (`backend/src/controllers/applicationController.js`, hanya `exports.list`, commit terpisah):
+- Tanpa `page`/`limit`: jalur lama persis (`orderBy: { created_at: 'desc' }`, respons
+  `{ success, message, data: { documents } }`) — kompatibel mundur untuk web
+  `ApplicationList.jsx` & `DashboardMahasiswa.jsx` (pemanggil terverifikasi; BAAK/Kaprodi
+  memakai endpoint `/api/baak`, `/api/kaprodi`, tidak tersentuh).
+- Dengan `page` dan/atau `limit` (int; page ≥ 1, limit 1–50, default 1/20; tidak valid →
+  AppError 400): `prisma.$transaction([findMany, count])`, `orderBy: [{ created_at: 'desc' },
+  { id: 'desc' }]`, `skip=(page-1)*limit`, `take=limit`; respons ditambah
+  `data.pagination = { total, page, limit, hasMore }` dengan `hasMore = page*limit < total`.
+  Bentuk `{ success, message, data }` tidak berubah.
+
+**Mobile** (ukuran halaman 20, `PAGE_SIZE` di `documents.ts`):
+- `listMyDocuments(page?, limit?)` — tanpa argumen = jalur lama; dengan page = params
+  `?page&limit`; mengembalikan `{ documents, pagination? }`; urutan tetap dirapikan
+  `sortDocumentsNewestFirst` (commit e8519ca tetap berlaku; tidak konflik).
+- Layar daftar `app/(tabs)/pengajuan/index.tsx`: ScrollView+map → **FlatList**
+  (`ListHeaderComponent` judul + focusError; `ListFooterComponent` spinner "memuat lebih" +
+  baris "Coba lagi" + tombol buat pengajuan; `ListEmptyComponent` EmptyView lama).
+  `onEndReached` (threshold 0.5) dijaga `loadingMoreRef` + `hasMoreRef`; append halaman
+  dibuang duplikat by id sebelum sort; **gagal halaman berikut TIDAK mengganti daftar**
+  (hanya footer Coba lagi). Refresh/fokus ulang = halaman 1; respons halaman lama diabaikan
+  lewat `requestSeq` (satu seq global utk load & loadMore). Guard `mountedRef`, LoadingView,
+  ErrorView awal, EmptyView tetap berlaku.
+- Pemanggil `listMyDocuments()` lain: hanya layar daftar ini (grep seluruh `mobile/src`:
+  `api/documents.ts` + `app/(tabs)/pengajuan/index.tsx`). Beranda (`(tabs)/index.tsx`)
+  tidak memanggilnya — tidak ada perilaku lain yang berubah.
+
+**Uji yang dijalankan pengguna di HP (dicatat nanti sebagai "dilakukan oleh pengguna"):**
+1. Daftar ≤ 20 item: tampil utuh, tanpa spinner "memuat lebih", tanpa Coba lagi.
+2. > 20 item (buat ≥ 21 pengajuan): 20 tampil; gulir ke bawah → halaman 2 otomatis
+   ter-append tanpa duplikat; item terbaru tetap di atas.
+3. Pull-to-refresh: kembali ke 20 teratas; tidak dobel item.
+4. Pengajuan baru → muncul di atas setelah kembali ke daftar (fokus ulang).
+5. Matikan backend lalu gulir melewati halaman terakhir: muncul baris Coba lagi, daftar
+   tetap utuh; nyalakan backend, ketuk Coba lagi → halaman berikut ter-append.
+6. Web Mahasiswa (ApplicationList, Dashboard) masih tampil normal tanpa param (regresi).
+
+**Verifikasi agent:** `node --check` backend OK; `npx tsc --noEmit` exit 0; `npx expo lint`
+exit 0 (0 error, 0 warning); `npx expo export --platform android` exit 0 (bundle 3.6MB).

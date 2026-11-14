@@ -29,15 +29,42 @@ export type DocumentDetail = DocumentSummary & {
   security: SecurityProof | null;
 };
 
-/** GET /applications — daftar pengajuan milik pengguna (urut terbaru). */
-export async function listMyDocuments(): Promise<DocumentSummary[]> {
-  const response = await client.get('/applications');
+/** Metadata paginasi (Task 12.0b) — hanya ada bila server mengirimkannya. */
+export type PaginationMeta = {
+  total: number;
+  page: number;
+  limit: number;
+  hasMore: boolean;
+};
+
+/**
+ * GET /applications — daftar pengajuan milik pengguna.
+ * Tanpa argumen: respons tanpa paginasi (jalur lama, identik perilaku e8519ca).
+ * Dengan page/limit: server urut created_at desc; data.pagination berisi total,
+ * page, limit, hasMore. Urutan akhir tetap dirapikan sortDocumentsNewestFirst.
+ */
+export const PAGE_SIZE = 20;
+
+export async function listMyDocuments(
+  page?: number,
+  limit: number = PAGE_SIZE,
+): Promise<{ documents: DocumentSummary[]; pagination?: PaginationMeta }> {
+  const hasPage = typeof page === 'number';
+  const response = await client.get('/applications', {
+    params: hasPage ? { page, limit } : undefined,
+  });
   const documents = response.data?.data?.documents;
   if (!Array.isArray(documents)) {
     throw new Error('Respons daftar pengajuan tidak berisi documents');
   }
-  // Urutkan eksplisit terbaru di atas (jangan bergantung urutan server).
-  return sortDocumentsNewestFirst(documents as DocumentSummary[]);
+  const pagination = response.data?.data?.pagination;
+  return {
+    documents: sortDocumentsNewestFirst(documents as DocumentSummary[]),
+    pagination:
+      pagination && typeof pagination.total === 'number' && typeof pagination.hasMore === 'boolean'
+        ? (pagination as PaginationMeta)
+        : undefined,
+  };
 }
 
 /** GET /applications/:id — detail + timeline. 403/404 bila bukan miliknya. */

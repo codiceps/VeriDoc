@@ -2,28 +2,35 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
+  FlatList,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { listMyDocuments, type DocumentSummary } from '@/api/documents';
+import {
+  listMyDocuments,
+  PAGE_SIZE,
+  type DocumentSummary,
+} from '@/api/documents';
+import { formatDateIndo, sortDocumentsNewestFirst, statusMeta } from '@/utils/documentStatus';
 import { EmptyView } from '@/components/EmptyView';
 import { ErrorView } from '@/components/ErrorView';
 import { LoadingView } from '@/components/LoadingView';
 import { JENIS_SURAT_LABELS } from '@/constants/applicationForm';
 import { colors, radius, spacing, typography } from '@/constants/theme';
-import { formatDateIndo, statusMeta } from '@/utils/documentStatus';
 import { mapApiError, isNetworkError } from '@/utils/apiError';
 
 /**
- * Daftar pengajuan milik mahasiswa (Task 11.2).
- * Dimuat ulang saat layar fokus (diam-diam bila daftar sudah ada), tanpa
- * polling. Respons lambat/terlambat diabaikan (requestSeq + mountedRef).
+ * Daftar pengajuan milik mahasiswa (Task 11.2; paginasi Task 12.0b).
+ * FlatList + onEndReached memuat halaman berikut (append, ukuran 20), tanpa
+ * memuat ulang seluruh daftar. Dimuat ulang saat layar fokus (diam-diam bila
+ * daftar sudah ada), tanpa polling. Respons lambat/terlambat diabaikan
+ * (requestSeq + mountedRef).
  */
 export default function PengajuanListScreen() {
   const [documents, setDocuments] = useState<DocumentSummary[] | null>(null);
@@ -31,22 +38,34 @@ export default function PengajuanListScreen() {
   const [refreshing, setRefreshing] = useState(false); // tarik-untuk-refresh
   const [error, setError] = useState<string | null>(null);
   const [focusError, setFocusError] = useState<string | null>(null); // gagal muat-ulang diam
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null); // gagal halaman berikut
+  const [loadingMore, setLoadingMore] = useState(false); // spinner footer
 
   const mountedRef = useRef(true);
   const requestSeqRef = useRef(0);
+  const pageRef = useRef(1);
+  const hasMoreRef = useRef(false);
+  const loadingMoreRef = useRef(false);
+  const hasLoadedRef = useRef(false); // daftar sudah pernah dimuat?
+  const documentsRef = useRef<DocumentSummary[] | null>(null); // cermin state utk merge
 
+  /** Muat satu halaman (initial/refresh = halaman 1; selanjutnya append). */
   const load = useCallback(async (mode: 'initial' | 'refresh' | 'silent') => {
     const seq = ++requestSeqRef.current;
     if (mode === 'initial') setLoading(true);
     if (mode === 'refresh') setRefreshing(true);
 
     try {
-      const data = await listMyDocuments();
+      const data = await listMyDocuments(1, PAGE_SIZE);
       if (!mountedRef.current || seq !== requestSeqRef.current) return; // terlambat / unmount
       hasLoadedRef.current = true;
-      setDocuments(data);
+      setDocuments(data.documents);
+      documentsRef.current = data.documents;
+      pageRef.current = 1;
+      hasMoreRef.current = data.pagination?.hasMore ?? false;
       setError(null);
       setFocusError(null);
+      setLoadMoreError(null);
     } catch (err) {
       if (!mountedRef.current || seq !== requestSeqRef.current) return;
       if (mode === 'silent') {
@@ -63,7 +82,38 @@ export default function PengajuanListScreen() {
     }
   }, []);
 
-  const hasLoadedRef = useRef(false); // daftar sudah pernah dimuat?
+  /** Muat halaman berikutnya; append tanpa duplikat id. */
+  const loadMore = useCallback(async () => {
+    if (loadingMoreRef.current || !hasMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setLoadMoreError(null);
+    const seq = ++requestSeqRef.current;
+    const nextPage = pageRef.current + 1;
+    try {
+      const data = await listMyDocuments(nextPage, PAGE_SIZE);
+      if (!mountedRef.current || seq !== requestSeqRef.current) return; // fokus/refresh mengalahkan respons lama
+      hasLoadedRef.current = true;
+      const seen = new Set((documentsRef.current ?? []).map((d) => d.id));
+      const merged = sortDocumentsNewestFirst([
+        ...(documentsRef.current ?? []),
+        ...data.documents.filter((d) => !seen.has(d.id)),
+      ]);
+      setDocuments(merged);
+      documentsRef.current = merged;
+      pageRef.current = nextPage;
+      hasMoreRef.current = data.pagination?.hasMore ?? false;
+    } catch (err) {
+      if (!mountedRef.current || seq !== requestSeqRef.current) return;
+      // Daftar TIDAK diganti; footer menawarkan Coba lagi.
+      setLoadMoreError(isNetworkError(err) ? 'Koneksi terputus.' : mapApiError(err));
+    } finally {
+      if (mountedRef.current && seq === requestSeqRef.current) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -79,6 +129,34 @@ export default function PengajuanListScreen() {
   const onRefresh = useCallback(() => {
     void load('refresh');
   }, [load]);
+
+  const onEndReached = useCallback(() => {
+    void loadMore();
+  }, [loadMore]);
+
+  const renderItem = useCallback(({ item }: { item: DocumentSummary }) => {
+    const fields = (item.data_fields ?? {}) as Record<string, unknown>;
+    return (
+      <Pressable
+        testID={`doc-${item.id}`}
+        onPress={() => router.push(`/pengajuan/${item.id}` as never)}
+        style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+        <View style={styles.cardTop}>
+          <Text style={styles.cardTitle}>
+            {JENIS_SURAT_LABELS[item.jenis_surat as keyof typeof JENIS_SURAT_LABELS] ?? item.jenis_surat}
+          </Text>
+          <StatusBadge status={item.status} />
+        </View>
+        <Text style={styles.cardMeta}>
+          {formatDateIndo(item.created_at)}
+          {typeof fields.nim === 'string' && fields.nim.length > 0 ? ` · NIM ${fields.nim}` : ''}
+        </Text>
+        <View style={styles.cardFooter}>
+          <Ionicons name="chevron-forward" size={16} color={colors.text.muted} />
+        </View>
+      </Pressable>
+    );
+  }, []);
 
   if (loading && documents === null) {
     return <LoadingView message="Memuat pengajuan..." />;
@@ -98,17 +176,47 @@ export default function PengajuanListScreen() {
 
   const list = documents ?? [];
 
+  const listHeader = (
+    <View>
+      <Text style={styles.heading}>Pengajuan</Text>
+      <Text style={styles.sub}>Semua pengajuan surat Anda.</Text>
+      {focusError ? <Text style={styles.focusError}>{focusError}</Text> : null}
+    </View>
+  );
+
+  const listFooter = (
+    <View style={styles.footerWrap}>
+      {loadMoreError !== null ? (
+        <Pressable
+          testID="coba-lagi-halaman"
+          onPress={() => {
+            void loadMore();
+          }}
+          style={({ pressed }) => [styles.retryBox, pressed && styles.pressed]}>
+          <Text style={styles.retryText}>{loadMoreError} Ketuk untuk coba lagi.</Text>
+        </Pressable>
+      ) : null}
+      {loadingMore ? (
+        <ActivityIndicator size="small" color={colors.primary} style={styles.moreSpinner} />
+      ) : null}
+      <Pressable
+        testID="buat-pengajuan-baru"
+        onPress={() => router.push('/pengajuan/baru')}
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+        <Text style={styles.buttonLabel}>Buat pengajuan baru</Text>
+      </Pressable>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-        <Text style={styles.heading}>Pengajuan</Text>
-        <Text style={styles.sub}>Semua pengajuan surat Anda.</Text>
-
-        {focusError ? <Text style={styles.focusError}>{focusError}</Text> : null}
-
-        {list.length === 0 ? (
+      <FlatList
+        data={list}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        ListHeaderComponent={listHeader}
+        ListFooterComponent={listFooter}
+        ListEmptyComponent={
           <View style={styles.emptyWrap}>
             <EmptyView
               icon="document-text-outline"
@@ -116,42 +224,12 @@ export default function PengajuanListScreen() {
               description="Ajukan surat aktif kuliah atau surat keterangan lulus dengan tombol di bawah."
             />
           </View>
-        ) : (
-          list.map((doc) => {
-            const fields = (doc.data_fields ?? {}) as Record<string, unknown>;
-            return (
-              <Pressable
-                key={doc.id}
-                testID={`doc-${doc.id}`}
-                onPress={() => router.push(`/pengajuan/${doc.id}` as never)}
-                style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-                <View style={styles.cardTop}>
-                  <Text style={styles.cardTitle}>
-                    {JENIS_SURAT_LABELS[doc.jenis_surat as keyof typeof JENIS_SURAT_LABELS] ?? doc.jenis_surat}
-                  </Text>
-                  <StatusBadge status={doc.status} />
-                </View>
-                <Text style={styles.cardMeta}>
-                  {formatDateIndo(doc.created_at)}
-                  {typeof fields.nim === 'string' && fields.nim.length > 0 ? ` · NIM ${fields.nim}` : ''}
-                </Text>
-                <View style={styles.cardFooter}>
-                  <Ionicons name="chevron-forward" size={16} color={colors.text.muted} />
-                </View>
-              </Pressable>
-            );
-          })
-        )}
-
-        <View style={styles.footerWrap}>
-          <Pressable
-            testID="buat-pengajuan-baru"
-            onPress={() => router.push('/pengajuan/baru')}
-            style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-            <Text style={styles.buttonLabel}>Buat pengajuan baru</Text>
-          </Pressable>
-        </View>
-      </ScrollView>
+        }
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        onEndReached={onEndReached}
+        onEndReachedThreshold={0.5}
+      />
     </SafeAreaView>
   );
 }
@@ -198,6 +276,16 @@ const styles = StyleSheet.create({
   cardMeta: { fontSize: 12, color: colors.text.subtle, marginTop: spacing.xs },
   cardFooter: { alignItems: 'flex-end', marginTop: spacing.xs },
   footerWrap: { marginTop: spacing.xxl },
+  retryBox: {
+    marginTop: spacing.lg,
+    padding: spacing.lg,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  retryText: { fontSize: 12, color: colors.text.secondary, textAlign: 'center' },
+  moreSpinner: { marginTop: spacing.lg },
   button: {
     backgroundColor: colors.primary,
     paddingVertical: 13,

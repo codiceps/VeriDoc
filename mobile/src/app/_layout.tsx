@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { SessionErrorView, SessionLoadingView } from '@/components/SessionStateViews';
+import { NotificationGateway } from '@/notifications/notificationGateway';
 
 declare const __DEV__: boolean;
 
@@ -11,7 +12,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <RootNavigator />
+        <RootWithGateway />
       </AuthProvider>
       <StatusBar style="auto" />
     </SafeAreaProvider>
@@ -48,5 +49,19 @@ function RootNavigator() {
         <Stack.Screen name="dev" options={{ headerShown: true, title: 'Uji API (dev)' }} />
       </Stack.Protected>
     </Stack>
+  );
+}
+
+/**
+ * Gateway push (Task 12.1B): null component, dipasang di dalam tree navigator
+ * agar useAuth valid dan ketukan saat belum login bisa menunggu status berubah
+ * tanpa bentrok dengan Stack.Protected.
+ */
+function RootWithGateway() {
+  return (
+    <>
+      <RootNavigator />
+      <NotificationGateway />
+    </>
   );
 }

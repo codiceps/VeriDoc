@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { subscribePengajuanRefresh } from '@/notifications/pushEvents';
+
 import { getMyDocument, type DocumentDetail } from '@/api/documents';
 import { downloadAndSharePdf, clearPdfCache } from '@/api/pdf';
 import {
@@ -128,6 +130,14 @@ export default function DocumentDetailScreen() {
 
   const onRefresh = useCallback(() => {
     void load('refresh');
+  }, [load]);
+
+  // Push foreground status berubah → muat ulang diam-diam bila layar ini
+  // terbuka (guard requestSeq sama dengan daftar; Task 12.1B).
+  useEffect(() => {
+    return subscribePengajuanRefresh(() => {
+      void load('refresh');
+    });
   }, [load]);
 
   /** Salin nilai hash ke clipboard; tampilkan "Tersalin" sesaat. */

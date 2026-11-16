@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -18,6 +18,7 @@ import {
   type DocumentSummary,
 } from '@/api/documents';
 import { formatDateIndo, sortDocumentsNewestFirst, statusMeta } from '@/utils/documentStatus';
+import { subscribePengajuanRefresh } from '@/notifications/pushEvents';
 import { EmptyView } from '@/components/EmptyView';
 import { ErrorView } from '@/components/ErrorView';
 import { LoadingView } from '@/components/LoadingView';
@@ -133,6 +134,14 @@ export default function PengajuanListScreen() {
   const onEndReached = useCallback(() => {
     void loadMore();
   }, [loadMore]);
+
+  // Push foreground status berubah → muat ulang halaman 1 diam-diam
+  // (requestSeq global membatalkan respons loadMore lama; Task 12.1B).
+  useEffect(() => {
+    return subscribePengajuanRefresh(() => {
+      if (hasLoadedRef.current) void load('silent');
+    });
+  }, [load]);
 
   const renderItem = useCallback(({ item }: { item: DocumentSummary }) => {
     const fields = (item.data_fields ?? {}) as Record<string, unknown>;

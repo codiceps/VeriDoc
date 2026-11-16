@@ -4,6 +4,7 @@ import { refreshAccessToken, setSessionExpiredHandler } from '@/api/client';
 import { clearPdfCache } from '@/api/pdf';
 import { login as apiLogin, logout as apiLogout, me, type User } from '@/api/auth';
 import { clearTokens, getRefreshToken } from '@/auth/tokenStorage';
+import { registerPushToken, unregisterPushToken } from '@/notifications/pushRegistration';
 import {
   GENERIC_ERROR_MESSAGE,
   MOBILE_ROLE_ERROR_MESSAGE,
@@ -74,6 +75,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(currentUser);
       setBootstrapError(null);
       setStatus('authenticated');
+      // Daftarkan push token (Task 12.1B): SELALU POST (upsert idempoten).
+      // Non-blocking; gagal jaringan tidak menyentuh sesi.
+      void registerPushToken().catch(() => {});
     } catch (err) {
       setUser(null);
       setStatus('unauthenticated');
@@ -133,9 +137,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(result.user);
     setBootstrapError(null);
     setStatus('authenticated');
+    // Daftarkan push token (Task 12.1B): SELALU POST (upsert idempoten).
+    void registerPushToken().catch(() => {});
   }, []);
 
   const logout = useCallback(async () => {
+    // Hapus push token SEBELUM sesi dibersihkan (access token masih valid).
+    // Timeout ±5 detik: gagal/timeout → lanjut logout normal (cache token
+    // dipertahankan agar bisa dihapus saat login berikutnya).
+    await Promise.race([
+      unregisterPushToken().catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]);
     try {
       await apiLogout();
     } catch {

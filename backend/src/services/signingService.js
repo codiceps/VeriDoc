@@ -335,8 +335,14 @@ exports.signDocument = async (documentId, kaprodiUserId) => {
   });
 
   // --- 6. BAGIAN TANDA TANGAN, STEMPEL & QR CODE ---
-  // Position block on the bottom section
-  const signSectionY = 220;
+  // Layout (Y dari atas halaman, pdf-lib Y=0 di bawah):
+  //   signSectionY        → tanggal
+  //   signSectionY - 14   → "Ketua Program Studi,"
+  //   signSectionY - 30   → gambar TTD  (tinggi 55 pt, bawah ttd = signSectionY - 85)
+  //   signSectionY - 90   → nama kaprodi (di bawah TTD)
+  //   signSectionY - 102  → garis bawah nama
+  //   signSectionY - 114  → NIP
+  const signSectionY = 240;
   const kaprodiName = certificate.common_name || certificate.user?.name || 'Dr. Ir. Hendra Gunawan, M.T.';
   const signDateStr = `Jakarta, ${formatIndoDate(new Date())}`;
 
@@ -357,50 +363,49 @@ exports.signDocument = async (documentId, kaprodiUserId) => {
     color: black,
   });
 
-  // Embed Wet Signature PNG (ttd-kaprodi.png)
+  // Embed Wet Signature PNG (ttd-kaprodi.png) — di antara "Ketua Program Studi" dan nama
   const ttdPath = getAssetPath('ttd-kaprodi.png');
   if (ttdPath && fs.existsSync(ttdPath)) {
     const ttdBytes = fs.readFileSync(ttdPath);
     const ttdImg = await pdfDoc.embedPng(ttdBytes);
     page.drawImage(ttdImg, {
       x: rightColX - 10,
-      y: signSectionY - 80,
-      width: 140,
-      height: 62,
+      y: signSectionY - 70,
+      width: 130,
+      height: 52,
     });
   }
 
-  // Embed Official Stamp PNG (stempel-kampus.png)
-  // Positioned slightly overlapping the signature to the left, as physical stamps always do!
+  // Embed Official Stamp PNG (stempel-kampus.png) — sedikit overlap ke kiri TTD
   const stempelPath = getAssetPath('stempel-kampus.png');
   if (stempelPath && fs.existsSync(stempelPath)) {
     const stempelBytes = fs.readFileSync(stempelPath);
     const stempelImg = await pdfDoc.embedPng(stempelBytes);
     page.drawImage(stempelImg, {
-      x: rightColX - 42,
-      y: signSectionY - 88,
-      width: 86,
-      height: 86,
+      x: rightColX - 38,
+      y: signSectionY - 76,
+      width: 76,
+      height: 76,
     });
   }
 
-  // Signer Name & NIP
+  // Signer Name & NIP — di bawah TTD (signSectionY - 70 - 52 = signSectionY - 122)
   page.drawText(kaprodiName, {
     x: rightColX,
-    y: signSectionY - 86,
+    y: signSectionY - 90,
     size: 10,
     font: fontBold,
     color: black,
   });
   page.drawLine({
-    start: { x: rightColX, y: signSectionY - 88 },
-    end: { x: rightColX + fontBold.widthOfTextAtSize(kaprodiName, 10), y: signSectionY - 88 },
+    start: { x: rightColX, y: signSectionY - 92 },
+    end: { x: rightColX + fontBold.widthOfTextAtSize(kaprodiName, 10), y: signSectionY - 92 },
     thickness: 0.8,
     color: black,
   });
   page.drawText('NIP. 19780512 200312 1 002', {
     x: rightColX,
-    y: signSectionY - 99,
+    y: signSectionY - 104,
     size: 9,
     font: fontRegular,
     color: grayText,
@@ -431,7 +436,7 @@ exports.signDocument = async (documentId, kaprodiUserId) => {
     font: fontBold,
     color: darkNavy,
   });
-  page.drawText('Keamanan: SHA-256 Merkle Root & RSA-2048 PKI', {
+  page.drawText('Keamanan: SHA-256 Root Hash & RSA-2048 PKI', {
     x: qrSectionX + 84,
     y: signSectionY - 38,
     size: 7.5,

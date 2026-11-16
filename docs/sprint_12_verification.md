@@ -194,3 +194,34 @@ exit 0 (0 error, 0 warning); `npx expo export --platform android` exit 0 (bundle
 
 **Hasil uji (dilakukan oleh pengguna):** seluruh skenario 12.0b di atas LOLOS di HP,
 diuji dengan akun berisi ratusan data (300+). Tanpa output/angka tambahan dari agent.
+
+## 12.1A Push notification dari backend — BELUM DIUJI DI HP
+
+- **Service baru** `backend/src/services/pushNotificationService.js`: Expo Push API
+  `https://exp.host/--/api/v2/push/send` via `fetch` global (Node 22 di kontainer,
+  TANPA expo-server-sdk/paket baru). Batch maks 100 per request; timeout 10 detik
+  (AbortController); `channelId: "pengajuan"`, `sound: "default"`;
+  `data` HANYA `{ documentId, status }` — tanpa hash/isi surat.
+- **Penerima:** PEMILIK dokumen (user_id), 4 status: VERIFY_FORWARD ("Dokumen
+  Diverifikasi" / "Menunggu tanda tangan Kaprodi."), SIGN_APPROVE ("Dokumen
+  Selesai"), VERIFY_REJECT & SIGN_REJECT ("Pengajuan Ditolak" / "Ketuk untuk
+  melihat alasannya." — body penolakan TANPA alasan). SUBMIT tetap tanpa push.
+- **Titik panggil** (non-blocking `void ... .catch(() => {})`, setelah SSE lama,
+  urutan proses/respons tidak berubah): baakController verify forward (:122),
+  verify reject (:132), bulkVerify forward (:204) & reject (:214) — satu pesan per
+  dokumen, TIDAK digabung; kaprodiController approve (:115), reject (:171),
+  bulkApprove (:230), bulkReject (:300).
+- **Error:** hanya `DeviceNotRegistered` pada TIKET KIRIM yang menghapus token
+  (`deleteMany`); error lain (MessageTooBig, MessageRateExceeded, dll.) hanya
+  dicatat. HTTP non-200/JSON rusak/timeout tertangkap di catch, tanpa unhandled
+  rejection. Log ringkas, token disamarkan (6 karakter awal + ...), tanpa
+  console.log respons mentah.
+- **Keterbatasan tercatat:** receipt (`push/getReceipts`) TIDAK dicek — token
+  tidak valid yang hanya terdeteksi lewat receipt tidak akan terhapus otomatis.
+- **Uji sintaks kirim (dilakukan agent, skrip sekali pakai di luar repo, token
+  dummy, tanpa DB):** HTTP 200; tiket: `{"status":"error","message":"\"ExponentPush
+  Token[AAAAAA...\" is not a valid Expo push token","details":{"error":"DeviceNot
+  Registered",...}}` — format tiket sesuai asumsi service.
+- **Uji push nyata (di jalankan pengguna):** ubah status lewat web BAAK/Kaprodi
+  dengan akun yang punya token terdaftar; sisip token tidak valid langsung di DB
+  untuk menguji penghapusan otomatis. Hasil dicatat "dilakukan oleh pengguna".

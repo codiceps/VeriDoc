@@ -3,6 +3,7 @@ const { success } = require('../utils/response');
 const AppError = require('../utils/AppError');
 const signingService = require('../services/signingService');
 const notificationService = require('../services/notificationService');
+const pushNotificationService = require('../services/pushNotificationService');
 const { createAuditLog } = require('../utils/auditLogger');
 
 exports.listPendingTTD = async (req, res, next) => {
@@ -109,6 +110,11 @@ exports.approve = async (req, res, next) => {
       timestamp: new Date().toISOString(),
     });
 
+    // Push ke pemilik (non-blocking, Task 12.1A).
+    void pushNotificationService
+      .pushStatusChangeToUser(document.user_id, 'SIGN_APPROVE', document.id)
+      .catch(() => {});
+
     return success(res, { 
       document: updatedDoc,
       root_hash: signResult.root_hash,
@@ -159,6 +165,11 @@ exports.reject = async (req, res, next) => {
       new_status: 'DITOLAK',
       timestamp: new Date().toISOString(),
     });
+
+    // Push ke pemilik (non-blocking, Task 12.1A).
+    void pushNotificationService
+      .pushStatusChangeToUser(document.user_id, 'SIGN_REJECT', document.id)
+      .catch(() => {});
 
     return success(res, { document: updatedDoc }, 'Permohonan berhasil ditolak');
   } catch (err) {
@@ -213,6 +224,11 @@ exports.bulkApprove = async (req, res, next) => {
           new_status: 'SELESAI',
           timestamp: new Date().toISOString(),
         });
+
+        // Push ke pemilik per dokumen (non-blocking, Task 12.1A).
+        void pushNotificationService
+          .pushStatusChangeToUser(doc.user_id, 'SIGN_APPROVE', doc.id)
+          .catch(() => {});
 
         updatedIds.push(doc.id);
       } catch (signErr) {
@@ -278,6 +294,11 @@ exports.bulkReject = async (req, res, next) => {
         new_status: 'DITOLAK',
         timestamp: new Date().toISOString(),
       });
+
+      // Push ke pemilik per dokumen (non-blocking, Task 12.1A).
+      void pushNotificationService
+        .pushStatusChangeToUser(doc.user_id, 'SIGN_REJECT', doc.id)
+        .catch(() => {});
     }
 
     return success(res, { processedCount: validIds.length, updatedIds: validIds }, `${validIds.length} permohonan berhasil dikembalikan/ditolak`);

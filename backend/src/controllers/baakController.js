@@ -2,6 +2,7 @@ const prisma = require('../config/prisma');
 const { success } = require('../utils/response');
 const AppError = require('../utils/AppError');
 const notificationService = require('../services/notificationService');
+const pushNotificationService = require('../services/pushNotificationService');
 const { createAuditLog } = require('../utils/auditLogger');
 
 exports.listPending = async (req, res, next) => {
@@ -116,6 +117,10 @@ exports.verify = async (req, res, next) => {
         new_status: nextStatus,
         timestamp: new Date().toISOString(),
       });
+      // Push ke pemilik (non-blocking, Task 12.1A).
+      void pushNotificationService
+        .pushStatusChangeToUser(document.user_id, 'VERIFY_FORWARD', document.id)
+        .catch(() => {});
     } else if (action === 'reject') {
       notificationService.notifyUser(document.user_id, {
         type: 'status_change',
@@ -123,6 +128,9 @@ exports.verify = async (req, res, next) => {
         new_status: nextStatus,
         timestamp: new Date().toISOString(),
       });
+      void pushNotificationService
+        .pushStatusChangeToUser(document.user_id, 'VERIFY_REJECT', document.id)
+        .catch(() => {});
     }
 
     return success(res, { document: updatedDoc }, 'Verifikasi permohonan berhasil diproses');
@@ -191,6 +199,10 @@ exports.bulkVerify = async (req, res, next) => {
           new_status: nextStatus,
           timestamp: new Date().toISOString(),
         });
+        // Push ke pemilik per dokumen (non-blocking, Task 12.1A).
+        void pushNotificationService
+          .pushStatusChangeToUser(doc.user_id, actionLabel, doc.id)
+          .catch(() => {});
       } else {
         notificationService.notifyUser(doc.user_id, {
           type: 'status_change',
@@ -198,6 +210,9 @@ exports.bulkVerify = async (req, res, next) => {
           new_status: nextStatus,
           timestamp: new Date().toISOString(),
         });
+        void pushNotificationService
+          .pushStatusChangeToUser(doc.user_id, actionLabel, doc.id)
+          .catch(() => {});
       }
     }
 

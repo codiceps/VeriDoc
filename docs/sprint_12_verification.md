@@ -233,3 +233,39 @@ VERIFY_FORWARD dan VERIFY_REJECT (jalur BAAK): LOLOS — log
 SELECT `device_tokens` setelahnya 0 rows, status dokumen berubah normal.
 Belum diuji: push nyata ke HP (menunggu 12.1B), jalur Kaprodi
 (SIGN_APPROVE/SIGN_REJECT), dan bulk.
+
+## 12.1B Mobile menerima push — BELUM DIUJI DI HP
+
+- **File baru:** `src/notifications/pushRegistration.ts` (izin+channel+token+cache),
+  `pushEvents.ts` (pub-sub refresh), `notificationGateway.tsx` (handler+listener+
+  cold start+pending login), `src/api/deviceTokens.ts` (POST/DELETE kontrak;
+  DELETE 404 = sukses). Diubah: `AuthContext.tsx` (register di login+bootstrap;
+  logout await unregister dengan timeout ±5 dtk; session-expired tidak berusaha
+  DELETE — POST upsert idempoten memindahkan kepemilikan token saat login
+  berikutnya, dikonfirmasi dari `deviceTokenController.register`),
+  `app/_layout.tsx` (gateway dalam tree guarded), layar daftar + detail
+  (subscribe refresh push foreground), `notifikasi.tsx` (isi jujur: penjelasan,
+  status izin TANPA meminta — dibaca ulang saat fokus/app aktif, status
+  registrasi dari cache SecureStore, tombol `Linking.openSettings()`; tanpa
+  riwayat/badge). **TANPA build ulang** (native sudah ada di build 12.0).
+- **Detail dari node_modules (bukan ingatan):** `NotificationBehavior` memakai
+  `shouldShowBanner`/`shouldShowList` (shouldShowAlert deprecated);
+  `NotificationResponse.notification.request.identifier` untuk dedupe ketukan;
+  `getLastNotificationResponseAsync` untuk cold start; channel dibuat SEBELUM
+  meminta izin; `canAskAgain=false` → tidak meminta ulang; hanya perangkat fisik
+  (`Device.isDevice`); projectId dari `Constants.expoConfig.extra.eas.projectId`,
+  fallback `Constants.easConfig.projectId`, tanpa projectId → skip dengan log.
+- **id Document = UUID** (schema.prisma `@default(uuid())`) → validasi
+  documentId pakai regex UUID sebelum navigasi.
+- **Skenario uji HP (dilakukan pengguna):**
+  1. Login pertama: prompt izin muncul sekali; izinkan → log `[push] Token terdaftar: Expon...`; token tersimpan di device_tokens.
+  2. Push nyata dari backend (ubah status via web): notifikasi muncul di HP, channel "pengajuan", suara default, teks per status sesuai 12.1A.
+  3. Foreground: banner tampil; daftar/detail yang terbuka memuat ulang diam-diam tanpa spinner penuh dan tanpa dobel item (paginasi tetap benar).
+  4. Ketuk notifikasi (foreground & background): detail pengajuan terbuka sesuai documentId; tidak terbuka dua kali (dedupe identifier).
+  5. Cold start dari notifikasi: app terbuka langsung ke detail.
+  6. Ketuk saat belum login: setelah login sukses, detail terbuka sekali.
+  7. Logout: log `[push] Token dihapus: ...`; SELECT device_tokens token tersebut 0 rows.
+  8. Tolak izin: tidak crash; tab Notifikasi menampilkan status "Tidak diizinkan" + tombol pengaturan berfungsi; login tetap sukses.
+  9. Ganti akun: token milik akun baru (upsert), tidak ada kebocoran antar akun.
+- **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error, 0
+  warning); `expo export --platform android` exit 0.

@@ -195,7 +195,7 @@ exit 0 (0 error, 0 warning); `npx expo export --platform android` exit 0 (bundle
 **Hasil uji (dilakukan oleh pengguna):** seluruh skenario 12.0b di atas LOLOS di HP,
 diuji dengan akun berisi ratusan data (300+). Tanpa output/angka tambahan dari agent.
 
-## 12.1A Push notification dari backend — BELUM DIUJI DI HP
+## 12.1A Push notification dari backend — LOLOS UJI (token invalid), dilakukan oleh pengguna; push nyata BELUM DIUJI
 
 - **Service baru** `backend/src/services/pushNotificationService.js`: Expo Push API
   `https://exp.host/--/api/v2/push/send` via `fetch` global (Node 22 di kontainer,
@@ -225,3 +225,11 @@ diuji dengan akun berisi ratusan data (300+). Tanpa output/angka tambahan dari a
 - **Uji push nyata (di jalankan pengguna):** ubah status lewat web BAAK/Kaprodi
   dengan akun yang punya token terdaftar; sisip token tidak valid langsung di DB
   untuk menguji penghapusan otomatis. Hasil dicatat "dilakukan oleh pengguna".
+
+**Hasil uji token invalid (dilakukan oleh pengguna):** token palsu
+`ExponentPushToken[AAAA...]` disisipkan ke `device_tokens` untuk akun uji.
+VERIFY_FORWARD dan VERIFY_REJECT (jalur BAAK): LOLOS — log
+"[push] DeviceNotRegistered, hapus token Expone..." muncul di kedua jalur,
+SELECT `device_tokens` setelahnya 0 rows, status dokumen berubah normal.
+Belum diuji: push nyata ke HP (menunggu 12.1B), jalur Kaprodi
+(SIGN_APPROVE/SIGN_REJECT), dan bulk.

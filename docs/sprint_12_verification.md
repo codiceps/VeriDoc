@@ -150,7 +150,7 @@ di-gitignore). Konsekuensi:
 | Pasang APK + login pertama dari HP (§12.0.2a) | BELUM DIJALANKAN (pengguna) |
 | Uji deep link `veridoc://` (§12.0.2b) | BELUM DIJALANKAN (pengguna) |
 
-## 12.0b Paginasi daftar pengajuan Mahasiswa — BELUM DIUJI DI HP
+## 12.0b Paginasi daftar pengajuan Mahasiswa — LOLOS UJI HP, dilakukan oleh pengguna
 
 **Backend** (`backend/src/controllers/applicationController.js`, hanya `exports.list`, commit terpisah):
 - Tanpa `page`/`limit`: jalur lama persis (`orderBy: { created_at: 'desc' }`, respons
@@ -191,3 +191,6 @@ di-gitignore). Konsekuensi:
 
 **Verifikasi agent:** `node --check` backend OK; `npx tsc --noEmit` exit 0; `npx expo lint`
 exit 0 (0 error, 0 warning); `npx expo export --platform android` exit 0 (bundle 3.6MB).
+
+**Hasil uji (dilakukan oleh pengguna):** seluruh skenario 12.0b di atas LOLOS di HP,
+diuji dengan akun berisi ratusan data (300+). Tanpa output/angka tambahan dari agent.

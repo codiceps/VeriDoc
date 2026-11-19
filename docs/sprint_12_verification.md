@@ -195,7 +195,7 @@ exit 0 (0 error, 0 warning); `npx expo export --platform android` exit 0 (bundle
 **Hasil uji (dilakukan oleh pengguna):** seluruh skenario 12.0b di atas LOLOS di HP,
 diuji dengan akun berisi ratusan data (300+). Tanpa output/angka tambahan dari agent.
 
-## 12.1A Push notification dari backend — LOLOS UJI (token invalid), dilakukan oleh pengguna; push nyata BELUM DIUJI
+## 12.1A Push notification dari backend — LOLOS UJI (token invalid + push nyata sebagian), dilakukan oleh pengguna
 
 - **Service baru** `backend/src/services/pushNotificationService.js`: Expo Push API
   `https://exp.host/--/api/v2/push/send` via `fetch` global (Node 22 di kontainer,
@@ -231,10 +231,18 @@ diuji dengan akun berisi ratusan data (300+). Tanpa output/angka tambahan dari a
 VERIFY_FORWARD dan VERIFY_REJECT (jalur BAAK): LOLOS — log
 "[push] DeviceNotRegistered, hapus token Expone..." muncul di kedua jalur,
 SELECT `device_tokens` setelahnya 0 rows, status dokumen berubah normal.
-Belum diuji: push nyata ke HP (menunggu 12.1B), jalur Kaprodi
-(SIGN_APPROVE/SIGN_REJECT), dan bulk.
 
-## 12.1B Mobile menerima push — BELUM DIUJI DI HP
+**Hasil push nyata (dilakukan oleh pengguna, satu perangkat fisik):** LOLOS —
+VERIFY_FORWARD (BAAK meneruskan) dan SIGN_REJECT (Kaprodi menolak) tampil
+sebagai banner foreground di HP; token terdaftar di `device_tokens`; kredensial
+FCM V1 diunggah ke EAS. Latensi: uji pertama sempat terlihat jeda beberapa
+detik, tidak terulang pada uji berikutnya (hampir instan) — dicatat apa adanya,
+tidak dijadikan klaim performa.
+
+**Belum diuji (ditulis apa adanya, lihat Isu Terbuka):** SIGN_APPROVE,
+VERIFY_REJECT dengan token nyata, jalur bulk, ganti akun, izin ditolak.
+
+## 12.1B Mobile menerima push — LOLOS UJI HP (sebagian), dilakukan oleh pengguna
 
 - **File baru:** `src/notifications/pushRegistration.ts` (izin+channel+token+cache),
   `pushEvents.ts` (pub-sub refresh), `notificationGateway.tsx` (handler+listener+
@@ -269,3 +277,19 @@ Belum diuji: push nyata ke HP (menunggu 12.1B), jalur Kaprodi
   9. Ganti akun: token milik akun baru (upsert), tidak ada kebocoran antar akun.
 - **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error, 0
   warning); `expo export --platform android` exit 0.
+
+**Hasil uji HP 12.1B (dilakukan oleh pengguna, satu perangkat fisik):** LOLOS —
+izin notifikasi diminta dan diberikan; token terdaftar di `device_tokens`; push
+VERIFY_FORWARD dan SIGN_REJECT tampil sebagai banner foreground; ketuk notifikasi
+dari background membuka detail dokumen yang benar; cold start (ditutup paksa)
+membuka detail yang benar; logout menghapus baris token; tombol "Buka pengaturan
+sistem" bekerja; kredensial FCM V1 diunggah ke EAS.
+
+**Isu Terbuka (belum diuji, ditulis apa adanya):**
+- SIGN_APPROVE (tanda tangan Kaprodi) belum diuji dengan push nyata.
+- VERIFY_REJECT oleh BAAK dengan token NYATA belum diuji (yang teruji: token invalid).
+- Jalur bulk (bulkVerify/bulkApprove/bulkReject) belum diuji dengan push.
+- Ganti akun di HP yang sama (upsert pindah kepemilikan token) belum diuji.
+- Perilaku saat izin notifikasi ditolak belum diuji.
+- Latensi push: uji pertama terlihat jeda beberapa detik, tidak terulang
+  (hampir instan pada uji ulang); tidak dijadikan klaim performa.

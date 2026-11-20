@@ -333,3 +333,23 @@ sistem" bekerja; kredensial FCM V1 diunggah ke EAS.
   7. Layar blur/app background → kamera berhenti; kembali → aktif lagi.
 - **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
   0 warning); `expo export --platform android` exit 0.
+
+### 12.2 Temuan & perbaikan (12.2-fix) — BELUM DIUJI DI HP
+
+- **Temuan:** FRONTEND_URL berisi daftar origin dipisah koma → isi QR di PDF
+  menjadi `http://localhost:5173,http://localhost:5174/verify/<uuid>` dan mobile
+  menolaknya (aturan 12.2 terlalu ketat).
+- **Perbaikan backend** (`signingService.js` sekitar baris 416): ambil HANYA
+  origin pertama dari FRONTEND_URL (split koma, trim, buang slash akhir),
+  fallback `http://localhost:5173`. Hash/tanda tangan TIDAK berubah — dari kode:
+  hash dihitung dari data_fields di awal fungsi, tanda tangan dari root_hash;
+  verifyUrl hanya dipakai sebagai gambar QR di PDF. Dokumen lama tetap terbaca
+  karena regex mobile kini menerima pola koma. Kontainer tidak direstart
+  (hot reload); QR baru memakai origin pertama.
+- **Perbaikan mobile** (`utils/qrCode.ts`): terima UUID murni ATAU teks tanpa
+  spasi berawalan http(s):// yang BERAKHIR `/verify/<uuid>` (trailing slash/query
+  boleh); UUID di tengah teks lain tetap DITOLAK; URL dari QR tetap tidak pernah
+  dipanggil.
+- **Hasil ekstraksi 5 contoh (agent):** UUID murni → id; URL normal → id; koma
+  gabungan `...5173,http://...5174/verify/<uuid>` → id; URL slash akhir → id;
+  teks acak ber-UUID di tengah → null (ditolak).

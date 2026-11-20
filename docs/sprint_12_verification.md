@@ -293,3 +293,43 @@ sistem" bekerja; kredensial FCM V1 diunggah ke EAS.
 - Perilaku saat izin notifikasi ditolak belum diuji.
 - Latensi push: uji pertama terlihat jeda beberapa detik, tidak terulang
   (hampir instan pada uji ulang); tidak dijadikan klaim performa.
+
+## 12.2 Scan QR verifikasi publik di mobile — BELUM DIUJI DI HP
+
+- **File baru:** `src/utils/qrCode.ts` (ekstraksi id terjangkar: HANYA UUID murni
+  atau URL dengan path `/verify/<uuid>` — trailing slash/query boleh; teks lain
+  yang memuat UUID DITOLAK; host tidak divalidasi), `src/api/verifyPublic.ts`
+  (instance axios sendiri via `create`: TANPA Authorization, TANPA interceptor
+  refresh; `validateStatus` 200/404 sebagai hasil; 429 dan jaringan/timeout
+  kategori terpisah), `src/app/scan-qr.tsx` (layar pindai). Diubah:
+  `(tabs)/index.tsx` (tombol "Pindai QR Verifikasi"), `app/_layout.tsx`
+  (`scan-qr` di dalam `Stack.Protected authenticated` — hanya Mahasiswa login;
+  guard lain tidak berubah). **Tanpa build ulang** (native expo-camera +
+  plugin izin sudah dibake di build 12.0).
+- **Perilaku:** penjelasan sebelum meminta izin; ditolak → tombol coba lagi bila
+  `canAskAgain`, `Linking.openSettings()` bila tidak; `CameraView` +
+  `barcodeScannerSettings {barcodeTypes:['qr']}`; kunci pemindaian via state
+  (`scanLocked`) sampai "Pindai lagi"; kamera mati saat layar blur DAN saat
+  AppState bukan active; input manual UUID/URL dengan pola sama; hasil state
+  lokal, TIDAK disimpan permanen; klien TIDAK menghitung hash/tanda tangan dan
+  SELALU memanggil API miliknya (EXPO_PUBLIC_API_URL), tidak pernah URL dari QR.
+- **Tampilan hasil:** status keseluruhan (terverifikasi / belum dapat diverifikasi
+  / tidak valid — dibedakan dari 404, 429, gagal jaringan yang punya pesan dan
+  tombol coba lagi sendiri); `verification_details` LENGKAP apa adanya
+  (all_fields_match, root_hash_match, signature_valid, chain_valid,
+  certificate_status); daftar `fields[]` dengan nilai apa adanya (paritas web,
+  termasuk NIM); penandatangan (issued_to, issuer, masa berlaku). QR asing →
+  "QR bukan dokumen VeriDoc"; 404 → "Dokumen tidak ditemukan".
+- **Data publik dari endpoint (dilaporkan):** `fields[].value` berisi isi
+  pengajuan (nama, NIM, IPK, dll — memang dirancang publik, paritas web
+  PublicVerify); TIDAK ada kredensial/hash/signature_value/user_id di respons.
+- **Skenario uji HP (dilakukan pengguna; QR dari PDF di layar laptop):**
+  1. QR asli dokumen SELESAI → terverifikasi, semua detail ✓, field cocok.
+  2. Field diubah langsung di DB → "tidak valid" dengan field TIDAK_VALID ditandai dan root_hash_match/signature_valid sesuai.
+  3. QR asing (URL lain/UUID salah) → "QR bukan dokumen VeriDoc"; input manual teks yang mengandung UUID tapi bukan pola → ditolak.
+  4. Input manual UUID/URL valid → hasil sama dengan pindai.
+  5. Izin kamera ditolak → panel alternatif; canAskAgain=false → tombol pengaturan sistem berfungsi.
+  6. Dokumen belum SELESAI → netral dengan message backend.
+  7. Layar blur/app background → kamera berhenti; kembali → aktif lagi.
+- **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
+  0 warning); `expo export --platform android` exit 0.

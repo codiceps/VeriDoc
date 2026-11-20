@@ -412,8 +412,15 @@ exports.signDocument = async (documentId, kaprodiUserId) => {
   });
 
   // Left Side: Verification QR Code & Integrity Seal
+  // FRONTEND_URL bisa berisi daftar origin dipisah koma — ambil HANYA origin
+  // pertama. Isi QR TIDAK ikut hash/tanda tangan: hash dihitung dari
+  // data_fields (bagian 1-2 fungsi ini), QR hanya gambar di PDF.
   const qrSectionX = 52;
-  const verifyUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/verify/${documentId}`;
+  const frontendOrigin = String(process.env.FRONTEND_URL || '')
+    .split(',')[0]
+    .trim()
+    .replace(/\/+$/, '');
+  const verifyUrl = `${frontendOrigin || 'http://localhost:5173'}/verify/${documentId}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
     margin: 1,
     width: 200,

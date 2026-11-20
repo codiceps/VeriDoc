@@ -43,6 +43,7 @@ function RootNavigator() {
 
       <Stack.Protected guard={status === 'authenticated'} redirectTo="/login">
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="scan-qr" options={{ headerShown: false }} />
       </Stack.Protected>
 
       <Stack.Protected guard={__DEV__} redirectTo="/">

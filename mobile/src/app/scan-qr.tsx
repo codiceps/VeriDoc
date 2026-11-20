@@ -1,0 +1,381 @@
+import { CameraView, Camera, type BarcodeScanningResult } from 'expo-camera';
+import { useFocusEffect, router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AppState,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { verifyDocument, type VerifyOutcome, type VerifyResponse } from '@/api/verifyPublic';
+import { LoadingView } from '@/components/LoadingView';
+import { colors, radius, spacing, typography } from '@/constants/theme';
+import { extractDocumentId } from '@/utils/qrCode';
+import { formatDateIndo } from '@/utils/documentStatus';
+
+/**
+ * Pindai QR verifikasi publik (Task 12.2). Hanya Mahasiswa login (guard
+ * Stack.Protected di _layout). Klien TIDAK menghitung hash/tanda tangan;
+ * hasil dari GET /api/verify/:id ditampilkan apa adanya. Hasil TIDAK disimpan
+ * permanen (state lokal saja).
+ */
+export default function ScanQrScreen() {
+  // permission: null = belum diminta (tampilkan penjelasan dulu).
+  const [permission, setPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
+  const [canAskAgain, setCanAskAgain] = useState(true);
+  const [scannedData, setScannedData] = useState<string | null>(null); // isi QR mentah
+  const [manualInput, setManualInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [outcome, setOutcome] = useState<VerifyOutcome | null>(null);
+  const [invalidQr, setInvalidQr] = useState(false);
+
+  // Kamera mati saat layar blur ATAU AppState bukan active; kunci pemindaian
+  // via state (bukan akses ref saat render) sampai hasil ditutup → debounce.
+  const [scanLocked, setScanLocked] = useState(false);
+  const [cameraActive, setCameraActive] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setCameraActive(true);
+      return () => setCameraActive(false); // blur → kamera berhenti
+    }, []),
+  );
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      setCameraActive(state === 'active');
+    });
+    return () => sub.remove();
+  }, []);
+
+  const requestPermission = useCallback(async () => {
+    const { status: st, canAskAgain: ask } = await Camera.requestCameraPermissionsAsync();
+    setCanAskAgain(ask);
+    setPermission(st === 'granted' ? 'granted' : 'denied');
+  }, []);
+
+  const openScanner = useCallback(() => {
+    setOutcome(null);
+    setInvalidQr(false);
+    setScannedData(null);
+    setScanLocked(false); // "Pindai lagi"
+  }, []);
+
+  const runVerify = useCallback(async (raw: string) => {
+    const documentId = extractDocumentId(raw);
+    if (!documentId) {
+      setInvalidQr(true); // "QR bukan dokumen VeriDoc"
+      setScannedData(raw);
+      setScanLocked(true);
+      return;
+    }
+    setLoading(true);
+    setScannedData(raw);
+    try {
+      const result = await verifyDocument(documentId);
+      setOutcome(result);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const onBarcodeScanned = useCallback(
+    (result: BarcodeScanningResult) => {
+      if (scanLocked) return; // terkunci sampai hasil ditutup
+      setScanLocked(true);
+      void runVerify(result.data);
+    },
+    [runVerify, scanLocked],
+  );
+
+  const submitManual = useCallback(() => {
+    if (manualInput.trim().length === 0) return;
+    setScannedData(null);
+    setOutcome(null);
+    setInvalidQr(false);
+    void runVerify(manualInput.trim());
+  }, [manualInput, runVerify]);
+
+  // ---------- Tampilan ----------
+
+  if (permission === 'unknown') {
+    // Penjelasan SEBELUM meminta izin.
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.heading}>Pindai QR</Text>
+          <Text style={styles.sub}>
+            Pindai kode QR pada dokumen PDF VeriDoc untuk memeriksa keasliannya.
+            Kamera hanya digunakan untuk memindai QR.
+          </Text>
+          <Pressable testID="izinkan-kamera" onPress={() => void requestPermission()} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+            <Text style={styles.buttonLabel}>Izinkan kamera</Text>
+          </Pressable>
+          <Pressable onPress={() => router.back()} style={({ pressed }) => [styles.buttonOutline, pressed && styles.pressed]}>
+            <Text style={styles.buttonOutlineLabel}>Kembali</Text>
+          </Pressable>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  if (permission === 'denied') {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.heading}>Kamera tidak diizinkan</Text>
+          <Text style={styles.sub}>
+            Untuk memindai QR, berikan izin kamera pada pengaturan sistem.
+          </Text>
+          {canAskAgain ? (
+            <Pressable onPress={() => void requestPermission()} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+              <Text style={styles.buttonLabel}>Coba minta izin lagi</Text>
+            </Pressable>
+          ) : (
+            <Pressable testID="buka-pengaturan-kamera" onPress={() => void Linking.openSettings()} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+              <Text style={styles.buttonLabel}>Buka pengaturan sistem</Text>
+            </Pressable>
+          )}
+          <ManualInput value={manualInput} onChangeText={setManualInput} onSubmit={submitManual} />
+          <Pressable onPress={() => router.back()} style={({ pressed }) => [styles.buttonOutline, pressed && styles.pressed]}>
+            <Text style={styles.buttonOutlineLabel}>Kembali</Text>
+          </Pressable>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.headerRow}>
+          <Pressable onPress={() => router.back()} hitSlop={12}>
+            <Text style={styles.back}>‹ Kembali</Text>
+          </Pressable>
+          <Text style={styles.headingSmall}>Pindai QR</Text>
+        </View>
+
+        {cameraActive && !scanLocked && outcome === null && !invalidQr ? (
+          <CameraView
+            style={styles.camera}
+            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            onBarcodeScanned={onBarcodeScanned}
+          />
+        ) : (
+          <View style={[styles.camera, styles.cameraOff]}>
+            <Text style={styles.cameraOffText}>Kamera tidak aktif</Text>
+          </View>
+        )}
+
+        {invalidQr ? (
+          <View style={[styles.card, styles.cardWarn]}>
+            <Text style={styles.cardTitle}>QR bukan dokumen VeriDoc</Text>
+            <Text style={styles.cardDesc}>Kode yang dipindai tidak dikenali sebagai dokumen VeriDoc.</Text>
+          </View>
+        ) : null}
+
+        {loading ? <LoadingView message="Memeriksa dokumen..." /> : null}
+
+        {outcome?.kind === 'result' ? <ResultCard data={outcome.data} /> : null}
+        {outcome?.kind === 'not_found' ? (
+          <View style={[styles.card, styles.cardError]}>
+            <Text style={styles.cardTitle}>Dokumen tidak ditemukan</Text>
+            <Text style={styles.cardDesc}>Tidak ada dokumen VeriDoc dengan ID pada QR ini.</Text>
+          </View>
+        ) : null}
+        {outcome?.kind === 'rate_limited' ? (
+          <View style={[styles.card, styles.cardWarn]}>
+            <Text style={styles.cardTitle}>Terlalu banyak permintaan</Text>
+            <Text style={styles.cardDesc}>{outcome.message}</Text>
+            <RetryButton onRetry={() => scannedData && void runVerify(scannedData)} />
+          </View>
+        ) : null}
+        {outcome?.kind === 'network' ? (
+          <View style={[styles.card, styles.cardWarn]}>
+            <Text style={styles.cardTitle}>Gagal memeriksa</Text>
+            <Text style={styles.cardDesc}>{outcome.message}</Text>
+            <RetryButton onRetry={() => scannedData && void runVerify(scannedData)} />
+          </View>
+        ) : null}
+
+        {(outcome !== null || invalidQr) && scannedData !== null ? (
+          <Pressable testID="pindai-lagi" onPress={openScanner} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+            <Text style={styles.buttonLabel}>Pindai lagi</Text>
+          </Pressable>
+        ) : null}
+
+        <ManualInput value={manualInput} onChangeText={setManualInput} onSubmit={submitManual} />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/** Input manual: tempel UUID atau URL verifikasi (validasi pola sama dengan QR). */
+function ManualInput(props: { value: string; onChangeText: (v: string) => void; onSubmit: () => void }) {
+  return (
+    <View style={styles.manualWrap}>
+      <Text style={styles.manualTitle}>Atau masukkan kode / URL manual</Text>
+      <TextInput
+        style={styles.input}
+        value={props.value}
+        onChangeText={props.onChangeText}
+        placeholder="UUID atau URL /verify/..."
+        placeholderTextColor={colors.text.subtle}
+        autoCapitalize="none"
+        autoCorrect={false}
+        multiline
+        testID="input-manual-verifikasi"
+      />
+      <Pressable testID="periksa-manual" onPress={props.onSubmit} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+        <Text style={styles.buttonLabel}>Periksa</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function RetryButton({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Pressable onPress={onRetry} style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}>
+      <Text style={styles.retryLabel}>Coba lagi</Text>
+    </Pressable>
+  );
+}
+
+/** Kartu hasil: status keseluruhan, verification_details lengkap, fields, sertifikat. */
+function ResultCard({ data }: { data: VerifyResponse }) {
+  const details = data.verification_details;
+  const detailItems: [string, boolean][] = [
+    ['Semua field cocok', details.all_fields_match],
+    ['Root hash cocok', details.root_hash_match],
+    ['Tanda tangan valid', details.signature_valid],
+    ['Rantai sertifikat valid', details.chain_valid],
+  ];
+  const notSigned = !data.verified && !details.signature_valid && !details.root_hash_match
+    && details.all_fields_match && data.fields.every((f) => f.status === 'VALID');
+
+  const tone = data.verified ? styles.cardOk : notSigned ? styles.cardNeutral : styles.cardError;
+  const title = data.verified
+    ? 'Dokumen terverifikasi'
+    : notSigned
+      ? 'Belum dapat diverifikasi'
+      : 'Dokumen tidak valid';
+
+  return (
+    <View style={[styles.card, tone]}>
+      <Text style={styles.cardTitle}>{title}</Text>
+      <Text style={styles.cardDesc}>{data.message}</Text>
+
+      <Text style={styles.sectionTitle}>Detail pemeriksaan</Text>
+      {detailItems.map(([label, ok]) => (
+        <Text key={label} style={[styles.bullet, ok ? styles.textOk : styles.textError]}>
+          {ok ? '✓' : '✕'} {label}: {ok ? 'ya' : 'tidak'}
+        </Text>
+      ))}
+      <Text
+        style={[
+          styles.bullet,
+          details.certificate_status === 'AKTIF' ? styles.textOk : styles.textError,
+        ]}>
+        {details.certificate_status === 'AKTIF' ? '✓' : '✕'} Sertifikat: {details.certificate_status}
+      </Text>
+
+      <Text style={styles.sectionTitle}>Isi dokumen</Text>
+      {data.fields.map((field) => (
+        <View key={field.fieldName} style={styles.fieldRow}>
+          <Text style={styles.fieldName}>
+            {field.fieldName}
+            {field.status !== 'VALID' ? ` (${field.status})` : ''}
+          </Text>
+          <Text style={[styles.fieldValue, field.status === 'TIDAK_VALID' && styles.textError]}>
+            {field.value}
+          </Text>
+        </View>
+      ))}
+
+      <Text style={styles.sectionTitle}>Penandatangan</Text>
+      <Text style={styles.bullet}>Ditandatangani untuk: {data.certificate_info.issued_to}</Text>
+      <Text style={styles.bullet}>Penerbit: {data.certificate_info.issuer}</Text>
+      <Text style={styles.bullet}>Berlaku: {formatDateIndo(data.certificate_info.valid_from)} — {formatDateIndo(data.certificate_info.valid_until)}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.background },
+  content: { padding: spacing.xxl, paddingBottom: spacing.xl6, flexGrow: 1 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  back: { fontSize: 15, color: colors.primary, fontWeight: '700' },
+  heading: { ...typography.heading, color: colors.text.primary },
+  headingSmall: { ...typography.heading, color: colors.text.primary, fontSize: 18 },
+  sub: { fontSize: 13, color: colors.text.secondary, marginTop: spacing.sm },
+  camera: { marginTop: spacing.lg, width: '100%', aspectRatio: 3 / 4, borderRadius: radius.md, overflow: 'hidden', backgroundColor: '#111827' },
+  cameraOff: { alignItems: 'center', justifyContent: 'center' },
+  cameraOffText: { color: '#e5e7eb', fontSize: 12 },
+  card: {
+    marginTop: spacing.lg,
+    padding: spacing.xl,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  cardOk: { borderColor: '#22c55e', backgroundColor: '#f0fdf4' },
+  cardError: { borderColor: '#ef4444', backgroundColor: '#fef2f2' },
+  cardWarn: { borderColor: '#f59e0b', backgroundColor: '#fffbeb' },
+  cardNeutral: { borderColor: colors.borderStrong, backgroundColor: colors.surface },
+  cardTitle: { fontSize: 16, fontWeight: '800', color: colors.text.primary },
+  cardDesc: { fontSize: 12, color: colors.text.secondary, marginTop: spacing.xs },
+  sectionTitle: { fontSize: 13, fontWeight: '700', color: colors.text.primary, marginTop: spacing.lg },
+  bullet: { fontSize: 12, color: colors.text.secondary, marginTop: spacing.xs },
+  textOk: { color: '#166534' },
+  textError: { color: '#b91c1c' },
+  fieldRow: { marginTop: spacing.sm, gap: 2 },
+  fieldName: { fontSize: 12, fontWeight: '700', color: colors.text.primary },
+  fieldValue: { fontSize: 12, color: colors.text.secondary },
+  manualWrap: { marginTop: spacing.xxl, gap: spacing.sm },
+  manualTitle: { fontSize: 13, fontWeight: '700', color: colors.text.primary },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    padding: spacing.md,
+    fontSize: 13,
+    color: colors.text.primary,
+    minHeight: 60,
+    textAlignVertical: 'top',
+  },
+  button: {
+    marginTop: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+  },
+  buttonOutline: {
+    marginTop: spacing.md,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+  },
+  buttonOutlineLabel: { fontSize: 14, fontWeight: '700', color: colors.text.secondary },
+  pressed: { opacity: 0.85 },
+  buttonLabel: { fontSize: 14, fontWeight: '700', color: '#ffffff' },
+  retryButton: {
+    marginTop: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+  },
+  retryLabel: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
+});

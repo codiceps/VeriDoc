@@ -3,6 +3,7 @@ import { useFocusEffect, router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -37,6 +38,8 @@ export default function ScanQrScreen() {
   const [outcome, setOutcome] = useState<VerifyOutcome | null>(null);
   const [invalidQr, setInvalidQr] = useState(false);
   const scrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
+  /** Urutan request manual: respons lama kalah dari yang baru (12.2-fix3). */
+  const requestSeqRef = useRef(0);
 
   // Kunci pemindaian SINKRON via ref (bug 12.2-fix2): satu pindaian = satu
   // request. Ref hanya dibaca/di-set di handler (tidak saat render); untuk
@@ -46,6 +49,8 @@ export default function ScanQrScreen() {
   const [cameraActive, setCameraActive] = useState(false);
   // Render kamera hanya saat layar aktif DAN belum ada hasil (state saja).
   const [hasResult, setHasResult] = useState(false);
+  /** Pesan khusus input manual tidak valid (di bawah kolom, tanpa request). */
+  const [manualInvalid, setManualInvalid] = useState(false);
   const insets = useSafeAreaInsets();
 
   useFocusEffect(
@@ -80,6 +85,7 @@ export default function ScanQrScreen() {
   const runVerify = useCallback(async (raw: string) => {
     if (inFlightRef.current) return; // request sama sedang berjalan → abaikan
     inFlightRef.current = true;
+    const seq = ++requestSeqRef.current; // respons lama kalah dari yang baru
     const documentId = extractDocumentId(raw);
     if (!documentId) {
       inFlightRef.current = false;
@@ -93,9 +99,10 @@ export default function ScanQrScreen() {
     setHasResult(true);
     try {
       const result = await verifyDocument(documentId);
+      if (seq !== requestSeqRef.current) return; // kalah oleh submit lebih baru
       setOutcome(result);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
       inFlightRef.current = false;
     }
   }, []);
@@ -111,27 +118,43 @@ export default function ScanQrScreen() {
     [runVerify],
   );
 
-  /** Input manual: trim keras (spasi/newline/karakter tak terlihat dari paste). */
+  /**
+   * Submit manual = permintaan BERDIRI SENDIRI (12.2-fix3 bug 1): penyebab
+   * lama — scannedRef TIDAK di-reset pada jalur manual, jadi submit kedua
+   * selalu ditolak guard `scannedRef.current` hingga layar dibuka ulang.
+   * Kini: bersihkan hasil/pesan lama, reset kunci di awal, requestSeq membuat
+   * respons lama kalah. Tidak perlu "Pindai lagi" untuk memeriksa UUID lain.
+   */
   const submitManual = useCallback(() => {
     const raw = manualInput
       .trim()
       .replace(/[\u200B-\u200D\uFEFF]/g, '') // zero-width & BOM
       .replace(/\s+/g, ''); // spasi/newline tersisa
-    if (raw.length === 0) {
-      setInvalidQr(true);
-      setScannedData('');
-      return;
-    }
-    if (scannedRef.current || inFlightRef.current) return;
-    scannedRef.current = true;
-    setScannedData(null);
+    // Bersihkan hasil/pesan lama SEBELUM apa pun (permintaan baru berdiri sendiri).
     setOutcome(null);
     setInvalidQr(false);
+    setScannedData(null);
+    setHasResult(false);
+    // Reset kunci pindaian: submit manual tidak diblokir hasil lama.
+    scannedRef.current = false;
+    if (raw.length === 0) {
+      setManualInvalid(true); // pesan di bawah kolom, TANPA request backend
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+      return;
+    }
+    setManualInvalid(false);
+    if (inFlightRef.current) return; // request sedang berjalan → abaikan
     void runVerify(raw).then(() => {
-      // (d) pastikan hasil terlihat: scroll ke bawah setelah selesai.
+      Keyboard.dismiss();
       requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
     });
   }, [manualInput, runVerify]);
+
+  /** Pesan invalid manual hilang saat teks diubah. */
+  const onChangeManual = useCallback((v: string) => {
+    setManualInput(v);
+    setManualInvalid(false);
+  }, []);
 
   // ---------- Tampilan ----------
 
@@ -186,11 +209,12 @@ export default function ScanQrScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <KeyboardAvoidingView
         style={styles.safe}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[styles.content, { paddingBottom: styles.content.paddingBottom + insets.bottom }]}
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}>
         <View style={styles.headerRow}>
           <Pressable onPress={() => router.back()} hitSlop={12}>
             <Text style={styles.back}>‹ Kembali</Text>
@@ -247,7 +271,17 @@ export default function ScanQrScreen() {
           </Pressable>
         ) : null}
 
-        <ManualInput value={manualInput} onChangeText={setManualInput} onSubmit={submitManual} loading={loading} />
+        <ManualInput
+          value={manualInput}
+          onChangeText={onChangeManual}
+          onSubmit={submitManual}
+          loading={loading}
+          invalid={manualInvalid}
+          onLayout={() => {
+            // Kolom isian + tombol harus terlihat saat keyboard muncul (Android).
+            requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+          }}
+        />
       </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -255,9 +289,16 @@ export default function ScanQrScreen() {
 }
 
 /** Input manual: tempel UUID atau URL verifikasi (validasi pola sama dengan QR). */
-function ManualInput(props: { value: string; onChangeText: (v: string) => void; onSubmit: () => void; loading?: boolean }) {
+function ManualInput(props: {
+  value: string;
+  onChangeText: (v: string) => void;
+  onSubmit: () => void;
+  loading?: boolean;
+  invalid?: boolean;
+  onLayout?: () => void;
+}) {
   return (
-    <View style={styles.manualWrap}>
+    <View style={styles.manualWrap} onLayout={props.onLayout}>
       <Text style={styles.manualTitle}>Atau masukkan kode / URL manual</Text>
       <TextInput
         style={styles.input}
@@ -269,8 +310,15 @@ function ManualInput(props: { value: string; onChangeText: (v: string) => void; 
         autoCorrect={false}
         textContentType="URL"
         multiline
+        onFocus={props.onLayout}
         testID="input-manual-verifikasi"
       />
+      {props.invalid ? (
+        <Text testID="pesan-invalid-manual" style={styles.invalidMessage}>
+          Teks ini bukan kode atau URL verifikasi VeriDoc. Tempel UUID dokumen
+          atau URL yang berakhir /verify/uuid.
+        </Text>
+      ) : null}
       <Pressable
         testID="periksa-manual"
         onPress={props.onSubmit}
@@ -385,6 +433,12 @@ const styles = StyleSheet.create({
   fieldRow: { marginTop: spacing.sm, gap: 2 },
   fieldName: { fontSize: 12, fontWeight: '700', color: colors.text.primary },
   fieldValue: { fontSize: 12, color: colors.text.secondary },
+  invalidMessage: {
+    fontSize: 12,
+    color: '#b91c1c',
+    marginTop: spacing.xs,
+    lineHeight: 18,
+  },
   manualWrap: { marginTop: spacing.xxl, gap: spacing.sm },
   manualTitle: { fontSize: 13, fontWeight: '700', color: colors.text.primary },
   input: {

@@ -1,9 +1,11 @@
 import { CameraView, Camera, type BarcodeScanningResult } from 'expo-camera';
 import { useFocusEffect, router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
+  KeyboardAvoidingView,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,7 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { verifyDocument, type VerifyOutcome, type VerifyResponse } from '@/api/verifyPublic';
 import { LoadingView } from '@/components/LoadingView';
@@ -34,11 +36,17 @@ export default function ScanQrScreen() {
   const [loading, setLoading] = useState(false);
   const [outcome, setOutcome] = useState<VerifyOutcome | null>(null);
   const [invalidQr, setInvalidQr] = useState(false);
+  const scrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
 
-  // Kamera mati saat layar blur ATAU AppState bukan active; kunci pemindaian
-  // via state (bukan akses ref saat render) sampai hasil ditutup → debounce.
-  const [scanLocked, setScanLocked] = useState(false);
+  // Kunci pemindaian SINKRON via ref (bug 12.2-fix2): satu pindaian = satu
+  // request. Ref hanya dibaca/di-set di handler (tidak saat render); untuk
+  // render, salinan state kamera digunakan.
+  const scannedRef = useRef(false); // hasil sudah ada / sedang diproses
+  const inFlightRef = useRef(false); // request verify sedang berjalan
   const [cameraActive, setCameraActive] = useState(false);
+  // Render kamera hanya saat layar aktif DAN belum ada hasil (state saja).
+  const [hasResult, setHasResult] = useState(false);
+  const insets = useSafeAreaInsets();
 
   useFocusEffect(
     useCallback(() => {
@@ -64,42 +72,65 @@ export default function ScanQrScreen() {
     setOutcome(null);
     setInvalidQr(false);
     setScannedData(null);
-    setScanLocked(false); // "Pindai lagi"
+    setHasResult(false);
+    scannedRef.current = false; // "Pindai lagi" / tutup hasil
+    inFlightRef.current = false;
   }, []);
 
   const runVerify = useCallback(async (raw: string) => {
+    if (inFlightRef.current) return; // request sama sedang berjalan → abaikan
+    inFlightRef.current = true;
     const documentId = extractDocumentId(raw);
     if (!documentId) {
+      inFlightRef.current = false;
       setInvalidQr(true); // "QR bukan dokumen VeriDoc"
       setScannedData(raw);
-      setScanLocked(true);
+      setHasResult(true);
       return;
     }
     setLoading(true);
     setScannedData(raw);
+    setHasResult(true);
     try {
       const result = await verifyDocument(documentId);
       setOutcome(result);
     } finally {
       setLoading(false);
+      inFlightRef.current = false;
     }
   }, []);
 
   const onBarcodeScanned = useCallback(
     (result: BarcodeScanningResult) => {
-      if (scanLocked) return; // terkunci sampai hasil ditutup
-      setScanLocked(true);
+      // Kunci SINKRON: cek+set ref SEBELUM setState/await apa pun → frame
+      // berikutnya dari kamera tidak memicu request kedua.
+      if (scannedRef.current || inFlightRef.current) return;
+      scannedRef.current = true;
       void runVerify(result.data);
     },
-    [runVerify, scanLocked],
+    [runVerify],
   );
 
+  /** Input manual: trim keras (spasi/newline/karakter tak terlihat dari paste). */
   const submitManual = useCallback(() => {
-    if (manualInput.trim().length === 0) return;
+    const raw = manualInput
+      .trim()
+      .replace(/[\u200B-\u200D\uFEFF]/g, '') // zero-width & BOM
+      .replace(/\s+/g, ''); // spasi/newline tersisa
+    if (raw.length === 0) {
+      setInvalidQr(true);
+      setScannedData('');
+      return;
+    }
+    if (scannedRef.current || inFlightRef.current) return;
+    scannedRef.current = true;
     setScannedData(null);
     setOutcome(null);
     setInvalidQr(false);
-    void runVerify(manualInput.trim());
+    void runVerify(raw).then(() => {
+      // (d) pastikan hasil terlihat: scroll ke bawah setelah selesai.
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+    });
   }, [manualInput, runVerify]);
 
   // ---------- Tampilan ----------
@@ -153,7 +184,13 @@ export default function ScanQrScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <KeyboardAvoidingView
+        style={styles.safe}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[styles.content, { paddingBottom: styles.content.paddingBottom + insets.bottom }]}
+        keyboardShouldPersistTaps="handled">
         <View style={styles.headerRow}>
           <Pressable onPress={() => router.back()} hitSlop={12}>
             <Text style={styles.back}>‹ Kembali</Text>
@@ -161,7 +198,7 @@ export default function ScanQrScreen() {
           <Text style={styles.headingSmall}>Pindai QR</Text>
         </View>
 
-        {cameraActive && !scanLocked && outcome === null && !invalidQr ? (
+        {cameraActive && !hasResult && !invalidQr ? (
           <CameraView
             style={styles.camera}
             barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
@@ -210,14 +247,15 @@ export default function ScanQrScreen() {
           </Pressable>
         ) : null}
 
-        <ManualInput value={manualInput} onChangeText={setManualInput} onSubmit={submitManual} />
+        <ManualInput value={manualInput} onChangeText={setManualInput} onSubmit={submitManual} loading={loading} />
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 /** Input manual: tempel UUID atau URL verifikasi (validasi pola sama dengan QR). */
-function ManualInput(props: { value: string; onChangeText: (v: string) => void; onSubmit: () => void }) {
+function ManualInput(props: { value: string; onChangeText: (v: string) => void; onSubmit: () => void; loading?: boolean }) {
   return (
     <View style={styles.manualWrap}>
       <Text style={styles.manualTitle}>Atau masukkan kode / URL manual</Text>
@@ -229,11 +267,20 @@ function ManualInput(props: { value: string; onChangeText: (v: string) => void; 
         placeholderTextColor={colors.text.subtle}
         autoCapitalize="none"
         autoCorrect={false}
+        textContentType="URL"
         multiline
         testID="input-manual-verifikasi"
       />
-      <Pressable testID="periksa-manual" onPress={props.onSubmit} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-        <Text style={styles.buttonLabel}>Periksa</Text>
+      <Pressable
+        testID="periksa-manual"
+        onPress={props.onSubmit}
+        disabled={props.loading}
+        style={({ pressed }) => [
+          styles.button,
+          pressed && styles.pressed,
+          props.loading && styles.buttonDisabled,
+        ]}>
+        <Text style={styles.buttonLabel}>{props.loading ? 'Memeriksa...' : 'Periksa'}</Text>
       </Pressable>
     </View>
   );
@@ -378,4 +425,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   retryLabel: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
+  buttonDisabled: { opacity: 0.6 },
 });

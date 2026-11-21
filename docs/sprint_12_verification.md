@@ -376,3 +376,29 @@ sistem" bekerja; kredensial FCM V1 diunggah ke EAS.
   jelas bila input tidak valid ("QR bukan dokumen VeriDoc").
 - **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
   0 warning); `expo export --platform android` exit 0.
+
+### 12.2 Temuan & perbaikan ketiga (12.2-fix3) — BELUM DIUJI DI HP
+
+- **Bug 1 (submit manual kedua tanpa hasil):** penyebab pasti dari kode —
+  `scannedRef` di-set `true` pada submit manual pertama dan TIDAK pernah
+  di-reset di jalur manual (hanya di "Pindai lagi"/`openScanner`), sehingga
+  submit kedua selalu ditolak guard `scannedRef.current` hingga layar
+  ditinggalkan lalu dibuka lagi. Perbaikan: submit manual = permintaan berdiri
+  sendiri — hasil/pesan lama dibersihkan, kunci di-reset di awal submit;
+  `inFlightRef` tetap dilepas di `finally`; `requestSeqRef` baru membuat
+  respons request lama kalah dari yang lebih baru. Kunci pindaian kamera tetap
+  mencegah request ganda. "Pindai lagi" tidak lagi diperlukan untuk memeriksa
+  UUID lain.
+- **Bug 2 (keyboard Android menutupi kolom):** `KeyboardAvoidingView` kini
+  `behavior="height"` di Android (padding iOS tetap); `paddingBottom` dinamis
+  dari `useSafeAreaInsets` dipertahankan; kolom isian + tombol di-scroll ke
+  area terlihat saat fokus (TextInput `onFocus`) dan saat layout berubah
+  (View `onLayout` → scrollToEnd); keyboard di-dismiss setelah submit agar
+  hasil terlihat.
+- **Bug 3 (pesan input tidak valid):** pesan khusus di bawah kolom — "Teks ini
+  bukan kode atau URL verifikasi VeriDoc. Tempel UUID dokumen atau URL yang
+  berakhir /verify/uuid." — muncul TANPA request ke backend (teks kosong/acak/
+  UUID di tengah kalimat ditolak lokal), hilang otomatis saat teks diubah,
+  dan area pesan di-scroll agar terlihat tanpa scroll manual.
+- **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
+  0 warning); `expo export --platform android` exit 0.

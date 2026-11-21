@@ -353,3 +353,26 @@ sistem" bekerja; kredensial FCM V1 diunggah ke EAS.
 - **Hasil ekstraksi 5 contoh (agent):** UUID murni → id; URL normal → id; koma
   gabungan `...5173,http://...5174/verify/<uuid>` → id; URL slash akhir → id;
   teks acak ber-UUID di tengah → null (ditolak).
+
+### 12.2 Temuan & perbaikan kedua (12.2-fix2) — BELUM DIUJI DI HP
+
+- **Bug 1 (12x request per pindaian):** kunci pemindaian lama berbasis state
+  (`scanLocked`) — frame kamera berikutnya datang sebelum state ter-update,
+  sehingga satu pindaian memicu banyak `GET /api/verify`. Perbaikan: kunci
+  SINKRON `useRef` (`scannedRef` cek+set di awal `onBarcodeScanned` SEBELUM
+  setState/await) + penjaga request berjalan (`inFlightRef` — verify kedua
+  dengan request sama diabaikan). Ref hanya dibaca/di-set di handler/effect
+  (lint "cannot access refs during render" tetap lulus); render kamera memakai
+  state `hasResult`. "Pindai lagi"/tutup hasil mereset kedua ref.
+- **Bug 2 (input manual tanpa hasil di HP):** penyebab yang ditemukan dan
+  diperbaiki: (a) tombol "Periksa" tertutup keyboard/nav bar — ditambah
+  `KeyboardAvoidingView` (iOS padding) + `paddingBottom` dinamis dari
+  `useSafeAreaInsets` + `keyboardShouldPersistTaps="handled"`; (b) submit manual
+  kini lewat penjaga ref yang sama (tidak terblokir kondisi tampilan);
+  (c) teks di-trim keras: newline, spasi beruntun, zero-width (U+200B-200D) dan
+  BOM dibuang SEBELUM validasi (paste sering membawa karakter tak terlihat);
+  (d) hasil di-scroll ke layar (`scrollToEnd`) setelah submit selesai; tombol
+  "Periksa" kini punya umpan balik loading ("Memeriksa...", disabled) dan pesan
+  jelas bila input tidak valid ("QR bukan dokumen VeriDoc").
+- **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
+  0 warning); `expo export --platform android` exit 0.

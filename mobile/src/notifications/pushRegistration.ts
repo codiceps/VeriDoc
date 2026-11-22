@@ -18,11 +18,15 @@ import { registerDeviceToken, removeDeviceToken } from '@/api/deviceTokens';
 
 const TOKEN_CACHE_KEY = 'veridoc_push_token';
 /**
- * Channel HIGH untuk heads-up banner foreground (12.1-fix). Channel Android
- * tidak bisa diubah setelah dibuat dan id sama memulihkan pengaturan lama,
- * jadi id baru "pengajuan_v2" (channel "pengajuan" lama dibiarkan).
+ * Channel HIGH untuk heads-up banner (12.1-fix). TANPA properti `sound` —
+ * dari kode native (AndroidXNotificationsChannelManager.createSoundUriFrom
+ * Arguments): tanpa kunci sound → Settings.System.DEFAULT_NOTIFICATION_URI
+ * (suara bawaan sistem); string 'default' justru dibaca sebagai nama FILE
+ * kustom → Console Error "Custom sound 'default' not found". Id baru per
+ * revisi (pengaturan channel Android tak bisa diubah setelah dibuat);
+ * channel lama (pengajuan, pengajuan_v2) dibiarkan.
  */
-const CHANNEL_ID = 'pengajuan_v2'; // sama dengan backend (Task 12.1A + fix)
+const CHANNEL_ID = 'pengajuan_v3'; // sama dengan backend (12.1-fix2)
 
 /** Ambil projectId dari konfigurasi (expoConfig extra.eas, fallback easConfig). */
 function resolveProjectId(): string | null {
@@ -45,9 +49,9 @@ async function ensureChannel(): Promise<void> {
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Notifikasi Pengajuan',
     importance: AndroidImportance.HIGH,
-    sound: 'default',
     enableVibrate: true,
     vibrationPattern: [0, 400, 200, 400],
+    // TANPA `sound`: suara bawaan sistem (bukan senyap, bukan file kustom).
   });
 }
 

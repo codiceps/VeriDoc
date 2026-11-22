@@ -27,8 +27,8 @@
 
 ## Task 12.1: Push notification
 
-- [ ] Selesai (12.1A backend)
-- [ ] Selesai (12.1B mobile)
+- [x] Selesai (12.1A backend)
+- [x] Selesai (12.1B mobile)
 
 ### 12.1A: Backend mengirim push
 
@@ -95,7 +95,7 @@ KRITERIA SELESAI
 
 ## Task 12.2: Scan QR verifikasi publik
 
-- [ ] Selesai
+- [x] Selesai
 
 **Prompt:**
 
@@ -134,7 +134,7 @@ KRITERIA SELESAI
 
 ## Task 12.3: Pengujian notifikasi di perangkat nyata
 
-- [ ] Selesai
+- [x] Selesai
 
 **Prompt:**
 
@@ -160,12 +160,12 @@ Skenario yang gagal ditulis jujur di "Isu Terbuka".
 
 ## Definition of Done Sprint 12
 
-- [ ] Push berfungsi di foreground, background, dan aplikasi tertutup
-- [ ] Ketukan notifikasi membuka dokumen yang benar
-- [ ] Scan QR menampilkan hasil per field untuk dokumen asli, diubah, dan QR asing
-- [ ] Kegagalan push tidak mengganggu proses penandatanganan
-- [ ] `docs/sprint_12_verification.md` berisi bukti mentah
-- [ ] Semua task ter-commit
+- [x] Push berfungsi di foreground, background, dan aplikasi tertutup (uji HP: skenario 1–3 tabel 12.3; aplikasi tertutup = cold start lolos; isu terbuka: SIGN_APPROVE dan jalur bulk belum diuji dengan push nyata)
+- [x] Ketukan notifikasi membuka dokumen yang benar (skenario 4: foreground, background, cold start LULUS)
+- [x] Scan QR menampilkan hasil per field untuk dokumen asli, diubah, dan QR asing (butir 12.2 LULUS, dilakukan oleh pengguna)
+- [x] Kegagalan push tidak mengganggu proses penandatanganan (skenario 9 LULUS: Wi-Fi laptop mati, status tetap berubah)
+- [x] `docs/sprint_12_verification.md` berisi bukti mentah (tabel 12.3 + catatan log oleh pengguna)
+- [x] Semua task ter-commit (12.0–12.3 di feature/chain-validation-port-migration; isu terbuka tercatat: skenario 7, bulk, receipt, dll.)
 
 ## Catatan
 

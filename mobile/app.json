@@ -19,11 +19,7 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false,
-      "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
-      ]
+      "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "server",
@@ -50,9 +46,11 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Izinkan aplikasi mengakses kamera untuk memindai kode QR verifikasi dokumen."
+          "cameraPermission": "Izinkan aplikasi mengakses kamera untuk memindai kode QR verifikasi dokumen.",
+          "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-build-properties"
     ],
     "experiments": {
       "typedRoutes": true,

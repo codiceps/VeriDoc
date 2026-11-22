@@ -137,7 +137,7 @@ async function pushStatusChangeToUser(userId, status, documentId) {
         to: d.token,
         title: messageTemplate.title,
         body: messageTemplate.body,
-        channelId: 'pengajuan',
+        channelId: 'pengajuan_v2', // channel HIGH di mobile (12.1-fix)
         sound: 'default',
         data: { documentId, status }, // TANPA hash/isi surat
       }));

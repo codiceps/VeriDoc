@@ -17,7 +17,12 @@ import { Platform } from 'react-native';
 import { registerDeviceToken, removeDeviceToken } from '@/api/deviceTokens';
 
 const TOKEN_CACHE_KEY = 'veridoc_push_token';
-const CHANNEL_ID = 'pengajuan'; // sama dengan backend (Task 12.1A)
+/**
+ * Channel HIGH untuk heads-up banner foreground (12.1-fix). Channel Android
+ * tidak bisa diubah setelah dibuat dan id sama memulihkan pengaturan lama,
+ * jadi id baru "pengajuan_v2" (channel "pengajuan" lama dibiarkan).
+ */
+const CHANNEL_ID = 'pengajuan_v2'; // sama dengan backend (Task 12.1A + fix)
 
 /** Ambil projectId dari konfigurasi (expoConfig extra.eas, fallback easConfig). */
 function resolveProjectId(): string | null {
@@ -34,11 +39,15 @@ function maskToken(token: string): string {
 }
 
 /** Channel dibuat SEBELUM meminta izin (android: channel + izin POST_NOTIFICATIONS). */
+/** Channel dibuat SEBELUM meminta izin; importance HIGH untuk heads-up. */
 async function ensureChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-    name: 'Pengajuan Surat',
-    importance: AndroidImportance.DEFAULT,
+    name: 'Notifikasi Pengajuan',
+    importance: AndroidImportance.HIGH,
+    sound: 'default',
+    enableVibrate: true,
+    vibrationPattern: [0, 400, 200, 400],
   });
 }
 

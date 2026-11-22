@@ -422,3 +422,26 @@ sistem" bekerja; kredensial FCM V1 diunggah ke EAS.
 - **Verifikasi agent:** `node --check` OK; `tsc --noEmit` exit 0; `expo lint`
   exit 0 (0 error, 0 warning); `expo export --platform android` exit 0.
   TANPA build ulang (perubahan JS).
+
+### 12.1B Perbaikan channel kedua (12.1-fix2) — BELUM DIUJI DI HP
+
+- **Temuan:** `setNotificationChannelAsync(..., { sound: 'default', ... })`
+  menimbulkan Console Error dev build: "expo-notifications: Custom sound
+  'default' not found in native app". Dari kode native terverifikasi
+  (AndroidXNotificationsChannelManager): kunci `sound` pada channel DIBACA
+  sebagai nama file kustom (`mSoundResolver.resolve(filename)`), sehingga
+  string 'default' dicari sebagai file dan tidak ada. TANPA kunci `sound` →
+  `Settings.System.DEFAULT_NOTIFICATION_URI` = **suara bawaan sistem**
+  (bukan senyap); hanya `sound: null` yang berarti senyap.
+- **Perbaikan:** channel baru **"pengajuan_v3"** TANPA properti `sound`
+  (importance HIGH, nama "Notifikasi Pengajuan", enableVibrate + vibration
+  pattern dipertahankan; tetap dibuat SEBELUM meminta izin). Channel lama
+  (pengajuan, pengajuan_v2) dibiarkan. Backend: `channelId` → "pengajuan_v3";
+  pesan push TETAP berisi `sound: 'default'` (benar untuk Expo Push API).
+- **Sumber lain nilai `sound:` di mobile/src:** hanya di
+  `notificationGateway.tsx` (`setNotificationHandler`, `shouldPlaySound: true`
+  — boolean, bukan nama file; TIDAK memicu error serupa) dan payload push
+  backend. Tidak ada perubahan handler.
+- **Verifikasi agent:** `node --check` OK; `tsc --noEmit` exit 0; `expo lint`
+  exit 0 (0 error, 0 warning); `expo export --platform android` exit 0.
+  TANPA build ulang (perubahan JS).

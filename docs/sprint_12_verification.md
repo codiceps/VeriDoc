@@ -445,3 +445,36 @@ sistem" bekerja; kredensial FCM V1 diunggah ke EAS.
 - **Verifikasi agent:** `node --check` OK; `tsc --noEmit` exit 0; `expo lint`
   exit 0 (0 error, 0 warning); `expo export --platform android` exit 0.
   TANPA build ulang (perubahan JS).
+
+## 12.3 Tabel rekap uji Sprint 12 (semua hasil DILAKUKAN OLEH PENGGUNA, satu HP fisik)
+
+| # | Skenario | Hasil diharapkan | Hasil aktual | Bukti (dilakukan oleh pengguna) |
+|---|---|---|---|---|
+| 1 | Push foreground | Banner melayang; daftar ikut refresh | LULUS | Log: "[push] status=VERIFY_FORWARD doc=5c163033... tiket ok=1 error=0" |
+| 2 | Push background | Suara dan getar masuk | LULUS | (di HP, oleh pengguna) |
+| 3 | Push aplikasi ditutup paksa | Notifikasi masuk | LULUS | (di HP, oleh pengguna) |
+| 4 | Ketuk notifikasi → detail dokumen benar | Detail terbuka sesuai documentId | LULUS | Foreground, background, dan cold start (di HP) |
+| 5 | Izin notifikasi ditolak | Aplikasi tetap normal, tidak crash | LULUS | (di HP, oleh pengguna) |
+| 6 | Logout | Baris device_tokens hilang; push tidak masuk setelahnya | LULUS | (di HP, oleh pengguna) |
+| 7 | Login di HP lain, akun sama | Token berpindah akun | TIDAK DIUJI | Hanya satu perangkat fisik tersedia |
+| 8 | Token tidak valid | Token terhapus otomatis | LULUS | Token palsu disisipkan di DB; jalur VERIFY_FORWARD & VERIFY_REJECT; log "[push] DeviceNotRegistered, hapus token Expone..."; SELECT device_tokens sesudahnya (0 rows) |
+| 9 | Expo/jaringan gagal | Status berubah normal; push gagal tidak mengganggu | LULUS | Wi-Fi laptop dimatikan, status berubah normal menjadi Menunggu tanda tangan; log kegagalan push tidak dicatat sebagai bukti |
+
+**Catatan lain (dilakukan oleh pengguna):**
+- SIGN_APPROVE terbukti terkirim — log: "[push] status=SIGN_APPROVE doc=5cf5cd06... tiket ok=1 error=0".
+- Banner melayang bekerja setelah channel "pengajuan_v3" (importance HIGH, tanpa properti sound).
+- Latensi push bervariasi dari hampir instan sampai sekitar 5 detik — pengamatan, bukan klaim umum.
+
+**Ringkasan 12.2 (scan QR):** tetap seperti butir 12.2 yang sudah ada; hasil uji: LULUS (dilakukan oleh pengguna).
+
+## Isu Terbuka Sprint 12
+
+- (a) Skenario 7 (login di HP lain, akun sama) tidak diuji — hanya satu perangkat fisik.
+- (b) Receipt Expo tidak dicek; token invalid hanya terhapus bila tiket kirim langsung menyebut DeviceNotRegistered.
+- (c) QR berisi alamat localhost sehingga tidak bisa dibuka dari luar aplikasi; Google Lens tidak menampilkan hasil.
+- (d) Jalur bulk dan tolak oleh BAAK dengan token nyata tidak diuji.
+- (e) Badge notifikasi dan riwayat notifikasi ditunda (backend tanpa endpoint).
+- (f) Channel lama "pengajuan" dan "pengajuan_v2" tertinggal di perangkat uji.
+- (g) Verifikasi publik menampilkan nilai field apa adanya (NIM) demi paritas dengan web.
+- (h) 16 paket Expo SDK 58 punya versi patch lebih baru dan belum diperbarui.
+- (i) Rate limit verify 30/menit.

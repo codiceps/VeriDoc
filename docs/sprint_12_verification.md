@@ -402,3 +402,23 @@ sistem" bekerja; kredensial FCM V1 diunggah ke EAS.
   dan area pesan di-scroll agar terlihat tanpa scroll manual.
 - **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
   0 warning); `expo export --platform android` exit 0.
+
+### 12.1B Perbaikan channel (12.1-fix) — BELUM DIUJI DI HP
+
+- **Temuan:** notifikasi masuk ke bilah tetapi tidak melayang sebagai banner
+  (heads-up) saat aplikasi foreground. Dugaan: channel "pengajuan" berimportance
+  DEFAULT; channel Android tidak bisa diubah setelah dibuat dan id sama
+  memulihkan pengaturan lama.
+- **Perbaikan (satu commit backend+mobile karena saling bergantung):** channel
+  baru **"pengajuan_v2"** — `AndroidImportance.HIGH` (enum terverifikasi dari
+  node_modules: HIGH=6, MAX=7), nama "Notifikasi Pengajuan", `sound: 'default'`,
+  `enableVibrate: true` + `vibrationPattern`; tetap dibuat SEBELUM meminta izin
+  (urutan lama dipertahankan). Channel "pengajuan" lama TIDAK dihapus.
+  `pushNotificationService.js`: HANYA `channelId` → "pengajuan_v2", perilaku
+  lain tidak berubah.
+- **Cek kode:** `setNotificationHandler` foreground SUDAH `shouldShowBanner:
+  true` + `shouldShowList: true` + `shouldPlaySound: true` (notificationGateway)
+  — tidak ada pengaturan lain yang mencegah heads-up selain importance channel.
+- **Verifikasi agent:** `node --check` OK; `tsc --noEmit` exit 0; `expo lint`
+  exit 0 (0 error, 0 warning); `expo export --platform android` exit 0.
+  TANPA build ulang (perubahan JS).

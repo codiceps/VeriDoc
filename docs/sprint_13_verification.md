@@ -151,3 +151,58 @@ nanti harus diuji ulang.
 - **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
   0 warning); `expo export --platform android` exit 0. TANPA modul native baru
   → cukup build preview biasa.
+
+## 13.5a Tema + shell (app bar, tab, mode gelap) — BELUM DIUJI DI HP
+
+- **ThemeProvider** (`src/theme/ThemeProvider.tsx`): mode `system|light|dark`;
+  ikut sistem bila belum dipilih; pilihan tersimpan di SecureStore
+  `veridoc_theme`; render tidak diblokir (mulai dari sistem, preferensi
+  diterapkan setelah dibaca); tombol tema app bar = terang<->gelap eksplisit
+  (pilihan 3 arah di Profil = 13.5c). `constants/theme.ts` = token acuan
+  `mobil_ui.html` (`:root` terang + `[data-theme=dark]` gelap); `colors`
+  legacy = terang (kompatibilitas bertahap); tipe widened agar light/dark
+  sama tipe.
+- **App bar** (`components/AppBar.tsx`): logo kotak "V" brand, judul layar,
+  lonceng → `/notifikasi` (TANPA titik merah), tombol tema (moon/sunny),
+  avatar inisial → `/profil`. Dipasang di tiap tab; rute push tetap tanpa bar.
+- **Tab bar:** Beranda, **Riwayat** (path tetap `/pengajuan`), Profil.
+  Notifikasi keluar tab via `href: null` (terverifikasi dari expo-router
+  terpasang: `layouts/TabsClient.d.ts` `href?: Href | null`). Rute
+  `/notifikasi` tetap; dibuka dari lonceng. Tab bar dipakai standar
+  expo-router (backgroundColor/border ikut tema; tanpa tab bar kustom).
+  Tab Cari dan FAB = 13.5b.
+- **Toast ditunda** (dibuat saat dipakai 13.5b/13.5c; tidak ada kode mati).
+  Reanimated 4.7.1 sudah terpasang & terimpor — dipakai bila perlu, tanpa
+  paket baru; gradien avatar diganti warna solid (colors.avatar).
+
+### Skenario regresi (dilakukan pengguna di HP, setelah build ulang dev)
+
+1. Tema terang: semua layar (login, beranda, riwayat, detail, form, sukses,
+   profil, notifikasi, scan-qr, dev) kontras cukup; tidak ada teks hilang.
+2. Mode gelap: sama seperti (1) — status hijau/kuning/merah terbaca;
+   app bar & tab bar ikut gelap.
+3. Tombol tema: terang<->gelap langsung; pilihan bertahan setelah app
+   ditutup (SecureStore); "system" mengikuti pengaturan perangkat.
+4. Lonceng membuka /notifikasi; tombol Kembali kembali ke tab sebelumnya;
+   `veridoc://notifikasi` tetap membuka halaman; tidak ada loop redirect.
+5. Deep link `veridoc://` semua path tetap: /, /pengajuan, /pengajuan/baru,
+   /pengajuan/sukses, /pengajuan/[id], /profil, /notifikasi, /scan-qr, /login.
+6. Ketuk push & cold start membuka detail dokumen yang benar.
+7. Keyboard di scan-qr dan formulir tidak menutupi input (fix lama tetap).
+8. Paginasi daftar tetap: 20/halaman, onEndReached, pull-to-refresh, Coba lagi.
+9. testID lama tetap (buat-pengajuan-baru, simpan-bagikan-pdf,
+   simpan-ke-perangkat, pilih-gambar-qr, toggle-manual, periksa-manual, dll).
+
+### Layar yang MUNGKIN tampak salah di mode gelap (13.5a)
+
+- Halaman-halaman di bawah ini masih memakai `colors` legacy terang di
+  sebagian style (dipertahankan sengaja agar 13.5a fokus tema+shell):
+  `login.tsx` (latar `#f8fafc` putih solid), kartu status di
+  `pengajuan/index.tsx` & `[id].tsx` (soft green/red/amber lama),
+  `scan-qr.tsx` (kartu hasil + retry putih), `notifikasi.tsx` (kartu putih).
+  Kerusakan yang mungkin: kontras kartu/latar di mode gelap — laporan per
+  layar; penyempurnaan menyusul di 13.5b/13.5c.
+
+- **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
+  0 warning); `expo export --platform android` exit 0. TANPA paket baru,
+  TANPA modul native baru, tanpa mengubah app.json/app.config.js/eas.json.

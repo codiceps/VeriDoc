@@ -206,6 +206,15 @@ nanti harus diuji ulang.
   sub-komponen (BackLink, StatusChip, ReviewRow, ManualInput, RetryButton,
   ResultCard, InfoRow, FieldInput) ikut tema; `deps renderItem [colors]`.
 
+- **13.5a-fix2 — crash start dev build:** "useTheme harus dipakai di dalam
+  ThemeProvider" dari SessionLoadingView → LoadingView (cabang loading bootstrap
+  di luar provider). Perbaikan: ThemeProvider dipindah ke posisi PALING LUAR
+  RootLayout (membungkus SafeAreaProvider+AuthProvider+RootWithGateway+gateway;
+  StatusBar ikut tema via prop, tidak memakai useTheme) dan `useTheme` kini
+  TIDAK melempar — di luar provider mengembalikan palet terang default.
+  Audit pohon: semua pemakai useTheme (login, 5 tab+layout, scan-qr, AppBar,
+  EmptyView/ErrorView/LoadingView/OfflineBanner/SessionStateViews) kini di
+  bawah provider; tidak ada pemakaian di screenOptions/header kustom.
 - **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
   0 warning); `expo export --platform android` exit 0. TANPA paket baru,
   TANPA modul native baru, tanpa mengubah app.json/app.config.js/eas.json.

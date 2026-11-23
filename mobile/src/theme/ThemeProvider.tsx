@@ -75,9 +75,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 }
 
 export function useTheme(): ThemeContextValue {
+  // Pertahanan (13.5a-fix2): bila dipakai di luar ThemeProvider, kembalikan
+  // palet terang default — TIDAK melempar (tidak memutus render).
   const ctx = useContext(ThemeContext);
   if (!ctx) {
-    throw new Error('useTheme harus dipakai di dalam ThemeProvider');
+    return {
+      mode: 'system',
+      colors: lightColors,
+      isDark: false,
+      toggleLightDark: () => {
+        // tanpa provider: tidak ada yang bisa diubah
+      },
+    };
   }
   return ctx;
 }

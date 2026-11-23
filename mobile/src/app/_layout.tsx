@@ -5,17 +5,24 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { SessionErrorView, SessionLoadingView } from '@/components/SessionStateViews';
 import { NotificationGateway } from '@/notifications/notificationGateway';
+import { ThemeProvider } from '@/theme/ThemeProvider';
 
 declare const __DEV__: boolean;
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <RootWithGateway />
-      </AuthProvider>
-      <StatusBar style="auto" />
-    </SafeAreaProvider>
+    // ThemeProvider paling luar (13.5a-fix2): membungkus SEMUA cabang —
+    // loading/error bootstrap, navigator, gateway — sehingga useTheme valid
+    // di mana pun (crash terjadi sebelumnya karena SessionLoadingView di
+    // luar provider).
+    <ThemeProvider>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <RootWithGateway />
+        </AuthProvider>
+        <StatusBar style="auto" />
+      </SafeAreaProvider>
+    </ThemeProvider>
   );
 }
 

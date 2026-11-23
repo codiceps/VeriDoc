@@ -99,3 +99,55 @@ nanti harus diuji ulang.
 2. Beranda masih placeholder ("Konten beranda menyusul").
 3. Unduh PDF tidak punya opsi simpan ke perangkat.
 4. Input UUID manual dinilai repot.
+
+## 13.0 Poles UI sebelum build final — BELUM DIBUILD / BELUM DIUJI DI HP
+
+- **Tombol "Buat pengajuan"** pindah dari footer daftar ke baris header atas
+  (judul + tombol prima "Buat" selalu terlihat tanpa scroll). Paginasi 12.0b,
+  EmptyView, focus-error tidak tersentuh; tombol lama di footer dihapus
+  (testID `buat-pengajuan-baru` kini hanya 1 di file — hasil grep).
+- **Beranda** baru: sapaan nama + arahan singkat, tombol "Buat pengajuan baru",
+  pintasan "Lihat semua pengajuan", tombol "Pindai QR Verifikasi". Placeholder
+  "Konten beranda menyusul" dan petunjuk layar /dev dihapus dari tampilan.
+  Warna hardcode yang identik dengan token tema diganti token
+  (`#1d4ed8` → `colors.primary`, latar `colors.background`); login tidak disentuh.
+- **"Simpan ke perangkat"** (detail, SELESAI): SAF `expo-file-system/legacy`
+  (StorageAccessFramework — di SDK 58 masih diekspor penuh; bukti dari
+  node_modules: `legacy/FileSystem.d.ts` baris 58 `writeAsStringAsync`,
+  baris 303 `namespace StorageAccessFramework`, `EncodingType` di types:215;
+  modul native `ExponentFileSystem` sudah ada di build 12.0 — tanpa paket/izin
+  baru). Alur: tombol → pemilih folder sistem → tulis
+  `<jenis-surat-slug>-<8awalID>.pdf` (byte → base64 per chunk 0x8000, tanpa
+  spread array besar) → inline "PDF tersimpan di folder yang Anda pilih.".
+  Batal pemilih → diam. Gagal tulis → berkas kosong dihapus + pesan
+  "Gagal menyimpan: ... coba lagi". Tombol "Simpan / Bagikan PDF" tetap ada
+  di atasnya. Petunjuk: "Android 11 ke atas tidak mengizinkan memilih folder
+  Unduhan langsung; pilih atau buat subfolder, atau folder Dokumen."
+  Cache privat tetap dibersihkan clearPdfCache seperti sebelumnya.
+- **Scan QR:** input manual dilipat (toggle "+ Masukkan kode manual"; seluruh
+  logika fix3 — kunci ref, keyboard, pesan invalid — tidak berubah). Tombol
+  "Pilih gambar QR" (expo-document-picker type image/*, sudah di build native;
+  TANPA izin kamera) → `Camera.scanFromURLAsync(uri, ['qr'])` (API terverifikasi
+  dari node_modules; batasan Android: QR harus mengisi mayoritas gambar).
+  Pesan: QR tak terbaca → "Kode QR tidak terbaca. Pastikan QR memenuhi sebagian
+  besar gambar (potong gambar lebih dulu)."; QR bukan VeriDoc →
+  "QR bukan dokumen VeriDoc."; batal picker → diam. Validasi
+  extractDocumentId sama dengan kamera; kunci scannedRef/inFlightRef tetap;
+  URL dari QR tetap tidak pernah dipanggil.
+- **Skenario uji HP (dilakukan pengguna, setelah build ulang preview):**
+  1. Daftar: tombol "Buat" di header terlihat tanpa scroll; paginasi tetap jalan; tidak ada tombol ganda.
+  2. Beranda: 4 elemen baru; tidak ada teks placeholder/dev.
+  3. Simpan ke perangkat: pilih folder → file muncul di folder pilihan; buka → PDF valid.
+  4. Batal pemilih folder → tanpa pesan, tanpa berkas.
+  5. Coba simpan lalu tolak izin/hapus folder → pesan gagal + Coba lagi.
+  6. Pindai dari gambar potongan QR → hasil verifikasi muncul.
+  7. Pindai dari tangkapan layar halaman penuh → pesan QR tidak terbaca.
+  8. QR asing dari gambar → "QR bukan dokumen VeriDoc."
+  9. Manual lipat: buka → kolom muncul; keyboard tidak menutupi; invalid → pesan.
+- **Keterbatasan tercatat:** pindai dari gambar mensyaratkan QR mengisi
+  sebagian besar gambar (batas ML Kit/scanFromURLAsync); saran pengembangan:
+  unggah PDF ke verifikasi publik (endpoint backend belum ada).
+- **Butir kecil (a)–(e) poin 5 rencana dicatat sebagai Isu Terbuka, tidak dikerjakan.**
+- **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
+  0 warning); `expo export --platform android` exit 0. TANPA modul native baru
+  → cukup build preview biasa.

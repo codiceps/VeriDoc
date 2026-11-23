@@ -1,4 +1,6 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { CameraView, Camera, type BarcodeScanningResult } from 'expo-camera';
+import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -51,6 +53,8 @@ export default function ScanQrScreen() {
   const [hasResult, setHasResult] = useState(false);
   /** Pesan khusus input manual tidak valid (di bawah kolom, tanpa request). */
   const [manualInvalid, setManualInvalid] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false); // bagian sekunder lipat
+  const [imageNotice, setImageNotice] = useState<string | null>(null); // gagal pindai gambar
   const insets = useSafeAreaInsets();
 
   useFocusEffect(
@@ -78,6 +82,7 @@ export default function ScanQrScreen() {
     setInvalidQr(false);
     setScannedData(null);
     setHasResult(false);
+    setImageNotice(null);
     scannedRef.current = false; // "Pindai lagi" / tutup hasil
     inFlightRef.current = false;
   }, []);
@@ -106,6 +111,37 @@ export default function ScanQrScreen() {
       inFlightRef.current = false;
     }
   }, []);
+
+  /** Pilih gambar → pindai QR dari URI (expo-camera scanFromURLAsync).
+   * Tanpa izin kamera (pemilih sistem); kunci pemindaian tetap berlaku. */
+  const pickAndScanImage = useCallback(async () => {
+    if (inFlightRef.current || scannedRef.current) return;
+    const picked = await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true, multiple: false });
+    if (picked.canceled || !picked.assets || picked.assets.length === 0) return; // batal: diam
+    scannedRef.current = true;
+    setImageNotice(null);
+    setOutcome(null);
+    setInvalidQr(false);
+    setScannedData(null);
+    try {
+      const results = await Camera.scanFromURLAsync(picked.assets[0].uri, ['qr']);
+      if (!results || results.length === 0) {
+        setImageNotice('Kode QR tidak terbaca. Pastikan QR memenuhi sebagian besar gambar (potong gambar lebih dulu).');
+        return;
+      }
+      const documentId = extractDocumentId(results[0].data);
+      if (!documentId) {
+        setImageNotice('QR bukan dokumen VeriDoc.');
+        return;
+      }
+      await runVerify(results[0].data);
+    } catch {
+      setImageNotice('Kode QR tidak terbaca. Pastikan QR memenuhi sebagian besar gambar (potong gambar lebih dulu).');
+    } finally {
+      scannedRef.current = false;
+    }
+  }, [runVerify]);
+
 
   const onBarcodeScanned = useCallback(
     (result: BarcodeScanningResult) => {
@@ -271,6 +307,25 @@ export default function ScanQrScreen() {
           </Pressable>
         ) : null}
 
+        <Pressable
+          testID="pilih-gambar-qr"
+          onPress={() => void pickAndScanImage()}
+          disabled={loading}
+          style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed, loading && styles.buttonDisabled]}>
+          <Ionicons name="image-outline" size={18} color={colors.primary} />
+          <Text style={styles.secondaryButtonLabel}>Pilih gambar QR</Text>
+        </Pressable>
+        {imageNotice ? <Text style={styles.imageNotice}>{imageNotice}</Text> : null}
+
+        <Pressable
+          testID="toggle-manual"
+          onPress={() => setManualOpen((v) => !v)}
+          style={({ pressed }) => [styles.manualToggle, pressed && styles.pressed]}>
+          <Text style={styles.manualToggleLabel}>
+            {manualOpen ? '− Sembunyikan kode manual' : '+ Masukkan kode manual'}
+          </Text>
+        </Pressable>
+        {manualOpen ? (
         <ManualInput
           value={manualInput}
           onChangeText={onChangeManual}
@@ -282,6 +337,7 @@ export default function ScanQrScreen() {
             requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
           }}
         />
+        ) : null}
       </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -480,4 +536,29 @@ const styles = StyleSheet.create({
   },
   retryLabel: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
   buttonDisabled: { opacity: 0.6 },
+  secondaryButton: {
+    marginTop: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+  secondaryButtonLabel: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  imageNotice: {
+    marginTop: spacing.sm,
+    fontSize: 12,
+    color: '#b91c1c',
+    lineHeight: 18,
+  },
+  manualToggle: {
+    marginTop: spacing.md,
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+  },
+  manualToggleLabel: { fontSize: 13, fontWeight: '600', color: colors.text.secondary },
 });

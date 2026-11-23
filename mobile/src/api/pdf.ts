@@ -7,6 +7,9 @@
  */
 import * as Sharing from 'expo-sharing';
 import { Directory, File, Paths } from 'expo-file-system';
+// SAF (legacy API, masih didukung penuh di SDK 58): pemilih folder sistem,
+// TANPA izin runtime baru (terbukti dari node_modules versi terpasang).
+import { StorageAccessFramework, EncodingType, writeAsStringAsync } from 'expo-file-system/legacy';
 
 import { client } from '@/api/client';
 import { pdfFileName, looksLikePdf, firstBytes, type PdfErrorCode } from '@/utils/pdfFile';
@@ -86,4 +89,48 @@ export async function downloadAndSharePdf(jenisSurat: string, documentId: string
   // Pengguna membatalkan lembar bagikan → bukan error.
   void result;
   return null;
+}
+
+/**
+ * Simpan PDF ke folder pilihan pengguna lewat Storage Access Framework
+ * (Task 13.0): pemilih folder sistem, tulis berkas baru, TANPA izin runtime
+ * tambahan. Byte → base64 via chunk (tanpa spread array besar).
+ * - Pengguna membatalkan pemilih folder → return { saved: false } (bukan error).
+ * - Gagal tulis → melempar PdfErrorCode (pemanggil menampilkan Coba lagi).
+ */
+export async function savePdfToStorage(
+  jenisSurat: string,
+  documentId: string,
+  bytes: Uint8Array,
+): Promise<{ saved: boolean }> {
+  const permissions = await StorageAccessFramework.requestDirectoryPermissionsAsync();
+  if (!permissions.granted) {
+    return { saved: false }; // batal: diam
+  }
+
+  const dirUri = permissions.directoryUri;
+  const fileName = pdfFileName(jenisSurat, documentId);
+
+  // createFileAsync membuat berkas KOSONG lalu mengembalikan uri-nya;
+  // tulis isi sesudahnya. Gagal tulis → hapus berkas kosong agar tidak
+  // tertinggal tanpa pemberitahuan, lalu lempar error.
+  const fileUri = await StorageAccessFramework.createFileAsync(dirUri, fileName, 'application/pdf');
+  try {
+    // Byte → base64 per chunk 0x8000 (menghindari spread/apply pada array besar).
+    let binary = '';
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+    }
+    const base64 = globalThis.btoa(binary);
+    await writeAsStringAsync(fileUri, base64, { encoding: EncodingType.Base64 });
+    return { saved: true };
+  } catch (err) {
+    try {
+      await StorageAccessFramework.deleteAsync(fileUri, { idempotent: true });
+    } catch {
+      // gagal hapus sisa: abaikan (pesan error tetap ditampilkan)
+    }
+    throw err;
+  }
 }

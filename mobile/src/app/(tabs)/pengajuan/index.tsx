@@ -187,8 +187,19 @@ export default function PengajuanListScreen() {
 
   const listHeader = (
     <View>
-      <Text style={styles.heading}>Pengajuan</Text>
-      <Text style={styles.sub}>Semua pengajuan surat Anda.</Text>
+      <View style={styles.headerRow}>
+        <View style={styles.headerText}>
+          <Text style={styles.heading}>Pengajuan</Text>
+          <Text style={styles.sub}>Semua pengajuan surat Anda.</Text>
+        </View>
+        <Pressable
+          testID="buat-pengajuan-baru"
+          onPress={() => router.push('/pengajuan/baru')}
+          style={({ pressed }) => [styles.newButton, pressed && styles.pressed]}>
+          <Ionicons name="add-circle-outline" size={18} color="#ffffff" />
+          <Text style={styles.newButtonLabel}>Buat</Text>
+        </Pressable>
+      </View>
       {focusError ? <Text style={styles.focusError}>{focusError}</Text> : null}
     </View>
   );
@@ -208,12 +219,6 @@ export default function PengajuanListScreen() {
       {loadingMore ? (
         <ActivityIndicator size="small" color={colors.primary} style={styles.moreSpinner} />
       ) : null}
-      <Pressable
-        testID="buat-pengajuan-baru"
-        onPress={() => router.push('/pengajuan/baru')}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-        <Text style={styles.buttonLabel}>Buat pengajuan baru</Text>
-      </Pressable>
     </View>
   );
 
@@ -285,6 +290,18 @@ const styles = StyleSheet.create({
   cardMeta: { fontSize: 12, color: colors.text.subtle, marginTop: spacing.xs },
   cardFooter: { alignItems: 'flex-end', marginTop: spacing.xs },
   footerWrap: { marginTop: spacing.xxl },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  headerText: { flex: 1 },
+  newButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+  },
+  newButtonLabel: { fontSize: 13, fontWeight: '700', color: '#ffffff' },
   retryBox: {
     marginTop: spacing.lg,
     padding: spacing.lg,

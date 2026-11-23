@@ -16,11 +16,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { subscribePengajuanRefresh } from '@/notifications/pushEvents';
 
 import { getMyDocument, type DocumentDetail } from '@/api/documents';
-import { downloadAndSharePdf, clearPdfCache } from '@/api/pdf';
+import { downloadAndSharePdf, savePdfToStorage, clearPdfCache } from '@/api/pdf';
+import { client } from '@/api/client';
 import {
   pdfErrorFromStatus,
   pdfErrorMessage,
   saveButtonState,
+  looksLikePdf,
+  firstBytes,
   type PdfErrorCode,
 } from '@/utils/pdfFile';
 import { ErrorView } from '@/components/ErrorView';
@@ -175,6 +178,44 @@ export default function DocumentDetailScreen() {
     }
   }, [document]);
 
+  /**
+   * Simpan PDF ke folder pilihan pengguna (SAF, Task 13.0).
+   * Byte diambil ulang lewat unduhan yang sama; batal pemilih folder → diam.
+   */
+  const handleSaveToDevice = useCallback(async () => {
+    if (!document || saveInFlightRef.current) return; // cegah double tap
+    saveInFlightRef.current = true;
+    if (mountedRef.current) {
+      setSavingPdf(true);
+      setPdfNotice(null);
+    }
+    try {
+      // Unduh ulang byte (alur unduhan yang sudah terbukti 11.3).
+      const response = await client.get(`/applications/${document.id}/download`, {
+        responseType: 'arraybuffer',
+        timeout: 60000,
+      });
+      const buffer = response.data as ArrayBuffer;
+      if (!buffer || buffer.byteLength === 0 || !looksLikePdf(firstBytes(buffer))) {
+        throw 'invalidFile' as PdfErrorCode;
+      }
+      const result = await savePdfToStorage(document.jenis_surat, document.id, new Uint8Array(buffer));
+      if (mountedRef.current && result.saved) {
+        setPdfNotice('OK: PDF tersimpan di folder yang Anda pilih.');
+      }
+    } catch (err) {
+      if (!mountedRef.current) return;
+      const code: PdfErrorCode =
+        typeof err === 'string' ? (err as PdfErrorCode) : pdfErrorFromStatus((err as { response?: { status?: number } })?.response?.status ?? null);
+      setPdfNotice(`Gagal menyimpan: ${pdfErrorMessage(code)} Ketuk tombol untuk coba lagi.`);
+    } finally {
+      saveInFlightRef.current = false;
+      if (mountedRef.current) {
+        setSavingPdf(false);
+      }
+    }
+  }, [document]);
+
   if (loading && !document) {
     return <LoadingView message="Memuat detail..." />;
   }
@@ -256,10 +297,24 @@ export default function DocumentDetailScreen() {
                 ]}>
                 {savingPdf ? <ActivityIndicator color={colors.surface} /> : <Text style={styles.pdfButtonLabel}>Simpan / Bagikan PDF</Text>}
               </Pressable>
+              <Pressable
+                testID="simpan-ke-perangkat"
+                onPress={() => void handleSaveToDevice()}
+                disabled={savingPdf}
+                style={({ pressed }) => [
+                  styles.pdfButtonSecondary,
+                  pressed && !savingPdf && styles.pressed as unknown as undefined,
+                  savingPdf && styles.pdfButtonDisabled,
+                ]}>
+                <Text style={styles.pdfButtonSecondaryLabel}>Simpan ke perangkat</Text>
+              </Pressable>
               <Text style={styles.pdfHint}>
                 {btn === 'unavailable'
                   ? 'Dokumen sedang diproses.'
                   : "Pilih 'Simpan' atau aplikasi tujuan di lembar yang muncul."}
+              </Text>
+              <Text style={styles.pdfHint}>
+                Android 11 ke atas tidak mengizinkan memilih folder Unduhan langsung; pilih atau buat subfolder, atau folder Dokumen.
               </Text>
               {pdfNotice ? <Text style={styles.pdfError}>{pdfNotice}</Text> : null}
             </View>
@@ -570,6 +625,15 @@ const styles = StyleSheet.create({
   pdfButtonLabel: { color: colors.surface, fontWeight: '700', fontSize: 14 },
   pdfHint: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xs },
   pdfError: { fontSize: 12, color: colors.danger, marginTop: spacing.xs },
+  pdfButtonSecondary: {
+    marginTop: spacing.sm,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+  },
+  pdfButtonSecondaryLabel: { fontSize: 13, fontWeight: '700', color: colors.text.primary },
   pdfHiddenNote: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xl },
   proofUnavailable: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xl },
   proofCard: {

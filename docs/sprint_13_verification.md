@@ -1,6 +1,12 @@
 # Sprint 13 — Verifikasi (Task 13.2: Build APK rilis / profil preview)
 
-> Status: **BELUM DIBUILD / BELUM DIUJI** untuk semua langkah di bawah.
+> Status: **APK build pertama SUDAH DIBANGUN DAN DIUJI — LULUS, dilakukan oleh
+> pengguna** (satu HP fisik, hotspot HP + HTTP cleartext, tanpa kabel dan tanpa
+> dev server). Ukuran APK 126 MB. LULUS semua: login, pengajuan dengan
+> lampiran, push notifikasi, unduh + simpan/bagikan PDF, scan QR dari PDF,
+> input manual UUID, QR asing. Catatan: APK ini memakai IP 10.119.36.198 yang
+> tertanam; **build final nanti harus diuji ulang**. Masukan UI tercatat di
+> Isu Terbuka (§13.2.7).
 > Yang sudah dijalankan oleh agent (tercatat di commit Task 13.2):
 > `npx expo config --type public` dua kali (tanpa variabel & dengan
 > `EAS_BUILD_PROFILE=preview`), `npx expo-doctor`, `npx tsc --noEmit`,
@@ -78,3 +84,18 @@ yang dibuat (tanpa prebuild permanen).
 | Bukti config dua kondisi (config --type public) | Selesai (13.2.2) |
 | `eas build --profile preview --platform android` | BELUM DIJALANKAN (pengguna) |
 | Pasang APK + daftar uji 13.2.4 | BELUM DIJALANKAN (pengguna) |
+
+## 13.2.7 Hasil uji APK build pertama (dilakukan oleh pengguna)
+
+Skenario LULUS semua (satu HP fisik, hotspot HP + cleartext, tanpa kabel/dev
+server): login; pengajuan dengan lampiran; push notifikasi; unduh dan
+simpan/bagikan PDF; scan QR dari PDF; input manual UUID; QR asing.
+Ukuran APK: **126 MB**. APK memakai IP 10.119.36.198 tertanam — build final
+nanti harus diuji ulang.
+
+### Isu Terbuka — masukan UI pengguna (untuk Task poles UI 13.0)
+
+1. Tombol "Buat pengajuan" berada di bawah daftar — harus digulir dulu.
+2. Beranda masih placeholder ("Konten beranda menyusul").
+3. Unduh PDF tidak punya opsi simpan ke perangkat.
+4. Input UUID manual dinilai repot.

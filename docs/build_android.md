@@ -48,7 +48,7 @@ eas build --profile preview --platform android
 
 ## Ukuran APK
 
-(ukuran APK diisi setelah build, oleh pemilik)
+126 MB (build pertama profil preview, dilaporkan pengguna)
 
 ## Daftar uji APK (lulus → catat di sprint_13_verification.md)
 

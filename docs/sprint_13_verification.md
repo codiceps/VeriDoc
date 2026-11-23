@@ -193,15 +193,18 @@ nanti harus diuji ulang.
 9. testID lama tetap (buat-pengajuan-baru, simpan-bagikan-pdf,
    simpan-ke-perangkat, pilih-gambar-qr, toggle-manual, periksa-manual, dll).
 
-### Layar yang MUNGKIN tampak salah di mode gelap (13.5a)
+### 13.5a-fix — migrasi warna lengkap ke token tema
 
-- Halaman-halaman di bawah ini masih memakai `colors` legacy terang di
-  sebagian style (dipertahankan sengaja agar 13.5a fokus tema+shell):
-  `login.tsx` (latar `#f8fafc` putih solid), kartu status di
-  `pengajuan/index.tsx` & `[id].tsx` (soft green/red/amber lama),
-  `scan-qr.tsx` (kartu hasil + retry putih), `notifikasi.tsx` (kartu putih).
-  Kerusakan yang mungkin: kontras kartu/latar di mode gelap — laporan per
-  layar; penyempurnaan menyusul di 13.5b/13.5c.
+- SEMUA layar/komponen non-dev kini memakai `useTheme()` + token
+  (`ok/warn/err` + soft untuk kartu status; teks dan latar berpasangan dari
+  token yang sama). `PlaceholderScreen.tsx` dihapus (tidak terpakai).
+- **Bukti grep (agent):** HEX SISA = kosong di mobile/src (kecuali `dev.tsx`,
+  `LogView.tsx`, `constants/theme.ts`); IMPORT colors STATIS SISA = kosong.
+- Kartu status: wait→warnSoft/warning, process→infoSoft/info,
+  done→okSoft/ok, error→errSoft/danger — terbaca di terang dan gelap.
+- Perbaikan kecil selama migrasi: `PlaceholderScreen` dihapus; hook hook
+  sub-komponen (BackLink, StatusChip, ReviewRow, ManualInput, RetryButton,
+  ResultCard, InfoRow, FieldInput) ikut tema; `deps renderItem [colors]`.
 
 - **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
   0 warning); `expo export --platform android` exit 0. TANPA paket baru,

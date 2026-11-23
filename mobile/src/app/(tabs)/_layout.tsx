@@ -1,13 +1,15 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import { View } from 'react-native';
 
 import { OfflineBanner } from '@/components/OfflineBanner';
-import { colors } from '@/constants/theme';
+import { useTheme } from '@/theme/ThemeProvider';
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
+
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Banner offline hanya di grup (tabs), bukan di layar login.
           Safe area atas ditangani di dalam OfflineBanner.
           Pembungkus View flex:1 diperlukan agar banner dan <Tabs> membentuk
@@ -17,6 +19,12 @@ export default function TabsLayout() {
         screenOptions={{
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.text.subtle,
+          tabBarStyle: {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.line,
+          },
+          sceneStyle: { backgroundColor: colors.background },
+          headerShown: false,
         }}>
         <Tabs.Screen
           name="index"
@@ -28,7 +36,8 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="pengajuan"
           options={{
-            title: 'Pengajuan',
+            // Path tetap /pengajuan (deep link & push); hanya label berubah.
+            title: 'Riwayat',
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="document-text-outline" color={color as string} size={size} />
             ),
@@ -37,10 +46,11 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="notifikasi"
           options={{
+            // Keluar dari tab bar (href null — TabsScreenOptions dari
+            // expo-router terpasang: `href?: Href | null`). Rute /notifikasi
+            // tetap berfungsi; dibuka dari lonceng app bar.
+            href: null,
             title: 'Notifikasi',
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="notifications-outline" color={color as string} size={size} />
-            ),
           }}
         />
         <Tabs.Screen

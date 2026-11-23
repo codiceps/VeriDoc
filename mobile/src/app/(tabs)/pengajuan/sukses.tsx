@@ -2,7 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { JENIS_SURAT_LABELS, type ApplicationType } from '@/constants/applicationForm';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import {  radius, spacing, typography  } from '@/constants/theme';
+import { useTheme } from '@/theme/ThemeProvider';
 
 /**
  * Layar sukses pengajuan (Task 11.1, perbaikan 1 poin 3).
@@ -12,6 +13,8 @@ import { colors, radius, spacing, typography } from '@/constants/theme';
  * ID & jenis surat diteruskan lewat parameter rute.
  */
 export default function PengajuanSuksesScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const params = useLocalSearchParams<{ id?: string; jenis?: string }>();
   const jenis: ApplicationType | null =
     params.jenis === 'skl' || params.jenis === 'surat_aktif_kuliah' ? params.jenis : null;
@@ -60,7 +63,8 @@ export default function PengajuanSuksesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     alignItems: 'center',

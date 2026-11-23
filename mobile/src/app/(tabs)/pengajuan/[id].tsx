@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { subscribePengajuanRefresh } from '@/notifications/pushEvents';
+import { useTheme } from '@/theme/ThemeProvider';
 
 import { getMyDocument, type DocumentDetail } from '@/api/documents';
 import { downloadAndSharePdf, savePdfToStorage, clearPdfCache } from '@/api/pdf';
@@ -62,6 +63,7 @@ import { mapApiError } from '@/utils/apiError';
  * aktor) tidak ditampilkan.
  */
 export default function DocumentDetailScreen() {
+  const styles = makeStyles(useTheme().colors);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
 
@@ -495,6 +497,8 @@ export default function DocumentDetailScreen() {
 }
 
 function BackLink({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   return (
     <Pressable hitSlop={12} onPress={onPress}>
       <Text style={styles.backButton}>‹ Kembali</Text>
@@ -503,6 +507,8 @@ function BackLink({ onPress }: { onPress: () => void }) {
 }
 
 function StatusChip({ status }: { status: string }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const meta = statusMeta(status);
   return (
     <View style={[styles.chip, meta.tone === 'error' && styles.chipError, meta.tone === 'done' && styles.chipDone]}>
@@ -512,6 +518,8 @@ function StatusChip({ status }: { status: string }) {
 }
 
 function ReviewRow({ label, value }: { label: string; value: unknown }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const text = typeof value === 'string' && value.trim().length > 0 ? value : '-';
   return (
     <View style={styles.reviewRow}>
@@ -538,7 +546,8 @@ function mapDetailError(err: unknown): string {
   return mapApiError(err);
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   detailHeader: {
@@ -553,12 +562,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 4,
     borderRadius: radius.sm,
-    backgroundColor: '#dbeafe',
+    backgroundColor: colors.infoSoft,
     borderWidth: 1,
-    borderColor: '#3b82f6',
+    borderColor: colors.info,
   },
-  chipDone: { backgroundColor: '#dcfce7', borderColor: '#22c55e' },
-  chipError: { backgroundColor: '#fee2e2', borderColor: '#ef4444' },
+  chipDone: { backgroundColor: colors.okSoft, borderColor: colors.ok },
+  chipError: { backgroundColor: colors.errSoft, borderColor: colors.danger },
   chipText: { fontSize: 11, fontWeight: '700', color: colors.text.secondary },
   content: { padding: spacing.xxl, paddingBottom: spacing.xl6 },
   heading: { ...typography.title, color: colors.text.primary, marginTop: spacing.sm },
@@ -575,13 +584,13 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
     padding: spacing.lg,
     borderRadius: radius.sm,
-    backgroundColor: '#fee2e2',
+    backgroundColor: colors.errSoft,
     borderWidth: 1,
-    borderColor: '#ef4444',
+    borderColor: colors.danger,
   },
-  rejectTitle: { fontSize: 13, fontWeight: '700', color: '#b91c1c' },
-  rejectReason: { fontSize: 13, color: '#b91c1c', marginTop: spacing.xs },
-  rejectTime: { fontSize: 11, color: '#b91c1c', marginTop: spacing.xs },
+  rejectTitle: { fontSize: 13, fontWeight: '700', color: colors.danger },
+  rejectReason: { fontSize: 13, color: colors.danger, marginTop: spacing.xs },
+  rejectTime: { fontSize: 11, color: colors.danger, marginTop: spacing.xs },
   emptyText: { fontSize: 13, color: colors.text.subtle },
   fileMeta: { fontSize: 12, color: colors.text.subtle, marginTop: 2 },
   reviewRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm },
@@ -599,18 +608,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stageDotDone: { backgroundColor: '#dcfce7', borderColor: '#22c55e' },
-  stageDotCurrent: { backgroundColor: '#dbeafe', borderColor: '#3b82f6' },
-  stageDotError: { backgroundColor: '#fee2e2', borderColor: '#ef4444' },
+  stageDotDone: { backgroundColor: colors.okSoft, borderColor: colors.ok },
+  stageDotCurrent: { backgroundColor: colors.infoSoft, borderColor: colors.info },
+  stageDotError: { backgroundColor: colors.errSoft, borderColor: colors.danger },
   stageDotText: { fontSize: 11, fontWeight: '700', color: colors.text.secondary },
   stageLine: { flex: 1, width: 2, backgroundColor: colors.border, marginVertical: 2 },
-  stageLineDone: { backgroundColor: '#22c55e' },
-  stageLineError: { backgroundColor: '#ef4444' },
+  stageLineDone: { backgroundColor: colors.ok },
+  stageLineError: { backgroundColor: colors.danger },
   stageBody: { flex: 1, paddingBottom: spacing.lg },
   stageTitle: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
   stageNote: { fontSize: 12, color: colors.text.subtle, marginTop: 2 },
   stageMuted: { color: colors.text.muted },
-  stageErrorText: { color: '#b91c1c' },
+  stageErrorText: { color: colors.danger },
   pdfBlock: { marginTop: spacing.xl },
   pdfButton: {
     backgroundColor: colors.primary,

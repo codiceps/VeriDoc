@@ -32,7 +32,8 @@ import {
   type FieldDef,
   type PickedFile,
 } from '@/constants/applicationForm';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import {  radius, spacing, typography  } from '@/constants/theme';
+import { useTheme } from '@/theme/ThemeProvider';
 import {
   PHASE_PICK,
   STEP_ISIAN,
@@ -64,6 +65,8 @@ function formatSize(bytes?: number): string {
 }
 
 export default function PengajuanBaruScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const router = useRouter();
   const { user } = useAuth();
   const netInfo = useNetInfo();
@@ -484,6 +487,8 @@ function FieldInput({
   error?: string;
   onChangeText: (text: string) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>
@@ -512,6 +517,8 @@ function FieldInput({
 }
 
 function ReviewRow({ label, value }: { label: string; value?: string }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   return (
     <View style={styles.reviewRow}>
       <Text style={styles.reviewLabel}>{label}</Text>
@@ -520,7 +527,8 @@ function ReviewRow({ label, value }: { label: string; value?: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: spacing.xxl, paddingBottom: spacing.xl6, backgroundColor: colors.background, flexGrow: 1 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

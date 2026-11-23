@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
+import { useTheme } from '@/theme/ThemeProvider';
 import { API_URL_MISSING_MESSAGE, isApiUrlConfigured } from '@/constants/config';
 import { MOBILE_ROLE_ERROR_MESSAGE, mapLoginError } from '@/utils/apiError';
 
@@ -19,6 +20,8 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Layar masuk untuk role Mahasiswa (dipindah dari src/app/index.tsx pada Task 10.2). */
 export default function LoginScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { login } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -119,7 +122,7 @@ export default function LoginScreen() {
             pressed && styles.buttonPressed,
             (submitting || !apiConfigured) && styles.buttonDisabled,
           ]}>
-          {submitting ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonLabel}>Masuk</Text>}
+          {submitting ? <ActivityIndicator color={colors.surface} /> : <Text style={styles.buttonLabel}>Masuk</Text>}
         </Pressable>
 
         <Text style={styles.hint}>Layar uji API (dev): buka rute /dev lewat URL aplikasi.</Text>
@@ -128,28 +131,31 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: '#f8fafc' },
+
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
+  flex: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingBottom: 48 },
-  heading: { fontSize: 22, fontWeight: '800', color: '#0f172a' },
-  sub: { fontSize: 13, color: '#475569', marginTop: 4 },
-  label: { fontSize: 12, fontWeight: '700', color: '#0f172a', marginTop: 16 },
+  heading: { fontSize: 22, fontWeight: '800', color: colors.text.primary },
+  sub: { fontSize: 13, color: colors.text.secondary, marginTop: 4 },
+  label: { fontSize: 12, fontWeight: '700', color: colors.text.primary, marginTop: 16 },
   input: {
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#ffffff',
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginTop: 6,
     fontSize: 14,
+    color: colors.text.primary,
   },
   passwordRow: { flexDirection: 'row', alignItems: 'center' },
   passwordInput: { flex: 1 },
   passwordToggle: { marginLeft: 8, marginTop: 6, paddingVertical: 10, paddingHorizontal: 8 },
-  passwordToggleText: { color: '#1d4ed8', fontSize: 12, fontWeight: '700' },
-  warning: { marginTop: 12, fontSize: 12, color: '#b91c1c' },
-  errorText: { marginTop: 12, fontSize: 13, color: '#b91c1c' },
+  passwordToggleText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  warning: { marginTop: 12, fontSize: 12, color: colors.warning },
+  errorText: { marginTop: 12, fontSize: 13, color: colors.danger },
   button: {
     marginTop: 16,
     paddingVertical: 13,
@@ -159,9 +165,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 46,
   },
-  buttonPrimary: { backgroundColor: '#1d4ed8' },
+  buttonPrimary: { backgroundColor: colors.primary },
   buttonPressed: { opacity: 0.85 },
   buttonDisabled: { opacity: 0.5 },
-  buttonLabel: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
-  hint: { marginTop: 20, fontSize: 11, color: '#94a3b8' },
+  buttonLabel: { color: colors.onBrand, fontWeight: '700', fontSize: 14 },
+  hint: { marginTop: 20, fontSize: 11, color: colors.text.muted },
 });

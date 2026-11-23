@@ -3,10 +3,13 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import {  radius, spacing, typography  } from '@/constants/theme';
+import { useTheme } from '@/theme/ThemeProvider';
 
 /** Beranda (Task 13.0): sapaan + aksi utama, tanpa endpoint/statistik baru. */
 export default function BerandaScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { user } = useAuth();
   const name = user?.name?.trim() ? user.name : '-';
 
@@ -43,7 +46,8 @@ export default function BerandaScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
   content: {
     padding: spacing.xxl,
     paddingBottom: spacing.xl6,

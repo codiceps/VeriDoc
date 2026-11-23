@@ -20,7 +20,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { verifyDocument, type VerifyOutcome, type VerifyResponse } from '@/api/verifyPublic';
 import { LoadingView } from '@/components/LoadingView';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
+import { useTheme } from '@/theme/ThemeProvider';
 import { extractDocumentId } from '@/utils/qrCode';
 import { formatDateIndo } from '@/utils/documentStatus';
 
@@ -31,6 +32,8 @@ import { formatDateIndo } from '@/utils/documentStatus';
  * permanen (state lokal saja).
  */
 export default function ScanQrScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   // permission: null = belum diminta (tampilkan penjelasan dulu).
   const [permission, setPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
   const [canAskAgain, setCanAskAgain] = useState(true);
@@ -353,6 +356,8 @@ function ManualInput(props: {
   invalid?: boolean;
   onLayout?: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   return (
     <View style={styles.manualWrap} onLayout={props.onLayout}>
       <Text style={styles.manualTitle}>Atau masukkan kode / URL manual</Text>
@@ -391,6 +396,8 @@ function ManualInput(props: {
 }
 
 function RetryButton({ onRetry }: { onRetry: () => void }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   return (
     <Pressable onPress={onRetry} style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}>
       <Text style={styles.retryLabel}>Coba lagi</Text>
@@ -400,6 +407,8 @@ function RetryButton({ onRetry }: { onRetry: () => void }) {
 
 /** Kartu hasil: status keseluruhan, verification_details lengkap, fields, sertifikat. */
 function ResultCard({ data }: { data: VerifyResponse }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const details = data.verification_details;
   const detailItems: [string, boolean][] = [
     ['Semua field cocok', details.all_fields_match],
@@ -457,7 +466,8 @@ function ResultCard({ data }: { data: VerifyResponse }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.xxl, paddingBottom: spacing.xl6, flexGrow: 1 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -465,9 +475,9 @@ const styles = StyleSheet.create({
   heading: { ...typography.heading, color: colors.text.primary },
   headingSmall: { ...typography.heading, color: colors.text.primary, fontSize: 18 },
   sub: { fontSize: 13, color: colors.text.secondary, marginTop: spacing.sm },
-  camera: { marginTop: spacing.lg, width: '100%', aspectRatio: 3 / 4, borderRadius: radius.md, overflow: 'hidden', backgroundColor: '#111827' },
+  camera: { marginTop: spacing.lg, width: '100%', aspectRatio: 3 / 4, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.text.primary },
   cameraOff: { alignItems: 'center', justifyContent: 'center' },
-  cameraOffText: { color: '#e5e7eb', fontSize: 12 },
+  cameraOffText: { color: colors.surface, fontSize: 12 },
   card: {
     marginTop: spacing.lg,
     padding: spacing.xl,
@@ -476,22 +486,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  cardOk: { borderColor: '#22c55e', backgroundColor: '#f0fdf4' },
-  cardError: { borderColor: '#ef4444', backgroundColor: '#fef2f2' },
-  cardWarn: { borderColor: '#f59e0b', backgroundColor: '#fffbeb' },
+  cardOk: { borderColor: colors.ok, backgroundColor: colors.okSoft },
+  cardError: { borderColor: colors.danger, backgroundColor: colors.errSoft },
+  cardWarn: { borderColor: colors.warning, backgroundColor: colors.warnSoft },
   cardNeutral: { borderColor: colors.borderStrong, backgroundColor: colors.surface },
   cardTitle: { fontSize: 16, fontWeight: '800', color: colors.text.primary },
   cardDesc: { fontSize: 12, color: colors.text.secondary, marginTop: spacing.xs },
   sectionTitle: { fontSize: 13, fontWeight: '700', color: colors.text.primary, marginTop: spacing.lg },
   bullet: { fontSize: 12, color: colors.text.secondary, marginTop: spacing.xs },
-  textOk: { color: '#166534' },
-  textError: { color: '#b91c1c' },
+  textOk: { color: colors.ok },
+  textError: { color: colors.danger },
   fieldRow: { marginTop: spacing.sm, gap: 2 },
   fieldName: { fontSize: 12, fontWeight: '700', color: colors.text.primary },
   fieldValue: { fontSize: 12, color: colors.text.secondary },
   invalidMessage: {
     fontSize: 12,
-    color: '#b91c1c',
+    color: colors.danger,
     marginTop: spacing.xs,
     lineHeight: 18,
   },
@@ -525,7 +535,7 @@ const styles = StyleSheet.create({
   },
   buttonOutlineLabel: { fontSize: 14, fontWeight: '700', color: colors.text.secondary },
   pressed: { opacity: 0.85 },
-  buttonLabel: { fontSize: 14, fontWeight: '700', color: '#ffffff' },
+  buttonLabel: { fontSize: 14, fontWeight: '700', color: colors.surface },
   retryButton: {
     marginTop: spacing.lg,
     paddingVertical: spacing.md,
@@ -552,7 +562,7 @@ const styles = StyleSheet.create({
   imageNotice: {
     marginTop: spacing.sm,
     fontSize: 12,
-    color: '#b91c1c',
+    color: colors.danger,
     lineHeight: 18,
   },
   manualToggle: {

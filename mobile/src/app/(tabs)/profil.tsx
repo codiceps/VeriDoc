@@ -13,7 +13,8 @@ import {
 
 import { useAuth } from '@/auth/AuthContext';
 import { MOBILE_ROLE_ERROR_MESSAGE, isServerRejection, mapApiError } from '@/utils/apiError';
-import { colors, spacing, radius, typography } from '@/constants/theme';
+import {  spacing, radius, typography  } from '@/constants/theme';
+import { useTheme } from '@/theme/ThemeProvider';
 
 const ROLE_LABELS: Record<string, string> = {
   mahasiswa: 'Mahasiswa',
@@ -27,6 +28,8 @@ function displayValue(value: string | null | undefined): string {
 }
 
 export default function ProfilScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { user, logout, refreshUser } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [logoutPending, setLogoutPending] = useState(false);
@@ -136,6 +139,8 @@ export default function ProfilScreen() {
 }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   return (
     <View style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
@@ -146,7 +151,8 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
   content: { padding: 20, paddingBottom: 48, backgroundColor: colors.background, flexGrow: 1 },
   heading: { ...typography.heading, color: colors.text.primary },
   sub: { fontSize: 13, color: colors.text.secondary, marginTop: spacing.sm },

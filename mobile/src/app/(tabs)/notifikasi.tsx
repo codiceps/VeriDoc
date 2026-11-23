@@ -14,7 +14,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
+import { useTheme } from '@/theme/ThemeProvider';
 
 type PermissionState = 'unknown' | 'granted' | 'denied';
 
@@ -26,6 +27,8 @@ type PermissionState = 'unknown' | 'granted' | 'denied';
  * perangkat, tombol buka pengaturan sistem.
  */
 export default function NotifikasiScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [permission, setPermission] = useState<PermissionState>('unknown');
   const [registered, setRegistered] = useState<boolean | null>(null);
 
@@ -118,7 +121,8 @@ export default function NotifikasiScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.xxl, paddingBottom: spacing.xl6, flexGrow: 1 },
   heading: { ...typography.heading, color: colors.text.primary },
@@ -145,5 +149,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pressed: { opacity: 0.85 },
-  buttonLabel: { fontSize: 14, fontWeight: '700', color: '#ffffff' },
-});
+  buttonLabel: { fontSize: 14, fontWeight: '700', color: colors.surface },
+  });

@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, spacing, radius } from '@/constants/theme';
+import { useTheme } from '@/theme/ThemeProvider';
+import { spacing, radius } from '@/constants/theme';
 
 type Props = {
   message: string;
@@ -12,6 +13,8 @@ type Props = {
 
 /** Pesan error + tombol "Coba lagi". Pesan harus sudah dalam Bahasa Indonesia. */
 export function ErrorView({ message, onRetry, title, retryLabel = 'Coba lagi' }: Props) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   return (
     <View style={styles.centered}>
       {title ? <Text style={styles.title}>{title}</Text> : null}
@@ -29,7 +32,8 @@ export function ErrorView({ message, onRetry, title, retryLabel = 'Coba lagi' }:
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
   centered: {
     flex: 1,
     alignItems: 'center',
@@ -51,4 +55,4 @@ const styles = StyleSheet.create({
   buttonPrimary: { backgroundColor: colors.primary },
   buttonPressed: { opacity: 0.85 },
   buttonLabel: { color: colors.surface, fontWeight: '700', fontSize: 14 },
-});
+  });

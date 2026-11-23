@@ -35,6 +35,7 @@ export const lightColors = {
   infoSoft: '#eff6ff',
   /** Warna solid pengganti gradien avatar (tanpa paket gradien). */
   avatar: '#6366f1',
+  onBrand: '#ffffff',
   danger: '#dc2626',
   warning: '#d97706',
   banner: {
@@ -77,6 +78,7 @@ export const darkColors: ThemeColors = {
   info: '#60a5fa',
   infoSoft: '#0c1a2e',
   avatar: '#818cf8',
+  onBrand: '#ffffff',
   danger: '#f87171',
   warning: '#fbbf24',
   banner: {

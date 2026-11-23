@@ -2,7 +2,8 @@ import { useNetInfo } from '@react-native-community/netinfo';
 import { StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, spacing } from '@/constants/theme';
+import { useTheme } from '@/theme/ThemeProvider';
+import { spacing } from '@/constants/theme';
 
 const OFFLINE_MESSAGE = 'Tidak ada koneksi. Beberapa fitur tidak dapat digunakan.';
 
@@ -13,6 +14,8 @@ const OFFLINE_MESSAGE = 'Tidak ada koneksi. Beberapa fitur tidak dapat digunakan
  * Safe area atas dihormati agar teks tidak tertimpa status bar.
  */
 export function OfflineBanner() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const insets = useSafeAreaInsets();
   const { isConnected } = useNetInfo();
 
@@ -23,7 +26,8 @@ export function OfflineBanner() {
   return <Text style={[styles.banner, { paddingTop: insets.top + spacing.sm }]}>{OFFLINE_MESSAGE}</Text>;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
   banner: {
     backgroundColor: colors.banner.bg,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -35,4 +39,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     textAlign: 'center',
   },
-});
+  });

@@ -25,7 +25,7 @@ export function AppBar({ title }: Props) {
   return (
     <View style={[styles.bar, { backgroundColor: colors.surface, borderBottomColor: colors.line }]}>
       <View style={[styles.logo, { backgroundColor: colors.primary }]}>
-        <Text style={styles.logoText}>V</Text>
+        <Text style={[styles.logoText, { color: colors.onBrand }]}>V</Text>
       </View>
       <Text style={[styles.title, { color: colors.text.primary }]} numberOfLines={1}>
         {title}
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logoText: { color: '#ffffff', fontSize: 14, fontWeight: '800' },
+  logoText: { fontSize: 14, fontWeight: '800' },
   title: { flex: 1, fontSize: 16, fontWeight: '700' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   iconBtn: { padding: spacing.sm, borderRadius: radius.sm },
@@ -88,6 +88,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: 2,
   },
-  avatarText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
+  avatarText: { fontSize: 12, fontWeight: '700' },
   pressed: { opacity: 0.7 },
 });

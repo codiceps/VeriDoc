@@ -18,6 +18,7 @@ import {
   type DocumentSummary,
 } from '@/api/documents';
 import { formatDateIndo, sortDocumentsNewestFirst, statusMeta } from '@/utils/documentStatus';
+import { useTheme } from '@/theme/ThemeProvider';
 import { subscribePengajuanRefresh } from '@/notifications/pushEvents';
 import { EmptyView } from '@/components/EmptyView';
 import { ErrorView } from '@/components/ErrorView';
@@ -34,6 +35,7 @@ import { mapApiError, isNetworkError } from '@/utils/apiError';
  * (requestSeq + mountedRef).
  */
 export default function PengajuanListScreen() {
+  const { colors } = useTheme();
   const [documents, setDocuments] = useState<DocumentSummary[] | null>(null);
   const [loading, setLoading] = useState(true); // pemuatan pertama
   const [refreshing, setRefreshing] = useState(false); // tarik-untuk-refresh
@@ -165,7 +167,7 @@ export default function PengajuanListScreen() {
         </View>
       </Pressable>
     );
-  }, []);
+  }, [colors]);
 
   if (loading && documents === null) {
     return <LoadingView message="Memuat pengajuan..." />;
@@ -196,7 +198,7 @@ export default function PengajuanListScreen() {
           testID="buat-pengajuan-baru"
           onPress={() => router.push('/pengajuan/baru')}
           style={({ pressed }) => [styles.newButton, pressed && styles.pressed]}>
-          <Ionicons name="add-circle-outline" size={18} color="#ffffff" />
+          <Ionicons name="add-circle-outline" size={18} color={colors.surface} />
           <Text style={styles.newButtonLabel}>Buat</Text>
         </Pressable>
       </View>
@@ -248,14 +250,15 @@ export default function PengajuanListScreen() {
   );
 }
 
-/** Lencana status — label/warna dari statusMeta (satu tempat). */
+/** Lencana status — label/warna dari statusMeta (satu tempat), token tema. */
 export function StatusBadge({ status }: { status: string }) {
+  const { colors } = useTheme();
   const meta = statusMeta(status);
   const styleByTone: Record<string, { bg: string; fg: string; border: string }> = {
-    wait: { bg: '#fef3c7', fg: '#92400e', border: '#f59e0b' },
-    process: { bg: '#dbeafe', fg: '#1d4ed8', border: '#3b82f6' },
-    done: { bg: '#dcfce7', fg: '#166534', border: '#22c55e' },
-    error: { bg: '#fee2e2', fg: '#b91c1c', border: '#ef4444' },
+    wait: { bg: colors.warnSoft, fg: colors.warning, border: colors.warning },
+    process: { bg: colors.infoSoft, fg: colors.info, border: colors.info },
+    done: { bg: colors.okSoft, fg: colors.ok, border: colors.ok },
+    error: { bg: colors.errSoft, fg: colors.danger, border: colors.danger },
     unknown: { bg: colors.surface, fg: colors.text.subtle, border: colors.borderStrong },
   };
   const tone = styleByTone[meta.tone] ?? styleByTone.unknown;
@@ -301,7 +304,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.primary,
   },
-  newButtonLabel: { fontSize: 13, fontWeight: '700', color: '#ffffff' },
+  newButtonLabel: { fontSize: 13, fontWeight: '700', color: colors.surface },
   retryBox: {
     marginTop: spacing.lg,
     padding: spacing.lg,

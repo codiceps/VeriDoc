@@ -215,6 +215,30 @@ nanti harus diuji ulang.
   Audit pohon: semua pemakai useTheme (login, 5 tab+layout, scan-qr, AppBar,
   EmptyView/ErrorView/LoadingView/OfflineBanner/SessionStateViews) kini di
   bawah provider; tidak ada pemakaian di screenOptions/header kustom.
+- **13.5a-fix3 — tiga bug uji HP (tema gelap):**
+  1. **Safe area atas:** semua layar non-dev kini memakai SafeAreaView
+     edges=['top'] — Beranda, Riwayat, Profil, Notifikasi, Scan QR (3 cabang),
+     detail, login (wrap KeyboardAvoidingView), pengajuan baru (kedua fase),
+     sukses. Konten mulai di bawah status bar; tab bar bawah tidak digeser.
+  2. **AppBar tidak dirender:** penyebab — komponen AppBar dibuat di 13.5a
+     tetapi BELUM PERNAH dipasang di layar tab manapun (import dihapus saat
+     Beranda restyle; Riwayat/Profil tidak pernah memanggilnya). Sekarang
+     terpasang di Beranda ("Beranda"), Riwayat ("Riwayat"), Profil ("Profil");
+     judul besar duplikat dihapus dari layar (teks pendukung tetap).
+  3. **Riwayat tetap terang:** `styles` modul-level statis dibuat sekali dari
+     palet lama → tidak dihitung ulang saat tema berganti. Perbaikan pola
+     `makeStyles(colors)` + hook di layar & sub-komponen. **Audit semua
+     layar non-dev:** pengajuan/index, [id], baru, sukses, profil, notifikasi,
+     scan-qr, login, AppBar, EmptyView/ErrorView/LoadingView/OfflineBanner/
+     SessionStateViews — pola statis ditemukan di pengajuan/index (statis penuh)
+     dan AppBar (statis layout); keduanya dikonversi; sisanya sudah makeStyles.
+     Gaya kini dihitung ulang saat tema berganti tanpa restart.
+  4. **StatusBar ikut pilihan:** komponen `ThemedStatusBar` (di dalam
+     ThemeProvider) — ikon `light` saat gelap, `dark` saat terang, berdasarkan
+     mode pilihan bukan hanya sistem.
+- **Bukti:** AppBar dipakai di 3 layar tab (grep); tidak ada
+  `const styles = StyleSheet.create` statis di layar non-dev (grep: hanya
+  makeStyles); lint 0/0; tsc 0; export 0.
 - **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
   0 warning); `expo export --platform android` exit 0. TANPA paket baru,
   TANPA modul native baru, tanpa mengubah app.json/app.config.js/eas.json.

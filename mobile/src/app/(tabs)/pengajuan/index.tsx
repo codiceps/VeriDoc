@@ -17,6 +17,7 @@ import {
   PAGE_SIZE,
   type DocumentSummary,
 } from '@/api/documents';
+import { AppBar } from '@/components/AppBar';
 import { formatDateIndo, sortDocumentsNewestFirst, statusMeta } from '@/utils/documentStatus';
 import { useTheme } from '@/theme/ThemeProvider';
 import { subscribePengajuanRefresh } from '@/notifications/pushEvents';
@@ -24,7 +25,7 @@ import { EmptyView } from '@/components/EmptyView';
 import { ErrorView } from '@/components/ErrorView';
 import { LoadingView } from '@/components/LoadingView';
 import { JENIS_SURAT_LABELS } from '@/constants/applicationForm';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { mapApiError, isNetworkError } from '@/utils/apiError';
 
 /**
@@ -36,6 +37,7 @@ import { mapApiError, isNetworkError } from '@/utils/apiError';
  */
 export default function PengajuanListScreen() {
   const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [documents, setDocuments] = useState<DocumentSummary[] | null>(null);
   const [loading, setLoading] = useState(true); // pemuatan pertama
   const [refreshing, setRefreshing] = useState(false); // tarik-untuk-refresh
@@ -167,7 +169,7 @@ export default function PengajuanListScreen() {
         </View>
       </Pressable>
     );
-  }, [colors]);
+  }, [colors, styles]);
 
   if (loading && documents === null) {
     return <LoadingView message="Memuat pengajuan..." />;
@@ -191,7 +193,6 @@ export default function PengajuanListScreen() {
     <View>
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
-          <Text style={styles.heading}>Pengajuan</Text>
           <Text style={styles.sub}>Semua pengajuan surat Anda.</Text>
         </View>
         <Pressable
@@ -226,6 +227,7 @@ export default function PengajuanListScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <AppBar title="Riwayat" />
       <FlatList
         data={list}
         keyExtractor={(item) => item.id}
@@ -253,6 +255,7 @@ export default function PengajuanListScreen() {
 /** Lencana status — label/warna dari statusMeta (satu tempat), token tema. */
 export function StatusBadge({ status }: { status: string }) {
   const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const meta = statusMeta(status);
   const styleByTone: Record<string, { bg: string; fg: string; border: string }> = {
     wait: { bg: colors.warnSoft, fg: colors.warning, border: colors.warning },
@@ -269,7 +272,8 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.xxl, paddingBottom: spacing.xl6, flexGrow: 1 },
   heading: { ...typography.heading, color: colors.text.primary },

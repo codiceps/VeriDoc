@@ -21,6 +21,7 @@ function initialsOf(name?: string): string {
 
 export function AppBar({ title }: Props) {
   const { colors, isDark, toggleLightDark } = useTheme();
+  const styles = makeStyles(colors);
 
   return (
     <View style={[styles.bar, { backgroundColor: colors.surface, borderBottomColor: colors.line }]}>
@@ -60,7 +61,8 @@ export function AppBar({ title }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
   bar: {
     height: 56,
     flexDirection: 'row',

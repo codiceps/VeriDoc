@@ -14,6 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import NetInfo, { useNetInfo } from '@react-native-community/netinfo';
 
 import { createApplication } from '@/api/applications';
@@ -298,7 +299,7 @@ export default function PengajuanBaruScreen() {
   // ── Fase 0: Pilih Jenis Surat (tanpa indikator langkah) ───────────────────
   if (state.phase === PHASE_PICK) {
     return (
-      <View style={styles.flex}>
+      <SafeAreaView style={styles.flex} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.headerRow}>
             <Pressable hitSlop={12} onPress={() => router.replace('/pengajuan')}>
@@ -318,7 +319,7 @@ export default function PengajuanBaruScreen() {
             </Pressable>
           ))}
         </ScrollView>
-      </View>
+      </SafeAreaView>
     );
   }
 
@@ -326,7 +327,8 @@ export default function PengajuanBaruScreen() {
   const activeFields = state.jenis ? FORM_FIELDS[state.jenis] : [];
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'android' ? undefined : 'padding'}>
+    <SafeAreaView style={styles.flex} edges={['top']}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? undefined : 'padding'}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.headerRow}>
           <Pressable hitSlop={12} onPress={goBack} disabled={submitting}>
@@ -473,6 +475,7 @@ export default function PengajuanBaruScreen() {
         </View>
       </View>
     </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 

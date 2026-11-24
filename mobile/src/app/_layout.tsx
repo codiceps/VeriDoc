@@ -5,9 +5,18 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { SessionErrorView, SessionLoadingView } from '@/components/SessionStateViews';
 import { NotificationGateway } from '@/notifications/notificationGateway';
-import { ThemeProvider } from '@/theme/ThemeProvider';
+import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 declare const __DEV__: boolean;
+
+/**
+ * StatusBar mengikuti PILIHAN tema (bukan hanya sistem): ikon terang saat
+ * gelap, ikon gelap saat terang. Di dalam ThemeProvider agar selalu sinkron.
+ */
+function ThemedStatusBar() {
+  const { isDark } = useTheme();
+  return <StatusBar style={isDark ? 'light' : 'dark'} />;
+}
 
 export default function RootLayout() {
   return (
@@ -20,7 +29,7 @@ export default function RootLayout() {
         <AuthProvider>
           <RootWithGateway />
         </AuthProvider>
-        <StatusBar style="auto" />
+        <ThemedStatusBar />
       </SafeAreaProvider>
     </ThemeProvider>
   );

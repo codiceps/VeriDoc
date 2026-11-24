@@ -2,20 +2,21 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
-import { useAuth } from '@/auth/AuthContext';
-import {  radius, spacing, typography  } from '@/constants/theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AppBar } from '@/components/AppBar';
+import {  radius, spacing  } from '@/constants/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** Beranda (Task 13.0): sapaan + aksi utama, tanpa endpoint/statistik baru. */
 export default function BerandaScreen() {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
-  const { user } = useAuth();
-  const name = user?.name?.trim() ? user.name : '-';
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.heading}>Halo, {name}</Text>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <AppBar title="Beranda" />
+      <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.sub}>Ajukan surat, pantau statusnya, dan verifikasi dokumen.</Text>
 
       <Text style={styles.sectionTitle}>Pengajuan</Text>
@@ -43,18 +44,19 @@ export default function BerandaScreen() {
         <Text style={styles.actionSecondaryLabel}>Pindai QR Verifikasi</Text>
       </Pressable>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
   StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.background },
   content: {
     padding: spacing.xxl,
     paddingBottom: spacing.xl6,
     backgroundColor: colors.background,
     flexGrow: 1,
   },
-  heading: { ...typography.heading, color: colors.text.primary },
   sub: { fontSize: 13, color: colors.text.secondary, marginTop: spacing.xs },
   sectionTitle: {
     marginTop: spacing.xxl,

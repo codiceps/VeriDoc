@@ -11,6 +11,9 @@ import {
   View,
 } from 'react-native';
 
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AppBar } from '@/components/AppBar';
 import { useAuth } from '@/auth/AuthContext';
 import { MOBILE_ROLE_ERROR_MESSAGE, isServerRejection, mapApiError } from '@/utils/apiError';
 import {  spacing, radius, typography  } from '@/constants/theme';
@@ -101,10 +104,11 @@ export default function ProfilScreen() {
   const appVersion = Constants.expoConfig?.version ?? '-';
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}>
-      <Text style={styles.heading}>Profil</Text>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <AppBar title="Profil" />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}>
       <Text style={styles.sub}>Data akun yang sedang masuk.</Text>
 
       {refreshError ? (
@@ -135,6 +139,7 @@ export default function ProfilScreen() {
 
       <Text style={styles.version}>VeriDoc Mahasiswa v{appVersion}</Text>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -153,6 +158,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
   StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingBottom: 48, backgroundColor: colors.background, flexGrow: 1 },
   heading: { ...typography.heading, color: colors.text.primary },
   sub: { fontSize: 13, color: colors.text.secondary, marginTop: spacing.sm },

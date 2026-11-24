@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthContext';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -65,7 +66,8 @@ export default function LoginScreen() {
   }, [email, login, password, submitting, validate]);
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <SafeAreaView style={styles.flex} edges={['top']}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>Masuk VeriDoc</Text>
         <Text style={styles.sub}>Aplikasi ini khusus akun Mahasiswa.</Text>
@@ -128,6 +130,7 @@ export default function LoginScreen() {
         <Text style={styles.hint}>Layar uji API (dev): buka rute /dev lewat URL aplikasi.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 

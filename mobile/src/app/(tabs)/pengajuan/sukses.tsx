@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { JENIS_SURAT_LABELS, type ApplicationType } from '@/constants/applicationForm';
 import {  radius, spacing, typography  } from '@/constants/theme';
@@ -26,7 +27,7 @@ export default function PengajuanSuksesScreen() {
   // → setelah: [.., /pengajuan, /pengajuan/<id>] → back → /pengajuan (daftar).
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <Text style={styles.icon}>✓</Text>
       <Text style={styles.title}>Pengajuan terkirim</Text>
       <Text style={styles.sub}>
@@ -59,7 +60,7 @@ export default function PengajuanSuksesScreen() {
         onPress={() => router.replace('/')}>
         <Text style={styles.buttonPrimaryLabel}>Ke Beranda</Text>
       </Pressable>
-    </View>
+    </SafeAreaView>
   );
 }
 

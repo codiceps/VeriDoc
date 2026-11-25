@@ -1,5 +1,6 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -33,7 +34,7 @@ import {
   type FieldDef,
   type PickedFile,
 } from '@/constants/applicationForm';
-import {  radius, spacing, typography  } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
   PHASE_PICK,
@@ -52,11 +53,12 @@ import {
 } from '@/utils/pengajuanFormLogic';
 import { mapApiError } from '@/utils/apiError';
 
-const STEP_LABELS: Record<number, string> = {
-  [STEP_ISIAN]: 'Isian',
-  [STEP_LAMPIRAN]: 'Lampiran',
-  [STEP_TINJAU]: 'Tinjau & Kirim',
-};
+const WIZARD_STEPS = [
+  { stepNum: 1, label: 'Jenis' },
+  { stepNum: 2, label: 'Detail' },
+  { stepNum: 3, label: 'Lampiran' },
+  { stepNum: 4, label: 'Tinjau' },
+];
 
 function formatSize(bytes?: number): string {
   if (!bytes || bytes <= 0) return '-';
@@ -71,6 +73,7 @@ export default function PengajuanBaruScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const netInfo = useNetInfo();
+  const queryParams = useLocalSearchParams<{ type?: string }>();
 
   const reducer = useMemo(() => createFormReducer(user?.name ?? ''), [user?.name]);
   const [state, dispatch] = useReducer(reducer, undefined, () =>
@@ -84,6 +87,13 @@ export default function PengajuanBaruScreen() {
   const submitInFlightRef = useRef(false);
   const pickerBusyRef = useRef(false);
 
+  // Pre-select type from navigation param if given (e.g. from Beranda Quick Actions)
+  useEffect(() => {
+    if (queryParams.type && (queryParams.type === 'surat_aktif_kuliah' || queryParams.type === 'skl')) {
+      dispatch({ type: 'SELECT_TYPE', jenis: queryParams.type });
+    }
+  }, [queryParams.type]);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -91,15 +101,13 @@ export default function PengajuanBaruScreen() {
     };
   }, []);
 
-  // (a) before_send hilang otomatis saat koneksi kembali; (b) uncertain tidak
-  // (reduksi CONNECTIVITY_CHANGED hanya menghapus before_send).
   useEffect(() => {
     if (netInfo.isConnected === true) {
       dispatch({ type: 'CONNECTIVITY_CHANGED', isConnected: true });
     }
   }, [netInfo.isConnected]);
 
-  // ── Back: tombol Android dan tautan "‹ Kembali" memakai keputusan sama ────
+  // Back handling
   const runBackDecision = useCallback(
     (decision: BackDecision) => {
       if (decision.action === 'exit') {
@@ -122,7 +130,6 @@ export default function PengajuanBaruScreen() {
         return;
       }
       if (decision.action === 'back_to_pick') {
-        // Tanpa isian apa pun: langsung kembali ke Pilih Jenis.
         dispatch({ type: 'DISCARD_ALL' });
         return;
       }
@@ -143,7 +150,7 @@ export default function PengajuanBaruScreen() {
     return () => subscription.remove();
   }, [goBack]);
 
-  // ── Lampiran ──────────────────────────────────────────────────────────────
+  // Lampiran
   const pickDocuments = async () => {
     if (pickerBusyRef.current) return;
     pickerBusyRef.current = true;
@@ -186,7 +193,7 @@ export default function PengajuanBaruScreen() {
     setFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // ── Kirim ─────────────────────────────────────────────────────────────────
+  // Submit
   const handleSubmit = async () => {
     if (submitInFlightRef.current) return;
 
@@ -207,8 +214,6 @@ export default function PengajuanBaruScreen() {
       });
       const createdId = result.id;
       if (!mountedRef.current) return;
-      // Sukses = rute terpisah: back dari sukses menuju landing, tidak kembali
-      // ke form yang sudah terkirim.
       router.replace({
         pathname: '/pengajuan/sukses',
         params: { id: createdId, jenis: state.jenis ?? '' },
@@ -237,8 +242,6 @@ export default function PengajuanBaruScreen() {
         return;
       }
 
-      // Tanpa respons HTTP: timeout / koneksi putus SETELAH request terkirim.
-      // JANGAN tawarkan kirim ulang otomatis (backend tidak punya idempotensi).
       if (!(err as { response?: unknown }).response) {
         const netNow = await NetInfo.fetch();
         dispatch({
@@ -270,12 +273,18 @@ export default function PengajuanBaruScreen() {
     );
   };
 
-  // ── Render bersama ────────────────────────────────────────────────────────
+  // Current wizard step 1..4
+  const currentStepNumber =
+    state.phase === PHASE_PICK ? 1 : state.step === STEP_ISIAN ? 2 : state.step === STEP_LAMPIRAN ? 3 : 4;
+
   const visibleError = selectVisibleError(state.submitError, state.step);
 
   const errorBlock = visibleError ? (
     <View style={styles.errorBlock}>
-      <Text style={styles.errorText}>{visibleError.message}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Ionicons name="alert-circle" size={18} color={colors.danger} />
+        <Text style={styles.errorText}>{visibleError.message}</Text>
+      </View>
       <View style={styles.errorActions}>
         {visibleError.kind === 'before_send' ? (
           <Pressable
@@ -283,7 +292,7 @@ export default function PengajuanBaruScreen() {
             style={({ pressed }) => [styles.errorButton, styles.errorButtonPrimary, pressed && styles.pressed]}
             disabled={submitting}
             onPress={() => void handleSubmit()}>
-            <Text style={[styles.errorButtonLabel, { color: colors.surface }]}>Coba lagi</Text>
+            <Text style={[styles.errorButtonLabel, { color: '#ffffff' }]}>Coba lagi</Text>
           </Pressable>
         ) : null}
         <Pressable
@@ -296,185 +305,322 @@ export default function PengajuanBaruScreen() {
     </View>
   ) : null;
 
-  // ── Fase 0: Pilih Jenis Surat (tanpa indikator langkah) ───────────────────
-  if (state.phase === PHASE_PICK) {
-    return (
-      <SafeAreaView style={styles.flex} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.headerRow}>
-            <Pressable hitSlop={12} onPress={() => router.replace('/pengajuan')}>
-              <Text style={styles.backButton}>‹ Kembali</Text>
-            </Pressable>
-          </View>
-          <Text style={styles.heading}>Pilih Jenis Surat</Text>
-          <Text style={styles.sub}>Surat yang diajukan tidak dapat diganti setelah form diisi.</Text>
-          {APPLICATION_TYPES.map((item) => (
-            <Pressable
-              key={item.value}
-              testID={`jenis-${item.value}`}
-              onPress={() => dispatch({ type: 'SELECT_TYPE', jenis: item.value })}
-              style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-              <Text style={styles.cardTitle}>{item.label}</Text>
-              <Text style={styles.cardDesc}>{item.description}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
-  // ── Fase form: langkah 1–3 ─────────────────────────────────────────────────
   const activeFields = state.jenis ? FORM_FIELDS[state.jenis] : [];
 
   return (
     <SafeAreaView style={styles.flex} edges={['top']}>
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? undefined : 'padding'}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.headerRow}>
-          <Pressable hitSlop={12} onPress={goBack} disabled={submitting}>
-            <Text style={styles.backButton}>‹ Kembali</Text>
-          </Pressable>
-          <Text style={styles.stepLabel}>
-            Langkah {state.step} dari {LAST_STEP}
-          </Text>
-        </View>
-        <Text style={styles.heading}>{STEP_LABELS[state.step]}</Text>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{JENIS_SURAT_LABELS[state.jenis as ApplicationType]}</Text>
-        </View>
+      {/* ── App Bar ── */}
+      <View style={styles.appBar}>
+        <Pressable
+          hitSlop={12}
+          onPress={() => {
+            if (state.phase === PHASE_PICK) {
+              router.replace('/pengajuan');
+            } else {
+              goBack();
+            }
+          }}
+          disabled={submitting}
+          style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}>
+          <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
+        </Pressable>
+        <Text style={styles.appBarTitle}>Ajukan Surat</Text>
+        <View style={{ width: 40 }} />
+      </View>
 
-        {/* ── Langkah 1: isian ── */}
-        {state.step === STEP_ISIAN && (
-          <View>
-            {activeFields.map((field) => (
-              <FieldInput
-                key={field.name}
-                field={field}
-                value={state.values[field.name] ?? ''}
-                error={state.fieldErrors[field.name]}
-                onChangeText={(text) => dispatch({ type: 'SET_VALUE', name: field.name, value: text })}
+      {/* ── Steps Indicator ── */}
+      <View style={styles.stepsWrap}>
+        <View style={styles.stepsBars}>
+          {WIZARD_STEPS.map((s) => {
+            const isCompleted = currentStepNumber > s.stepNum;
+            const isActive = currentStepNumber === s.stepNum;
+            return (
+              <View
+                key={s.stepNum}
+                style={[
+                  styles.stepBar,
+                  (isActive || isCompleted) && { backgroundColor: colors.primary },
+                ]}
               />
-            ))}
-            <Text style={styles.sectionTitle}>Informasi Tambahan (Opsional)</Text>
-            {OPTIONAL_METADATA_FIELDS.map((field) => (
-              <FieldInput
-                key={field.name}
-                field={field}
-                value={state.values[field.name] ?? ''}
-                error={state.fieldErrors[field.name]}
-                onChangeText={(text) => dispatch({ type: 'SET_VALUE', name: field.name, value: text })}
-              />
-            ))}
-            <Text style={styles.hintText}>
-              Nama diambil dari profil dan tetap dapat diubah, sama seperti di web.
-            </Text>
-          </View>
-        )}
-
-        {/* ── Langkah 2: lampiran ── */}
-        {state.step === STEP_LAMPIRAN && (
-          <View>
-            <Text style={styles.sub}>
-              Unggah dokumen pendukung seperti KRS, KHS, atau bukti pembayaran jika dipersyaratkan.
-              Lampiran boleh kosong.
-            </Text>
-            <Pressable
-              testID="pilih-berkas"
-              onPress={() => void pickDocuments()}
-              style={({ pressed }) => [styles.dropzone, pressed && styles.pressed]}>
-              <Text style={styles.dropzoneTitle}>Pilih berkas</Text>
-              <Text style={styles.dropzoneHint}>PDF, JPG, atau PNG — maksimal 5 MB per berkas</Text>
-            </Pressable>
-            {fileNotice ? <Text style={styles.noticeText}>{fileNotice}</Text> : null}
-            {files.map((file, index) => (
-              <View key={`${file.name}-${index}`} style={styles.fileRow}>
-                <View style={styles.flex}>
-                  <Text style={styles.fileName} numberOfLines={1}>
-                    {file.name}
-                  </Text>
-                  <Text style={styles.fileMeta}>{formatSize(file.size)}</Text>
-                </View>
-                <Pressable hitSlop={10} onPress={() => removeFile(index)}>
-                  <Text style={styles.fileRemove}>Hapus</Text>
-                </Pressable>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {/* ── Langkah 3: tinjau & kirim ── */}
-        {state.step === STEP_TINJAU && (
-          <View>
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>{JENIS_SURAT_LABELS[state.jenis as ApplicationType]}</Text>
-              {activeFields.map((field) => (
-                <ReviewRow key={field.name} label={FIELD_LABELS[field.name] ?? field.name} value={state.values[field.name]} />
-              ))}
-              {state.values.instansi ? <ReviewRow label="Instansi Penerima" value={state.values.instansi} /> : null}
-              {state.values.contact ? <ReviewRow label="No. WhatsApp" value={state.values.contact} /> : null}
-              {state.values.notes ? <ReviewRow label="Catatan Tambahan" value={state.values.notes} /> : null}
-            </View>
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Lampiran ({files.length === 0 ? 'tidak ada' : files.length})</Text>
-              {files.map((file, index) => (
-                <Text key={`${file.name}-${index}`} style={styles.fileMeta} numberOfLines={1}>
-                  • {file.name} · {formatSize(file.size)}
-                </Text>
-              ))}
-            </View>
-          </View>
-        )}
-
-        {/* Error kirim: (a) before_send di langkah tinjau; (b) uncertain menempel */}
-        {errorBlock}
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <View style={styles.footerButtons}>
-          {/* Langkah 1: tautan "‹ Kembali" di atas sudah ada → hanya Lanjut. */}
-          {state.step > STEP_ISIAN && (
-            <Pressable
-              onPress={goBack}
-              disabled={submitting}
-              style={({ pressed }) => [styles.buttonSecondary, styles.footerBack, pressed && styles.pressed]}>
-              <Text style={styles.buttonSecondaryLabel}>Kembali</Text>
-            </Pressable>
-          )}
-          <Pressable
-            testID="lanjut"
-            onPress={() => {
-              if (state.step === STEP_ISIAN) {
-                if (!state.jenis) return;
-                const errors = validateFormValues(state.jenis, state.values);
-                dispatch({ type: 'SET_FIELD_ERRORS', errors });
-                if (Object.keys(errors).length > 0) return;
-                dispatch({ type: 'GO_TO_STEP', step: STEP_LAMPIRAN });
-                return;
-              }
-              if (state.step === STEP_LAMPIRAN) {
-                dispatch({ type: 'GO_TO_STEP', step: STEP_TINJAU });
-                return;
-              }
-              confirmSubmit();
-            }}
-            disabled={submitting}
-            style={({ pressed }) => [
-              styles.buttonPrimary,
-              state.step === STEP_ISIAN ? styles.flex : styles.flex,
-              pressed && styles.pressed,
-              submitting && styles.disabled,
-            ]}>
-            {submitting ? (
-              <ActivityIndicator color={colors.surface} />
-            ) : (
-              <Text style={styles.buttonPrimaryLabel}>
-                {state.step === STEP_TINJAU ? 'Kirim Pengajuan' : 'Lanjut'}
+            );
+          })}
+        </View>
+        <View style={styles.stepsLabels}>
+          {WIZARD_STEPS.map((s) => {
+            const isActive = currentStepNumber === s.stepNum;
+            return (
+              <Text
+                key={s.stepNum}
+                style={[
+                  styles.stepLabelText,
+                  isActive && { color: colors.primary, fontWeight: '700' },
+                ]}>
+                {s.label}
               </Text>
-            )}
-          </Pressable>
+            );
+          })}
         </View>
       </View>
-    </KeyboardAvoidingView>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? undefined : 'padding'}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {/* ── STEP 1: Pilih Jenis Surat ── */}
+          {state.phase === PHASE_PICK && (
+            <View>
+              <View style={styles.formHead}>
+                <Text style={styles.formTitle}>Pilih jenis surat</Text>
+                <Text style={styles.formDesc}>Tentukan surat apa yang ingin Anda ajukan.</Text>
+              </View>
+
+              {APPLICATION_TYPES.map((item) => {
+                const isSelected = state.jenis === item.value;
+                const isSkl = item.value === 'skl';
+                return (
+                  <Pressable
+                    key={item.value}
+                    testID={`jenis-${item.value}`}
+                    onPress={() => dispatch({ type: 'SELECT_TYPE', jenis: item.value })}
+                    style={({ pressed }) => [
+                      styles.radioCard,
+                      isSelected && styles.radioCardSelected,
+                      pressed && styles.pressed,
+                    ]}>
+                    <View style={[styles.radioCircle, isSelected && styles.radioCircleActive]}>
+                      {isSelected ? <View style={styles.radioDot} /> : null}
+                    </View>
+                    <View style={styles.radioIcon}>
+                      <Ionicons
+                        name={isSkl ? 'school-outline' : 'document-text-outline'}
+                        size={20}
+                        color={isSelected ? colors.primary : colors.text.secondary}
+                      />
+                    </View>
+                    <View style={styles.flex}>
+                      <Text style={[styles.radioTitle, isSelected && { color: colors.primary }]}>
+                        {item.label}
+                      </Text>
+                      <Text style={styles.radioDesc}>{item.description}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
+          {/* ── STEP 2: Detail Permohonan ── */}
+          {state.phase !== PHASE_PICK && state.step === STEP_ISIAN && (
+            <View>
+              <View style={styles.formHead}>
+                <Text style={styles.formTitle}>Detail permohonan</Text>
+                <Text style={styles.formDesc}>Berikan informasi yang jelas agar cepat diproses.</Text>
+              </View>
+
+              <View style={styles.typeBadge}>
+                <Ionicons name="document-text-outline" size={14} color={colors.primary} />
+                <Text style={styles.typeBadgeText}>
+                  {JENIS_SURAT_LABELS[state.jenis as ApplicationType]}
+                </Text>
+              </View>
+
+              {activeFields.map((field) => (
+                <FieldInput
+                  key={field.name}
+                  field={field}
+                  value={state.values[field.name] ?? ''}
+                  error={state.fieldErrors[field.name]}
+                  onChangeText={(text) => dispatch({ type: 'SET_VALUE', name: field.name, value: text })}
+                />
+              ))}
+
+              <Text style={styles.sectionTitle}>Informasi Tambahan (Opsional)</Text>
+              <View style={styles.optionalBox}>
+                {OPTIONAL_METADATA_FIELDS.map((field) => (
+                  <FieldInput
+                    key={field.name}
+                    field={field}
+                    value={state.values[field.name] ?? ''}
+                    error={state.fieldErrors[field.name]}
+                    onChangeText={(text) => dispatch({ type: 'SET_VALUE', name: field.name, value: text })}
+                  />
+                ))}
+              </View>
+              <Text style={styles.hintText}>
+                Nama pemohon diambil otomatis dari data akun Anda dan tetap dapat disesuaikan.
+              </Text>
+            </View>
+          )}
+
+          {/* ── STEP 3: Lampiran ── */}
+          {state.phase !== PHASE_PICK && state.step === STEP_LAMPIRAN && (
+            <View>
+              <View style={styles.formHead}>
+                <Text style={styles.formTitle}>Lampiran Dokumen</Text>
+                <Text style={styles.formDesc}>
+                  Unggah berkas pendukung seperti KRS, KHS, atau bukti pembayaran jika dipersyaratkan.
+                </Text>
+              </View>
+
+              <Pressable
+                testID="pilih-berkas"
+                onPress={() => void pickDocuments()}
+                style={({ pressed }) => [styles.dropzone, pressed && styles.dropzoneActive]}>
+                <View style={styles.dropIco}>
+                  <Ionicons name="cloud-upload-outline" size={24} color={colors.primary} />
+                </View>
+                <Text style={styles.dropTitle}>Pilih file atau sentuh di sini</Text>
+                <Text style={styles.dropHint}>PDF, JPG, PNG — maksimal 5 MB per berkas</Text>
+              </Pressable>
+
+              {fileNotice ? <Text style={styles.noticeText}>{fileNotice}</Text> : null}
+
+              {files.length > 0 ? (
+                <View style={styles.fileList}>
+                  {files.map((file, index) => (
+                    <View key={`${file.name}-${index}`} style={styles.fileChip}>
+                      <Ionicons name="document-attach-outline" size={18} color={colors.primary} />
+                      <View style={styles.flex}>
+                        <Text style={styles.fileName} numberOfLines={1}>
+                          {file.name}
+                        </Text>
+                        <Text style={styles.fileMeta}>{formatSize(file.size)}</Text>
+                      </View>
+                      <Pressable hitSlop={10} onPress={() => removeFile(index)}>
+                        <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          )}
+
+          {/* ── STEP 4: Tinjau & Kirim ── */}
+          {state.phase !== PHASE_PICK && state.step === STEP_TINJAU && (
+            <View>
+              <View style={styles.formHead}>
+                <Text style={styles.formTitle}>Tinjau & Kirim</Text>
+                <Text style={styles.formDesc}>Periksa kelengkapan data sebelum mengirim permohonan.</Text>
+              </View>
+
+              <View style={styles.card}>
+                <View style={styles.reviewHeader}>
+                  <Text style={styles.cardTitle}>
+                    {JENIS_SURAT_LABELS[state.jenis as ApplicationType]}
+                  </Text>
+                </View>
+                {activeFields.map((field) => (
+                  <ReviewRow
+                    key={field.name}
+                    label={FIELD_LABELS[field.name] ?? field.name}
+                    value={state.values[field.name]}
+                  />
+                ))}
+                {state.values.instansi ? (
+                  <ReviewRow label="Instansi Penerima" value={state.values.instansi} />
+                ) : null}
+                {state.values.contact ? (
+                  <ReviewRow label="No. WhatsApp" value={state.values.contact} />
+                ) : null}
+                {state.values.notes ? (
+                  <ReviewRow label="Catatan Tambahan" value={state.values.notes} />
+                ) : null}
+              </View>
+
+              <View style={styles.card}>
+                <View style={styles.reviewHeader}>
+                  <Text style={styles.cardTitle}>
+                    Lampiran ({files.length === 0 ? 'Tidak ada' : `${files.length} berkas`})
+                  </Text>
+                </View>
+                {files.length === 0 ? (
+                  <Text style={styles.fileMetaEmpty}>Tidak ada berkas pendukung terlampir.</Text>
+                ) : (
+                  files.map((file, index) => (
+                    <View key={`${file.name}-${index}`} style={styles.reviewFileRow}>
+                      <Ionicons name="document-outline" size={16} color={colors.text.secondary} />
+                      <Text style={styles.reviewFileName} numberOfLines={1}>
+                        {file.name}
+                      </Text>
+                      <Text style={styles.fileMeta}>{formatSize(file.size)}</Text>
+                    </View>
+                  ))
+                )}
+              </View>
+
+              <View style={styles.noticeBox}>
+                <Ionicons name="information-circle-outline" size={20} color={colors.info} />
+                <Text style={styles.noticeTextInline}>
+                  Dengan mengirim, Anda menyatakan informasi ini{' '}
+                  <Text style={{ fontWeight: '700', color: colors.text.primary }}>
+                    benar dan dapat dipertanggungjawabkan
+                  </Text>
+                  .
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {errorBlock}
+        </ScrollView>
+
+        {/* ── Wizard Footer Bar ── */}
+        <View style={styles.footer}>
+          <View style={styles.footerInfo}>
+            <Text style={styles.footerStepText}>
+              Langkah <Text style={{ fontWeight: '700', color: colors.text.primary }}>{currentStepNumber}</Text> / 4
+            </Text>
+          </View>
+          <View style={styles.footerButtons}>
+            {currentStepNumber > 1 ? (
+              <Pressable
+                onPress={goBack}
+                disabled={submitting}
+                style={({ pressed }) => [styles.btnOutline, pressed && styles.pressed]}>
+                <Text style={styles.btnOutlineLabel}>Kembali</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              testID="lanjut"
+              onPress={() => {
+                if (state.phase === PHASE_PICK) {
+                  if (!state.jenis) {
+                    Alert.alert('Pilih Jenis Surat', 'Silakan pilih salah satu jenis surat terlebih dahulu.');
+                    return;
+                  }
+                  dispatch({ type: 'SELECT_TYPE', jenis: state.jenis });
+                  return;
+                }
+                if (state.step === STEP_ISIAN) {
+                  if (!state.jenis) return;
+                  const errors = validateFormValues(state.jenis, state.values);
+                  dispatch({ type: 'SET_FIELD_ERRORS', errors });
+                  if (Object.keys(errors).length > 0) return;
+                  dispatch({ type: 'GO_TO_STEP', step: STEP_LAMPIRAN });
+                  return;
+                }
+                if (state.step === STEP_LAMPIRAN) {
+                  dispatch({ type: 'GO_TO_STEP', step: STEP_TINJAU });
+                  return;
+                }
+                confirmSubmit();
+              }}
+              disabled={submitting}
+              style={({ pressed }) => [
+                styles.btnPrimary,
+                pressed && styles.pressed,
+                submitting && styles.disabled,
+              ]}>
+              {submitting ? (
+                <ActivityIndicator color="#ffffff" size="small" />
+              ) : (
+                <Text style={styles.btnPrimaryLabel}>
+                  {state.step === STEP_TINJAU && state.phase !== PHASE_PICK ? 'Kirim Permohonan' : 'Lanjut'}
+                </Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -496,7 +642,7 @@ function FieldInput({
     <View style={styles.field}>
       <Text style={styles.label}>
         {field.label}
-        {field.required ? ' *' : ''}
+        {field.required ? <Text style={{ color: colors.danger }}> *</Text> : ''}
       </Text>
       <TextInput
         testID={`input-${field.name}`}
@@ -532,128 +678,420 @@ function ReviewRow({ label, value }: { label: string; value?: string }) {
 
 const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
   StyleSheet.create({
-  flex: { flex: 1 },
-  content: { padding: spacing.xxl, paddingBottom: spacing.xl6, backgroundColor: colors.background, flexGrow: 1 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backButton: { color: colors.primary, fontSize: 14, fontWeight: '600' },
-  stepLabel: { ...typography.hint, color: colors.text.muted },
-  heading: { ...typography.title, color: colors.text.primary, marginTop: spacing.sm },
-  sub: { fontSize: 13, color: colors.text.secondary, marginTop: spacing.sm },
-  badge: {
-    marginTop: spacing.md,
-    alignSelf: 'flex-start',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  badgeText: { fontSize: 11, fontWeight: '700', color: colors.text.secondary },
-  sectionTitle: { ...typography.sectionTitle, color: colors.text.primary, marginTop: spacing.xxl, marginBottom: spacing.xs },
-  card: {
-    marginTop: spacing.md,
-    padding: spacing.xl,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text.primary },
-  cardDesc: { fontSize: 13, color: colors.text.secondary, marginTop: spacing.xs },
-  field: { marginTop: spacing.xl },
-  label: { fontSize: 12, fontWeight: '600', color: colors.text.secondary, marginBottom: spacing.xs },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: Platform.OS === 'android' ? 8 : 12,
-    fontSize: 14,
-    color: colors.text.primary,
-    backgroundColor: colors.surface,
-  },
-  inputMultiline: { minHeight: 80, textAlignVertical: 'top' },
-  inputError: { borderColor: colors.danger },
-  hintText: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xs },
-  fieldError: { fontSize: 12, color: colors.danger, marginTop: spacing.xs },
-  errorBlock: {
-    marginTop: spacing.xl,
-    padding: spacing.lg,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.danger,
-  },
-  errorText: { fontSize: 13, color: colors.danger },
-  errorActions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md },
-  errorButton: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    minHeight: 40,
-    justifyContent: 'center',
-  },
-  errorButtonPrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
-  errorButtonLabel: { fontWeight: '700', fontSize: 13, color: colors.text.primary },
-  noticeText: { fontSize: 13, color: colors.warning, marginTop: spacing.md },
-  dropzone: {
-    marginTop: spacing.xl,
-    padding: spacing.xxl,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-  },
-  dropzoneTitle: { fontSize: 14, fontWeight: '700', color: colors.primary },
-  dropzoneHint: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xs },
-  fileRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  fileName: { fontSize: 13, fontWeight: '600', color: colors.text.primary },
-  fileMeta: { fontSize: 12, color: colors.text.subtle, marginTop: 2 },
-  fileRemove: { fontSize: 13, fontWeight: '600', color: colors.danger, paddingHorizontal: spacing.sm },
-  reviewRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm },
-  reviewLabel: { fontSize: 13, color: colors.text.subtle, marginRight: spacing.lg },
-  reviewValue: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.text.primary, textAlign: 'right' },
-  footer: { padding: spacing.xl, paddingBottom: spacing.xxl, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
-  footerButtons: { flexDirection: 'row', gap: spacing.md },
-  footerBack: {},
-  buttonPrimary: {
-    backgroundColor: colors.primary,
-    paddingVertical: 13,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 46,
-  },
-  buttonSecondary: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    paddingVertical: 13,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 46,
-  },
-  buttonPrimaryLabel: { color: colors.surface, fontWeight: '700', fontSize: 14 },
-  buttonSecondaryLabel: { color: colors.text.primary, fontWeight: '700', fontSize: 14 },
-  pressed: { opacity: 0.85 },
-  disabled: { opacity: 0.5 },
-});
+    flex: { flex: 1 },
+    appBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      height: 52,
+      paddingHorizontal: spacing.lg,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+    },
+    appBarTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.text.primary,
+    },
+    iconBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stepsWrap: {
+      paddingHorizontal: spacing.xl,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.sm,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+    },
+    stepsBars: {
+      flexDirection: 'row',
+      gap: 6,
+    },
+    stepBar: {
+      flex: 1,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.line2,
+    },
+    stepsLabels: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginTop: 6,
+      marginBottom: 2,
+    },
+    stepLabelText: {
+      fontSize: 11,
+      fontWeight: '500',
+      color: colors.text.subtle,
+      flex: 1,
+      textAlign: 'center',
+    },
+    content: {
+      padding: spacing.xl,
+      paddingBottom: spacing.xl6,
+      backgroundColor: colors.background,
+    },
+    formHead: {
+      marginBottom: spacing.xl,
+    },
+    formTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.text.primary,
+    },
+    formDesc: {
+      fontSize: 13,
+      color: colors.text.secondary,
+      marginTop: 4,
+      lineHeight: 18,
+    },
+    radioCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      padding: spacing.xl,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.line,
+      borderRadius: 14,
+      marginBottom: spacing.md,
+    },
+    radioCardSelected: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primarySoft,
+    },
+    radioCircle: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: colors.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radioCircleActive: {
+      borderColor: colors.primary,
+    },
+    radioDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: colors.primary,
+    },
+    radioIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: 10,
+      backgroundColor: colors.surface2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radioTitle: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.text.primary,
+    },
+    radioDesc: {
+      fontSize: 12.5,
+      color: colors.text.secondary,
+      marginTop: 2,
+      lineHeight: 17,
+    },
+    typeBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      alignSelf: 'flex-start',
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 8,
+      marginBottom: spacing.lg,
+    },
+    typeBadgeText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.primary,
+    },
+    field: {
+      marginBottom: spacing.lg,
+    },
+    label: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: colors.text.secondary,
+      marginBottom: 6,
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.line2,
+      borderRadius: 12,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: Platform.OS === 'android' ? 10 : 12,
+      fontSize: 14,
+      color: colors.text.primary,
+      backgroundColor: colors.surface,
+    },
+    inputMultiline: {
+      minHeight: 80,
+      textAlignVertical: 'top',
+    },
+    inputError: {
+      borderColor: colors.danger,
+    },
+    hintText: {
+      fontSize: 11.5,
+      color: colors.text.muted,
+      marginTop: 4,
+    },
+    fieldError: {
+      fontSize: 12,
+      color: colors.danger,
+      marginTop: 4,
+    },
+    optionalBox: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.line,
+      borderRadius: 14,
+      padding: spacing.lg,
+      marginBottom: spacing.sm,
+    },
+    sectionTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text.primary,
+      marginTop: spacing.xl,
+      marginBottom: spacing.md,
+      letterSpacing: 0.2,
+    },
+    dropzone: {
+      padding: spacing.xxl,
+      borderRadius: 14,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: colors.line2,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dropzoneActive: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primarySoft,
+    },
+    dropIco: {
+      width: 48,
+      height: 48,
+      borderRadius: 12,
+      backgroundColor: colors.surface2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.sm,
+    },
+    dropTitle: {
+      fontSize: 13.5,
+      fontWeight: '600',
+      color: colors.text.primary,
+    },
+    dropHint: {
+      fontSize: 11.5,
+      color: colors.text.muted,
+      marginTop: 4,
+    },
+    fileList: {
+      marginTop: spacing.lg,
+      gap: spacing.sm,
+    },
+    fileChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      padding: 12,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.line,
+    },
+    fileName: {
+      fontSize: 13,
+      fontWeight: '500',
+      color: colors.text.primary,
+    },
+    fileMeta: {
+      fontSize: 11,
+      color: colors.text.subtle,
+      marginTop: 2,
+    },
+    fileMetaEmpty: {
+      fontSize: 12.5,
+      color: colors.text.muted,
+      fontStyle: 'italic',
+      paddingVertical: 4,
+    },
+    noticeText: {
+      fontSize: 12.5,
+      color: colors.warning,
+      marginTop: spacing.md,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.line,
+      padding: spacing.xl,
+      marginBottom: spacing.lg,
+    },
+    reviewHeader: {
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+      paddingBottom: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    cardTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.text.primary,
+    },
+    reviewRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+    },
+    reviewLabel: {
+      fontSize: 13,
+      color: colors.text.secondary,
+    },
+    reviewValue: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.text.primary,
+      textAlign: 'right',
+      maxWidth: '60%',
+    },
+    reviewFileRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 6,
+    },
+    reviewFileName: {
+      fontSize: 12.5,
+      color: colors.text.primary,
+      flex: 1,
+    },
+    noticeBox: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+      backgroundColor: colors.infoSoft,
+      padding: spacing.lg,
+      borderRadius: 12,
+      marginTop: spacing.sm,
+    },
+    noticeTextInline: {
+      flex: 1,
+      fontSize: 12,
+      color: colors.text.secondary,
+      lineHeight: 17,
+    },
+    errorBlock: {
+      marginTop: spacing.lg,
+      padding: spacing.lg,
+      borderRadius: 12,
+      backgroundColor: colors.errSoft,
+      borderWidth: 1,
+      borderColor: colors.err,
+    },
+    errorText: {
+      flex: 1,
+      fontSize: 13,
+      color: colors.danger,
+      fontWeight: '500',
+    },
+    errorActions: {
+      flexDirection: 'row',
+      gap: spacing.md,
+      marginTop: spacing.md,
+    },
+    errorButton: {
+      flex: 1,
+      paddingVertical: 9,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: colors.line2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.surface,
+    },
+    errorButtonPrimary: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    errorButtonLabel: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: colors.text.primary,
+    },
+    footer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.xl,
+      paddingVertical: 12,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.line,
+    },
+    footerInfo: {},
+    footerStepText: {
+      fontSize: 12.5,
+      color: colors.text.secondary,
+    },
+    footerButtons: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    btnOutline: {
+      paddingVertical: 9,
+      paddingHorizontal: 16,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.line2,
+      backgroundColor: colors.surface,
+    },
+    btnOutlineLabel: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.text.primary,
+    },
+    btnPrimary: {
+      paddingVertical: 9,
+      paddingHorizontal: 20,
+      borderRadius: 10,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minWidth: 110,
+    },
+    btnPrimaryLabel: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: '#ffffff',
+    },
+    pressed: {
+      opacity: 0.8,
+    },
+    disabled: {
+      opacity: 0.5,
+    },
+  });

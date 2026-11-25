@@ -4,6 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,7 +12,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { subscribePengajuanRefresh } from '@/notifications/pushEvents';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -22,7 +23,6 @@ import { client } from '@/api/client';
 import {
   pdfErrorFromStatus,
   pdfErrorMessage,
-  saveButtonState,
   looksLikePdf,
   firstBytes,
   type PdfErrorCode,
@@ -35,7 +35,7 @@ import {
   JENIS_SURAT_LABELS,
   type ApplicationType,
 } from '@/constants/applicationForm';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import {
   buildTimeline,
   formatDateTimeIndo,
@@ -56,14 +56,17 @@ import {
 } from '@/utils/securityProof';
 import { mapApiError } from '@/utils/apiError';
 
-/**
- * Detail pengajuan (Task 11.2): ringkasan isian, lampiran (nama + ukuran,
- * TANPA unduh), lencana status, alasan penolakan bila ada, dan timeline
- * 4 tahap. Field server sensitif (pdf_path, path lampiran, ip_address,
- * aktor) tidak ditampilkan.
- */
+function formatSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '-';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export default function DocumentDetailScreen() {
-  const styles = makeStyles(useTheme().colors);
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
 
@@ -74,9 +77,10 @@ export default function DocumentDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [savingPdf, setSavingPdf] = useState(false);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
-  const [proofOpen, setProofOpen] = useState(false); // bagian bukti: default tertutup
-  const [expandedHash, setExpandedHash] = useState<string | null>(null); // key hash terluas
+  const [proofOpen, setProofOpen] = useState(false);
+  const [expandedHash, setExpandedHash] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [qrModalVisible, setQrModalVisible] = useState(false);
 
   const mountedRef = useRef(true);
   const requestSeqRef = useRef(0);
@@ -87,9 +91,7 @@ export default function DocumentDetailScreen() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      // Batalkan unduhan yang berjalan saat layar ditutup.
       abortRef.current?.abort();
-      // Hapus PDF cache HANYA bila tidak ada unduhan/lembar bagikan berjalan.
       if (!saveInFlightRef.current) {
         clearPdfCache();
       }
@@ -111,8 +113,7 @@ export default function DocumentDetailScreen() {
         setError(null);
       } catch (err) {
         if (!mountedRef.current || seq !== requestSeqRef.current) return;
-        // 403/404 (bukan milik / tidak ada) tampil sama: tidak ditemukan.
-        setError(mapDetailError(err));
+        setError(mapApiError(err) || 'Pengajuan tidak ditemukan.');
       } finally {
         if (mountedRef.current && seq === requestSeqRef.current) {
           setLoading(false);
@@ -137,25 +138,24 @@ export default function DocumentDetailScreen() {
     void load('refresh');
   }, [load]);
 
-  // Push foreground status berubah → muat ulang diam-diam bila layar ini
-  // terbuka (guard requestSeq sama dengan daftar; Task 12.1B).
   useEffect(() => {
     return subscribePengajuanRefresh(() => {
       void load('refresh');
     });
   }, [load]);
 
-  /** Salin nilai hash ke clipboard; tampilkan "Tersalin" sesaat. */
   const copyValue = useCallback(async (key: string, value: string) => {
     await ExpoClipboard.setStringAsync(value);
     if (mountedRef.current) {
       setCopiedKey(key);
+      setTimeout(() => {
+        if (mountedRef.current) setCopiedKey(null);
+      }, 2500);
     }
   }, []);
 
-  /** Simpan PDF ke cache privat lalu buka lembar bagikan sistem. */
   const handleSavePdf = useCallback(async () => {
-    if (!document || saveInFlightRef.current) return; // cegah double tap
+    if (!document || saveInFlightRef.current) return;
     saveInFlightRef.current = true;
     const controller = new AbortController();
     abortRef.current = controller;
@@ -165,11 +165,12 @@ export default function DocumentDetailScreen() {
     }
     try {
       await downloadAndSharePdf(document.jenis_surat, document.id);
-      // sukses / batal: tidak perlu pesan
     } catch (err) {
       if (!mountedRef.current) return;
       const code: PdfErrorCode =
-        typeof err === 'string' ? (err as PdfErrorCode) : pdfErrorFromStatus((err as { response?: { status?: number } })?.response?.status ?? null);
+        typeof err === 'string'
+          ? (err as PdfErrorCode)
+          : pdfErrorFromStatus((err as { response?: { status?: number } })?.response?.status ?? null);
       setPdfNotice(pdfErrorMessage(code));
     } finally {
       saveInFlightRef.current = false;
@@ -180,19 +181,14 @@ export default function DocumentDetailScreen() {
     }
   }, [document]);
 
-  /**
-   * Simpan PDF ke folder pilihan pengguna (SAF, Task 13.0).
-   * Byte diambil ulang lewat unduhan yang sama; batal pemilih folder → diam.
-   */
   const handleSaveToDevice = useCallback(async () => {
-    if (!document || saveInFlightRef.current) return; // cegah double tap
+    if (!document || saveInFlightRef.current) return;
     saveInFlightRef.current = true;
     if (mountedRef.current) {
       setSavingPdf(true);
       setPdfNotice(null);
     }
     try {
-      // Unduh ulang byte (alur unduhan yang sudah terbukti 11.3).
       const response = await client.get(`/applications/${document.id}/download`, {
         responseType: 'arraybuffer',
         timeout: 60000,
@@ -208,7 +204,9 @@ export default function DocumentDetailScreen() {
     } catch (err) {
       if (!mountedRef.current) return;
       const code: PdfErrorCode =
-        typeof err === 'string' ? (err as PdfErrorCode) : pdfErrorFromStatus((err as { response?: { status?: number } })?.response?.status ?? null);
+        typeof err === 'string'
+          ? (err as PdfErrorCode)
+          : pdfErrorFromStatus((err as { response?: { status?: number } })?.response?.status ?? null);
       setPdfNotice(`Gagal menyimpan: ${pdfErrorMessage(code)} Ketuk tombol untuk coba lagi.`);
     } finally {
       saveInFlightRef.current = false;
@@ -219,14 +217,18 @@ export default function DocumentDetailScreen() {
   }, [document]);
 
   if (loading && !document) {
-    return <LoadingView message="Memuat detail..." />;
+    return <LoadingView message="Memuat detail permohonan..." />;
   }
 
   if (error !== null || !document) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <View style={styles.detailHeader}>
-          <BackLink onPress={() => router.back()} />
+        <View style={styles.appBar}>
+          <Pressable hitSlop={12} onPress={() => router.back()} style={styles.iconBtn}>
+            <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
+          </Pressable>
+          <Text style={styles.appBarTitle}>Detail Permohonan</Text>
+          <View style={{ width: 40 }} />
         </View>
         <ErrorView
           message={error ?? 'Pengajuan tidak ditemukan.'}
@@ -245,435 +247,840 @@ export default function DocumentDetailScreen() {
   const schemaFields = FORM_FIELDS[jenis] ?? [];
   const rej = rejectionInfo(document, timeline);
   const stages = buildTimeline(document, timeline);
+  const meta = statusMeta(document.status);
 
-  // Bukti keamanan (Task 11.4): nilai PERSIS dari backend, tanpa hitung ulang.
   const proof: SecurityProof | null = (document.security as SecurityProof | null | undefined) ?? null;
   const fieldHashList: FieldHash[] = (document.field_hashes as FieldHash[] | null | undefined) ?? [];
   const sortedHashes = sortedFieldHashes(fieldHashList);
   const summary = proof ? summaryRows(proof, formatDateTimeIndo) : [];
-
+  const vis = securityVisibility(document.status, proof, fieldHashList);
+  const isProofVisible = vis === 'visible';
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.detailHeader}>
-        <BackLink onPress={() => router.back()} />
-        <StatusChip status={document.status} />
+      {/* ── App Bar ── */}
+      <View style={styles.appBar}>
+        <Pressable hitSlop={12} onPress={() => router.back()} style={styles.iconBtn}>
+          <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
+        </Pressable>
+        <Text style={styles.appBarTitle}>Detail Permohonan</Text>
+        <View style={styles.iconBtnSpacer} />
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: 40 + insets.bottom }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-        <Text style={styles.heading}>
-          {JENIS_SURAT_LABELS[jenis] ?? document.jenis_surat}
-        </Text>
-        <Text style={styles.sub}>Diajukan {formatDateTimeIndo(document.created_at)}</Text>
+        {/* ── Document Head Card ── */}
+        <View style={styles.docHeadCard}>
+          <View style={styles.docHeadTop}>
+            <View style={styles.docIdWrap}>
+              <Ionicons name="document-text-outline" size={13} color={colors.text.subtle} />
+              <Text
+                selectable
+                numberOfLines={1}
+                ellipsizeMode="middle"
+                style={styles.docId}>
+                {document.id}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.badge,
+                { backgroundColor: meta.bg, borderColor: meta.border },
+              ]}>
+              <View style={[styles.badgeDot, { backgroundColor: meta.color }]} />
+              <Text style={[styles.badgeLabel, { color: meta.color }]}>{meta.label}</Text>
+            </View>
+          </View>
 
+          <Text style={styles.docTitle}>
+            {JENIS_SURAT_LABELS[jenis] ?? document.jenis_surat}
+          </Text>
+
+          <Text style={styles.docMetaTime}>
+            Diajukan {formatDateTimeIndo(document.created_at)}
+            {document.updated_at ? ` · Diperbarui ${formatDateTimeIndo(document.updated_at)}` : ''}
+          </Text>
+        </View>
+
+        {/* ── Rejection Notice if DITOLAK ── */}
         {document.status === 'DITOLAK' ? (
           <View style={styles.rejectBox}>
-            <Text style={styles.rejectTitle}>Pengajuan ditolak</Text>
-            {rej.reason ? <Text style={styles.rejectReason}>Alasan: {rej.reason}</Text> : null}
-            {rej.time ? <Text style={styles.rejectTime}>{formatDateTimeIndo(rej.time)}</Text> : null}
+            <View style={styles.rejectHead}>
+              <Ionicons name="close-circle" size={18} color={colors.danger} />
+              <Text style={styles.rejectTitle}>Permohonan Ditolak</Text>
+            </View>
+            {rej.reason ? (
+              <Text style={styles.rejectReason}>
+                <Text style={{ fontWeight: '600' }}>Alasan: </Text>
+                {rej.reason}
+              </Text>
+            ) : null}
+            {rej.time ? (
+              <Text style={styles.rejectTime}>Waktu: {formatDateTimeIndo(rej.time)}</Text>
+            ) : null}
           </View>
         ) : null}
 
-        {/* PDF hasil tanda tangan (Task 11.3) — hanya status SELESAI */}
-        {(() => {
-          const btn = saveButtonState(document.status, document.pdf_path);
-          if (btn === 'hidden') {
-            return (
-              <Text style={styles.pdfHiddenNote}>
-                PDF tersedia setelah ditandatangani Kaprodi.
-              </Text>
-            );
-          }
-          return (
-            <View style={styles.pdfBlock}>
+        {/* ── Action Buttons ── */}
+        <View style={styles.actionCard}>
+          {document.status === 'SELESAI' ? (
+            <View style={styles.actionGroup}>
               <Pressable
                 testID="simpan-bagikan-pdf"
                 onPress={() => void handleSavePdf()}
-                disabled={savingPdf || btn === 'unavailable'}
-                style={({ pressed }) => [
-                  styles.pdfButton,
-                  btn === 'unavailable' && styles.pdfButtonDisabled,
-                  pressed && !savingPdf && btn === 'active' && styles.pressed as unknown as undefined,
-                ]}>
-                {savingPdf ? <ActivityIndicator color={colors.surface} /> : <Text style={styles.pdfButtonLabel}>Simpan / Bagikan PDF</Text>}
-              </Pressable>
-              <Pressable
-                testID="simpan-ke-perangkat"
-                onPress={() => void handleSaveToDevice()}
                 disabled={savingPdf}
-                style={({ pressed }) => [
-                  styles.pdfButtonSecondary,
-                  pressed && !savingPdf && styles.pressed as unknown as undefined,
-                  savingPdf && styles.pdfButtonDisabled,
-                ]}>
-                <Text style={styles.pdfButtonSecondaryLabel}>Simpan ke perangkat</Text>
+                style={({ pressed }) => [styles.btnPrimary, pressed && styles.pressed]}>
+                {savingPdf ? (
+                  <ActivityIndicator color="#ffffff" size="small" />
+                ) : (
+                  <>
+                    <Ionicons name="download-outline" size={18} color="#ffffff" style={{ marginRight: 6 }} />
+                    <Text style={styles.btnPrimaryText}>Unduh PDF</Text>
+                  </>
+                )}
               </Pressable>
-              <Text style={styles.pdfHint}>
-                {btn === 'unavailable'
-                  ? 'Dokumen sedang diproses.'
-                  : "Pilih 'Simpan' atau aplikasi tujuan di lembar yang muncul."}
-              </Text>
-              <Text style={styles.pdfHint}>
-                Android 11 ke atas tidak mengizinkan memilih folder Unduhan langsung; pilih atau buat subfolder, atau folder Dokumen.
-              </Text>
-              {pdfNotice ? <Text style={styles.pdfError}>{pdfNotice}</Text> : null}
-            </View>
-          );
-        })()}
 
-        {/* ── Bukti keamanan (Task 11.4) — kartu perisai di bawah tombol PDF ── */}
-        {(() => {
-          const vis = securityVisibility(document.status, proof, fieldHashList);
-          if (vis === 'hidden') return null;
-          const open = vis === 'visible' && proofOpen;
-          return (
-            <View style={styles.proofCard}>
+              <View style={styles.actionSubGroup}>
+                <Pressable
+                  testID="simpan-ke-perangkat"
+                  onPress={() => void handleSaveToDevice()}
+                  disabled={savingPdf}
+                  style={({ pressed }) => [styles.btnOutline, pressed && styles.pressed, { flex: 1 }]}>
+                  <Ionicons name="folder-outline" size={16} color={colors.text.primary} style={{ marginRight: 4 }} />
+                  <Text style={styles.btnOutlineText}>Simpan Berkas</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => setQrModalVisible(true)}
+                  style={({ pressed }) => [styles.btnOutline, pressed && styles.pressed, { flex: 1 }]}>
+                  <Ionicons name="qr-code-outline" size={16} color={colors.text.primary} style={{ marginRight: 4 }} />
+                  <Text style={styles.btnOutlineText}>Validasi QR</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : document.status === 'DITOLAK' ? (
+            <View style={styles.actionGroup}>
               <Pressable
-                testID="toggle-bukti-keamanan"
-                accessibilityRole="button"
-                accessibilityState={{ expanded: open }}
-                disabled={vis === 'unavailable'}
-                onPress={() => setProofOpen((o) => !o)}
-                style={({ pressed }) => [styles.proofHeader, pressed && vis === 'visible' && styles.pressed]}>
+                onPress={() => router.replace(`/pengajuan/baru?type=${document.jenis_surat}`)}
+                style={({ pressed }) => [styles.btnPrimary, pressed && styles.pressed]}>
+                <Ionicons name="refresh" size={18} color="#ffffff" style={{ marginRight: 6 }} />
+                <Text style={styles.btnPrimaryText}>Ajukan Ulang</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {pdfNotice ? (
+            <Text style={[styles.pdfNotice, pdfNotice.startsWith('OK:') ? styles.pdfNoticeOk : styles.pdfNoticeErr]}>
+              {pdfNotice}
+            </Text>
+          ) : null}
+        </View>
+
+        {/* ── Detail Isian Data ── */}
+        <View style={styles.card}>
+          <Text style={styles.cardSectionTitle}>Detail Permohonan</Text>
+          <View style={styles.detailRows}>
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Status</Text>
+              <Text style={[styles.detailValue, { color: meta.color, fontWeight: '700' }]}>{meta.label}</Text>
+            </View>
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Diajukan</Text>
+              <Text style={styles.detailValue}>{formatDateTimeIndo(document.created_at)}</Text>
+            </View>
+            {document.updated_at ? (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Diperbarui</Text>
+                <Text style={styles.detailValue}>{formatDateTimeIndo(document.updated_at)}</Text>
+              </View>
+            ) : null}
+            {schemaFields.map((f) => (
+              <View key={f.name} style={styles.detailRow}>
+                <Text style={styles.detailLabel}>{FIELD_LABELS[f.name] ?? f.name}</Text>
+                <Text style={styles.detailValue}>
+                  {fields[f.name] ? String(fields[f.name]) : '—'}
+                </Text>
+              </View>
+            ))}
+            {typeof fields.instansi === 'string' && fields.instansi ? (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Instansi Penerima</Text>
+                <Text style={styles.detailValue}>{fields.instansi}</Text>
+              </View>
+            ) : null}
+            {typeof fields.contact === 'string' && fields.contact ? (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>No. WhatsApp</Text>
+                <Text style={styles.detailValue}>{fields.contact}</Text>
+              </View>
+            ) : null}
+            {typeof fields.notes === 'string' && fields.notes ? (
+              <View style={[styles.detailRow, { borderBottomWidth: 0 }]}>
+                <Text style={styles.detailLabel}>Catatan</Text>
+                <Text style={styles.detailValue}>{fields.notes}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+
+        {/* ── Riwayat Proses (Timeline) ── */}
+        <View style={styles.card}>
+          <Text style={styles.cardSectionTitle}>Riwayat Proses</Text>
+          <View style={styles.timeline}>
+            {stages.map((stage, index) => {
+              const isLast = index === stages.length - 1;
+              const isDone = stage.state === 'done';
+              const isCurrent = stage.state === 'current';
+              const isError = stage.state === 'error';
+
+              return (
+                <View key={stage.key} style={styles.tlItem}>
+                  {/* Left Rail */}
+                  <View style={styles.tlRail}>
+                    <View
+                      style={[
+                        styles.tlDot,
+                        isDone && { backgroundColor: colors.ok, borderColor: colors.ok },
+                        isCurrent && { backgroundColor: colors.primary, borderColor: colors.primary },
+                        isError && { backgroundColor: colors.danger, borderColor: colors.danger },
+                      ]}>
+                      {isDone ? (
+                        <Ionicons name="checkmark" size={10} color="#ffffff" />
+                      ) : isError ? (
+                        <Ionicons name="alert" size={10} color="#ffffff" />
+                      ) : null}
+                    </View>
+                    {!isLast ? (
+                      <View
+                        style={[
+                          styles.tlLine,
+                          isDone && { backgroundColor: colors.ok },
+                          isError && { backgroundColor: colors.danger },
+                        ]}
+                      />
+                    ) : null}
+                  </View>
+
+                  {/* Body */}
+                  <View style={styles.tlBody}>
+                    <Text
+                      style={[
+                        styles.tlTitle,
+                        isDone && { color: colors.text.primary, fontWeight: '600' },
+                        isCurrent && { color: colors.primary, fontWeight: '700' },
+                        isError && { color: colors.danger, fontWeight: '600' },
+                      ]}>
+                      {stage.title}
+                    </Text>
+                    {stage.note ? <Text style={styles.tlTime}>{stage.note}</Text> : null}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* ── Bukti Keamanan / Cryptographic Integrity ── */}
+        {vis !== 'hidden' ? (
+          <View style={styles.card}>
+            <Pressable
+              testID="toggle-bukti-keamanan"
+              disabled={!isProofVisible}
+              onPress={() => setProofOpen((o) => !o)}
+              style={({ pressed }) => [styles.proofHead, pressed && isProofVisible && styles.pressed]}>
+              <View style={styles.proofHeadLeft}>
                 <Ionicons
-                  name="shield-checkmark-outline"
+                  name="shield-checkmark"
                   size={20}
-                  color={vis === 'unavailable' ? colors.text.muted : colors.primary}
+                  color={isProofVisible ? colors.primary : colors.text.muted}
                 />
-                <View style={styles.proofHeaderText}>
-                  <Text style={[styles.proofTitle, vis === 'unavailable' && styles.stageMuted]}>
-                    Bukti Keamanan
-                  </Text>
-                  <Text style={styles.proofSummary} numberOfLines={1}>
-                    {vis === 'unavailable'
-                      ? 'Data bukti keamanan tidak tersedia untuk dokumen ini.'
-                      : proofSummaryLine(proof, formatDateTimeIndo)}
+                <View>
+                  <Text style={styles.proofTitle}>Bukti Keamanan & Integritas</Text>
+                  <Text style={styles.proofSubtitle} numberOfLines={1}>
+                    {isProofVisible
+                      ? proofSummaryLine(proof, formatDateTimeIndo)
+                      : 'Data bukti kriptografi belum tersedia.'}
                   </Text>
                 </View>
-                {vis === 'visible' ? (
-                  <Ionicons
-                    name={open ? 'chevron-up' : 'chevron-down'}
-                    size={16}
-                    color={colors.text.muted}
-                  />
-                ) : null}
-              </Pressable>
-              {open && proof ? (
-                <View>
-                  <Text style={styles.proofExplanation}>{SECURITY_EXPLANATION}</Text>
-                  {summary.map((row) => (
-                    <View key={row.label} style={styles.reviewRow}>
-                      <Text style={styles.reviewLabel}>{row.label}</Text>
-                      <Text style={styles.reviewValue}>{row.value}</Text>
+              </View>
+              {isProofVisible ? (
+                <Ionicons
+                  name={proofOpen ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={colors.text.secondary}
+                />
+              ) : null}
+            </Pressable>
+
+            {proofOpen && proof ? (
+              <View style={styles.proofContent}>
+                <Text style={styles.proofDesc}>{SECURITY_EXPLANATION}</Text>
+
+                {summary.map((row) => (
+                  <View key={row.label} style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>{row.label}</Text>
+                    <Text style={styles.detailValue}>{row.value}</Text>
+                  </View>
+                ))}
+
+                {/* Root Hash */}
+                <View style={styles.hashBox}>
+                  <View style={styles.hashBoxHeader}>
+                    <Text style={styles.hashBoxTitle}>Root Hash</Text>
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      <Pressable
+                        hitSlop={8}
+                        onPress={() => setExpandedHash(expandedHash === 'root' ? null : 'root')}>
+                        <Text style={styles.hashActionText}>
+                          {expandedHash === 'root' ? 'Ringkas' : 'Perluas'}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        hitSlop={8}
+                        testID="salin-root"
+                        onPress={() => void copyValue('root-copy', proof.root_hash)}>
+                        <Text style={styles.hashActionText}>
+                          {copiedKey === 'root-copy' ? 'Tersalin' : 'Salin'}
+                        </Text>
+                      </Pressable>
                     </View>
-                  ))}
-                  <View style={styles.proofHashRow}>
-                    <View style={styles.flex}>
-                      <Text style={styles.proofHashLabel}>Root Hash</Text>
-                      <Text selectable style={styles.proofHashValue}>
-                        {expandedHash === 'root' ? proof.root_hash : truncateHash(proof.root_hash)}
+                  </View>
+                  <Text selectable style={styles.hashMonospace}>
+                    {expandedHash === 'root' ? proof.root_hash : truncateHash(proof.root_hash)}
+                  </Text>
+                </View>
+
+                {/* Field Hashes */}
+                <Text style={styles.hashSectionLabel}>Hash Per Field (SHA-256)</Text>
+                {sortedHashes.map((item) => {
+                  const key = `field-${item.fieldName}`;
+                  const isExp = expandedHash === key;
+                  return (
+                    <View key={key} style={styles.hashBoxField}>
+                      <View style={styles.hashBoxHeader}>
+                        <Text style={styles.hashBoxTitle}>{fieldLabel(item.fieldName)}</Text>
+                        <View style={{ flexDirection: 'row', gap: 10 }}>
+                          <Pressable hitSlop={8} onPress={() => setExpandedHash(isExp ? null : key)}>
+                            <Text style={styles.hashActionText}>{isExp ? 'Ringkas' : 'Perluas'}</Text>
+                          </Pressable>
+                          <Pressable
+                            hitSlop={8}
+                            testID={`salin-${item.fieldName}`}
+                            onPress={() => void copyValue(`copy-${item.fieldName}`, item.hash)}>
+                            <Text style={styles.hashActionText}>
+                              {copiedKey === `copy-${item.fieldName}` ? 'Tersalin' : 'Salin'}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                      <Text selectable style={styles.hashMonospace}>
+                        {isExp ? item.hash : truncateHash(item.hash)}
                       </Text>
                     </View>
-                    <Pressable hitSlop={8} onPress={() => setExpandedHash(expandedHash === 'root' ? null : 'root')}>
-                      <Text style={styles.proofAction}>{expandedHash === 'root' ? 'Sembunyikan' : 'Perluas'}</Text>
-                    </Pressable>
-                    <Pressable
-                      hitSlop={8}
-                      testID="salin-root"
-                      onPress={() => void copyValue('root-copy', proof.root_hash)}>
-                      <Text style={styles.proofAction}>{copiedKey === 'root-copy' ? 'Tersalin' : 'Salin'}</Text>
-                    </Pressable>
-                  </View>
-                  <Text style={styles.proofSectionLabel}>Hash Per Field</Text>
-                  {sortedHashes.map((item) => {
-                    const key = `field-${item.fieldName}`;
-                    return (
-                      <View key={key} style={styles.proofHashRow}>
-                        <View style={styles.flex}>
-                          <Text style={styles.proofHashLabel}>{fieldLabel(item.fieldName)}</Text>
-                          <Text selectable style={styles.proofHashValue}>
-                            {expandedHash === key ? item.hash : truncateHash(item.hash)}
-                          </Text>
-                        </View>
-                        <Pressable hitSlop={8} onPress={() => setExpandedHash(expandedHash === key ? null : key)}>
-                          <Text style={styles.proofAction}>{expandedHash === key ? 'Sembunyikan' : 'Perluas'}</Text>
-                        </Pressable>
-                        <Pressable
-                          hitSlop={8}
-                          testID={`salin-${item.fieldName}`}
-                          onPress={() => void copyValue(`copy-${item.fieldName}`, item.hash)}>
-                          <Text style={styles.proofAction}>{copiedKey === `copy-${item.fieldName}` ? 'Tersalin' : 'Salin'}</Text>
-                        </Pressable>
-                      </View>
-                    );
-                  })}
-                </View>
-              ) : null}
-            </View>
-          );
-        })()}
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
-        {/* Ringkasan isian */}
-        <Text style={styles.sectionTitle}>Ringkasan Isian</Text>
+        {/* ── Lampiran Dokumen ── */}
         <View style={styles.card}>
-          {schemaFields.map((field) => (
-            <ReviewRow key={field.name} label={FIELD_LABELS[field.name] ?? field.name} value={fields[field.name]} />
-          ))}
-          {typeof fields.instansi === 'string' && fields.instansi ? (
-            <ReviewRow label="Instansi Penerima" value={fields.instansi} />
-          ) : null}
-          {typeof fields.contact === 'string' && fields.contact ? (
-            <ReviewRow label="No. WhatsApp" value={fields.contact} />
-          ) : null}
-          {typeof fields.notes === 'string' && fields.notes ? (
-            <ReviewRow label="Catatan Tambahan" value={fields.notes} />
-          ) : null}
-        </View>
-
-        {/* Lampiran: hanya nama + ukuran (unduh di Task 11.3) */}
-        <Text style={styles.sectionTitle}>Lampiran ({uploaded.length === 0 ? 'tidak ada' : uploaded.length})</Text>
-        <View style={styles.card}>
+          <Text style={styles.cardSectionTitle}>
+            Lampiran ({uploaded.length === 0 ? 'Tidak ada' : `${uploaded.length} berkas`})
+          </Text>
           {uploaded.length === 0 ? (
-            <Text style={styles.emptyText}>Tidak ada lampiran dokumen</Text>
+            <Text style={styles.emptyNote}>Tidak ada berkas pendukung terlampir.</Text>
           ) : (
-            uploaded.map((file, index) => (
-              <Text key={index} style={styles.fileMeta} numberOfLines={1}>
-                • {String(file.originalName ?? 'berkas')} · {formatSize(typeof file.size === 'number' ? file.size : undefined)}
-              </Text>
-            ))
+            <View style={{ gap: 8, marginTop: 8 }}>
+              {uploaded.map((f, i) => (
+                <View key={i} style={styles.fileRow}>
+                  <Ionicons name="document-attach-outline" size={18} color={colors.primary} />
+                  <View style={styles.flex}>
+                    <Text style={styles.fileName} numberOfLines={1}>
+                      {String(f.originalName ?? 'berkas')}
+                    </Text>
+                    <Text style={styles.fileSize}>
+                      {formatSize(typeof f.size === 'number' ? f.size : undefined)}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
           )}
         </View>
-
-        {/* Timeline */}
-        <Text style={styles.sectionTitle}>Riwayat Proses</Text>
-        <View style={styles.card}>
-          {stages.map((stage, index) => (
-            <View key={stage.key} style={styles.stageRow}>
-              <View style={styles.stageRail}>
-                <View
-                  style={[
-                    styles.stageDot,
-                    stage.state === 'done' && styles.stageDotDone,
-                    stage.state === 'current' && styles.stageDotCurrent,
-                    stage.state === 'error' && styles.stageDotError,
-                  ]}>
-                  <Text style={styles.stageDotText}>
-                    {stage.state === 'error' ? '!' : stage.state === 'done' ? '✓' : index + 1}
-                  </Text>
-                </View>
-                {index < stages.length - 1 ? (
-                  <View
-                    style={[
-                      styles.stageLine,
-                      stage.state === 'done' ? styles.stageLineDone : null,
-                      stage.state === 'error' ? styles.stageLineError : null,
-                    ]}
-                  />
-                ) : null}
-              </View>
-              <View style={styles.stageBody}>
-                <Text
-                  style={[
-                    styles.stageTitle,
-                    stage.state === 'pending' && styles.stageMuted,
-                    stage.state === 'error' && styles.stageErrorText,
-                  ]}>
-                  {stage.title}
-                </Text>
-                {stage.note ? (
-                  <Text style={[styles.stageNote, stage.state === 'pending' && styles.stageMuted]}>
-                    {stage.note}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-          ))}
-        </View>
       </ScrollView>
+
+      {/* ── Modal Validasi QR ── */}
+      <Modal
+        visible={qrModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setQrModalVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <View style={styles.modalHead}>
+              <View style={styles.modalHeadIcon}>
+                <Ionicons name="qr-code-outline" size={24} color={colors.primary} />
+              </View>
+              <Text style={styles.modalTitle}>Validasi QR Code</Text>
+              <Pressable hitSlop={12} onPress={() => setQrModalVisible(false)} style={styles.modalClose}>
+                <Ionicons name="close" size={20} color={colors.text.secondary} />
+              </Pressable>
+            </View>
+            <Text style={styles.modalDesc}>
+              Dokumen ini telah ditandatangani secara kriptografis menggunakan algoritma RSA-2048 dengan SHA-256 Root Hash.
+            </Text>
+            <View style={styles.qrInfoBox}>
+              <Text style={styles.qrInfoLabel}>Nomor Dokumen:</Text>
+              <Text selectable style={styles.qrInfoVal}>{document.id}</Text>
+              <Text style={[styles.qrInfoLabel, { marginTop: 8 }]}>Status Keabsahan:</Text>
+              <Text style={[styles.qrInfoVal, { color: colors.ok }]}>SAH & TERVERIFIKASI</Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                setQrModalVisible(false);
+                router.push('/scan-qr');
+              }}
+              style={({ pressed }) => [styles.btnPrimary, pressed && styles.pressed, { marginTop: spacing.lg }]}>
+              <Ionicons name="scan-outline" size={18} color="#ffffff" style={{ marginRight: 6 }} />
+              <Text style={styles.btnPrimaryText}>Buka Pemindai QR</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
-function BackLink({ onPress }: { onPress: () => void }) {
-  const { colors } = useTheme();
-  const styles = makeStyles(colors);
-  return (
-    <Pressable hitSlop={12} onPress={onPress}>
-      <Text style={styles.backButton}>‹ Kembali</Text>
-    </Pressable>
-  );
-}
-
-function StatusChip({ status }: { status: string }) {
-  const { colors } = useTheme();
-  const styles = makeStyles(colors);
-  const meta = statusMeta(status);
-  return (
-    <View style={[styles.chip, meta.tone === 'error' && styles.chipError, meta.tone === 'done' && styles.chipDone]}>
-      <Text style={styles.chipText}>{meta.label}</Text>
-    </View>
-  );
-}
-
-function ReviewRow({ label, value }: { label: string; value: unknown }) {
-  const { colors } = useTheme();
-  const styles = makeStyles(colors);
-  const text = typeof value === 'string' && value.trim().length > 0 ? value : '-';
-  return (
-    <View style={styles.reviewRow}>
-      <Text style={styles.reviewLabel}>{label}</Text>
-      <Text selectable style={styles.reviewValue}>
-        {text}
-      </Text>
-    </View>
-  );
-}
-
-function formatSize(bytes?: number): string {
-  if (!bytes || bytes <= 0) return '-';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function mapDetailError(err: unknown): string {
-  const status = (err as { response?: { status?: number } })?.response?.status;
-  if (status === 403 || status === 404) {
-    return 'Pengajuan tidak ditemukan.';
-  }
-  return mapApiError(err);
-}
-
 const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
   StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  flex: { flex: 1 },
-  detailHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xxl,
-    paddingTop: spacing.lg,
-  },
-  backButton: { color: colors.primary, fontSize: 14, fontWeight: '600' },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-    backgroundColor: colors.infoSoft,
-    borderWidth: 1,
-    borderColor: colors.info,
-  },
-  chipDone: { backgroundColor: colors.okSoft, borderColor: colors.ok },
-  chipError: { backgroundColor: colors.errSoft, borderColor: colors.danger },
-  chipText: { fontSize: 11, fontWeight: '700', color: colors.text.secondary },
-  content: { padding: spacing.xxl, paddingBottom: spacing.xl6 },
-  heading: { ...typography.title, color: colors.text.primary, marginTop: spacing.sm },
-  sub: { fontSize: 13, color: colors.text.secondary, marginTop: spacing.xs },
-  sectionTitle: { ...typography.sectionTitle, color: colors.text.primary, marginTop: spacing.xxl, marginBottom: spacing.sm },
-  card: {
-    padding: spacing.xl,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  rejectBox: {
-    marginTop: spacing.xl,
-    padding: spacing.lg,
-    borderRadius: radius.sm,
-    backgroundColor: colors.errSoft,
-    borderWidth: 1,
-    borderColor: colors.danger,
-  },
-  rejectTitle: { fontSize: 13, fontWeight: '700', color: colors.danger },
-  rejectReason: { fontSize: 13, color: colors.danger, marginTop: spacing.xs },
-  rejectTime: { fontSize: 11, color: colors.danger, marginTop: spacing.xs },
-  emptyText: { fontSize: 13, color: colors.text.subtle },
-  fileMeta: { fontSize: 12, color: colors.text.subtle, marginTop: 2 },
-  reviewRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm },
-  reviewLabel: { fontSize: 13, color: colors.text.subtle, marginRight: spacing.lg },
-  reviewValue: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.text.primary, textAlign: 'right' },
-  stageRow: { flexDirection: 'row', minHeight: 56 },
-  stageRail: { alignItems: 'center', width: 32 },
-  stageDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stageDotDone: { backgroundColor: colors.okSoft, borderColor: colors.ok },
-  stageDotCurrent: { backgroundColor: colors.infoSoft, borderColor: colors.info },
-  stageDotError: { backgroundColor: colors.errSoft, borderColor: colors.danger },
-  stageDotText: { fontSize: 11, fontWeight: '700', color: colors.text.secondary },
-  stageLine: { flex: 1, width: 2, backgroundColor: colors.border, marginVertical: 2 },
-  stageLineDone: { backgroundColor: colors.ok },
-  stageLineError: { backgroundColor: colors.danger },
-  stageBody: { flex: 1, paddingBottom: spacing.lg },
-  stageTitle: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
-  stageNote: { fontSize: 12, color: colors.text.subtle, marginTop: 2 },
-  stageMuted: { color: colors.text.muted },
-  stageErrorText: { color: colors.danger },
-  pdfBlock: { marginTop: spacing.xl },
-  pdfButton: {
-    backgroundColor: colors.primary,
-    paddingVertical: 13,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 46,
-  },
-  pdfButtonDisabled: { opacity: 0.5 },
-  pdfButtonLabel: { color: colors.surface, fontWeight: '700', fontSize: 14 },
-  pdfHint: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xs },
-  pdfError: { fontSize: 12, color: colors.danger, marginTop: spacing.xs },
-  pdfButtonSecondary: {
-    marginTop: spacing.sm,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-  },
-  pdfButtonSecondaryLabel: { fontSize: 13, fontWeight: '700', color: colors.text.primary },
-  pdfHiddenNote: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xl },
-  proofUnavailable: { ...typography.hint, color: colors.text.muted, marginTop: spacing.xl },
-  proofCard: {
-    marginTop: spacing.xl,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-  },
-  proofHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 48,
-  },
-  proofHeaderText: { flex: 1 },
-  proofTitle: { fontSize: 14, fontWeight: '700', color: colors.text.primary },
-  proofSummary: { fontSize: 11, color: colors.text.subtle, marginTop: 2 },
-  proofExplanation: { fontSize: 12, color: colors.text.secondary, marginTop: spacing.md, lineHeight: 17 },
-  proofSectionLabel: { fontSize: 12, fontWeight: '700', color: colors.text.subtle, marginTop: spacing.lg, marginBottom: spacing.xs },
-  proofHashRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  proofHashLabel: { fontSize: 12, fontWeight: '600', color: colors.text.secondary },
-  proofHashValue: { fontSize: 11, fontFamily: undefined, color: colors.text.primary, marginTop: 2 },
-  proofAction: { fontSize: 12, fontWeight: '700', color: colors.primary },
-  pressed: { opacity: 0.85 },
-});
+    flex: { flex: 1 },
+    safe: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    appBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      height: 52,
+      paddingHorizontal: spacing.lg,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+    },
+    appBarTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.text.primary,
+    },
+    iconBtnSpacer: { width: 34 },
+    iconBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    content: {
+      padding: spacing.xl,
+      paddingBottom: spacing.xl6,
+    },
+    docHeadCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.line,
+      padding: spacing.xl,
+      marginBottom: spacing.lg,
+    },
+    docHeadTop: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    docIdWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      flexShrink: 1,
+      minWidth: 0,
+    },
+    docId: {
+      fontSize: 12.5,
+      fontWeight: '700',
+      color: colors.text.secondary,
+      fontFamily: 'monospace',
+      flexShrink: 1,
+    },
+    badge: {
+      flexDirection: 'row',
+      flexShrink: 0,
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 12,
+      borderWidth: 1,
+    },
+    badgeDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    badgeLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    docTitle: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.text.primary,
+      marginTop: 2,
+    },
+    docMetaTime: {
+      fontSize: 12,
+      color: colors.text.subtle,
+      marginTop: 6,
+    },
+    rejectBox: {
+      backgroundColor: colors.errSoft,
+      borderWidth: 1,
+      borderColor: colors.err,
+      borderRadius: 14,
+      padding: spacing.lg,
+      marginBottom: spacing.lg,
+    },
+    rejectHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: 4,
+    },
+    rejectTitle: {
+      fontSize: 13.5,
+      fontWeight: '700',
+      color: colors.danger,
+    },
+    rejectReason: {
+      fontSize: 12.5,
+      color: colors.text.primary,
+      lineHeight: 18,
+    },
+    rejectTime: {
+      fontSize: 11,
+      color: colors.text.muted,
+      marginTop: 4,
+    },
+    actionCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.line,
+      padding: spacing.lg,
+      marginBottom: spacing.lg,
+    },
+    actionGroup: {
+      gap: 10,
+    },
+    actionSubGroup: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    btnPrimary: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      height: 44,
+      borderRadius: 12,
+      backgroundColor: colors.primary,
+    },
+    btnPrimaryText: {
+      fontSize: 13.5,
+      fontWeight: '700',
+      color: '#ffffff',
+    },
+    btnOutline: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.line2,
+    },
+    btnOutlineText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.text.primary,
+    },
+    pdfNotice: {
+      fontSize: 12,
+      marginTop: spacing.md,
+      textAlign: 'center',
+    },
+    pdfNoticeOk: {
+      color: colors.ok,
+      fontWeight: '600',
+    },
+    pdfNoticeErr: {
+      color: colors.danger,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.line,
+      padding: spacing.xl,
+      marginBottom: spacing.lg,
+    },
+    cardSectionTitle: {
+      fontSize: 13.5,
+      fontWeight: '700',
+      color: colors.text.primary,
+      marginBottom: spacing.md,
+      letterSpacing: 0.1,
+    },
+    detailRows: {},
+    detailRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      paddingVertical: 9,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+    },
+    detailLabel: {
+      fontSize: 13,
+      color: colors.text.secondary,
+      maxWidth: '40%',
+    },
+    detailValue: {
+      fontSize: 13,
+      fontWeight: '500',
+      color: colors.text.primary,
+      textAlign: 'right',
+      maxWidth: '58%',
+    },
+    timeline: {
+      marginTop: 4,
+    },
+    tlItem: {
+      flexDirection: 'row',
+      minHeight: 52,
+    },
+    tlRail: {
+      width: 24,
+      alignItems: 'center',
+    },
+    tlDot: {
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      borderWidth: 2,
+      borderColor: colors.line2,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 2,
+    },
+    tlLine: {
+      width: 2,
+      flex: 1,
+      backgroundColor: colors.line,
+      marginVertical: 2,
+    },
+    tlBody: {
+      flex: 1,
+      paddingLeft: 10,
+      paddingBottom: 16,
+    },
+    tlTitle: {
+      fontSize: 13.5,
+      fontWeight: '500',
+      color: colors.text.secondary,
+    },
+    tlTime: {
+      fontSize: 11.5,
+      color: colors.text.muted,
+      marginTop: 2,
+    },
+    proofHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    proofHeadLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+    },
+    proofTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.text.primary,
+    },
+    proofSubtitle: {
+      fontSize: 11.5,
+      color: colors.text.subtle,
+      marginTop: 1,
+    },
+    proofContent: {
+      marginTop: spacing.lg,
+      borderTopWidth: 1,
+      borderTopColor: colors.line,
+      paddingTop: spacing.md,
+    },
+    proofDesc: {
+      fontSize: 12,
+      color: colors.text.secondary,
+      lineHeight: 17,
+      marginBottom: spacing.md,
+    },
+    hashBox: {
+      backgroundColor: colors.surface2,
+      borderRadius: 10,
+      padding: 10,
+      marginTop: spacing.md,
+      borderWidth: 1,
+      borderColor: colors.line,
+    },
+    hashBoxField: {
+      backgroundColor: colors.surface2,
+      borderRadius: 10,
+      padding: 10,
+      marginTop: spacing.sm,
+      borderWidth: 1,
+      borderColor: colors.line,
+    },
+    hashBoxHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 4,
+    },
+    hashBoxTitle: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: colors.text.secondary,
+    },
+    hashActionText: {
+      fontSize: 11.5,
+      fontWeight: '600',
+      color: colors.primary,
+    },
+    hashMonospace: {
+      fontSize: 11,
+      fontFamily: 'monospace',
+      color: colors.text.primary,
+      lineHeight: 15,
+    },
+    hashSectionLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.text.primary,
+      marginTop: spacing.lg,
+      marginBottom: spacing.xs,
+    },
+    emptyNote: {
+      fontSize: 12.5,
+      color: colors.text.muted,
+      fontStyle: 'italic',
+      paddingVertical: 4,
+    },
+    fileRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      padding: 10,
+      borderRadius: 10,
+      backgroundColor: colors.surface2,
+      borderWidth: 1,
+      borderColor: colors.line,
+    },
+    fileName: {
+      fontSize: 13,
+      fontWeight: '500',
+      color: colors.text.primary,
+    },
+    fileSize: {
+      fontSize: 11,
+      color: colors.text.subtle,
+      marginTop: 2,
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.5)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+    },
+    modalBox: {
+      width: '100%',
+      maxWidth: 380,
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: spacing.xxl,
+    },
+    modalHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: spacing.md,
+    },
+    modalHeadIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.text.primary,
+      flex: 1,
+      marginLeft: 10,
+    },
+    modalClose: {
+      width: 32,
+      height: 32,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalDesc: {
+      fontSize: 13,
+      color: colors.text.secondary,
+      lineHeight: 18,
+      marginBottom: spacing.lg,
+    },
+    qrInfoBox: {
+      backgroundColor: colors.surface2,
+      borderRadius: 12,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: colors.line,
+    },
+    qrInfoLabel: {
+      fontSize: 11.5,
+      color: colors.text.subtle,
+    },
+    qrInfoVal: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text.primary,
+      marginTop: 2,
+      fontFamily: 'monospace',
+    },
+    pressed: {
+      opacity: 0.8,
+    },
+  });

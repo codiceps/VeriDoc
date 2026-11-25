@@ -1,27 +1,40 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Tabs } from 'expo-router';
-import { View } from 'react-native';
+import { router, Tabs } from 'expo-router';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const styles = makeStyles(colors);
+  // Inset bawah: navigasi 3 tombol (gesture nav ~16px, 3-button ~48px).
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 8);
+  const tabBarHeight = 64 + bottomInset;
+
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      {/* Banner offline hanya di grup (tabs), bukan di layar login.
-          Safe area atas ditangani di dalam OfflineBanner.
-          Pembungkus View flex:1 diperlukan agar banner dan <Tabs> membentuk
-          kolom eksplisit; tanpa ini banner tak terlihat (bug H4). */}
       <OfflineBanner />
       <Tabs
         screenOptions={{
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.text.subtle,
+          tabBarLabelStyle: {
+            fontSize: 10,
+            fontWeight: '600',
+            marginTop: -2,
+            marginBottom: Platform.OS === 'ios' ? 0 : 4,
+          },
           tabBarStyle: {
             backgroundColor: colors.surface,
             borderTopColor: colors.line,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            height: tabBarHeight,
+            paddingTop: 8,
+            paddingBottom: bottomInset,
           },
           sceneStyle: { backgroundColor: colors.background },
           headerShown: false,
@@ -30,37 +43,101 @@ export default function TabsLayout() {
           name="index"
           options={{
             title: 'Beranda',
-            tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" color={color as string} size={size} />,
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons name={focused ? 'home' : 'home-outline'} color={color as string} size={22} />
+            ),
           }}
         />
         <Tabs.Screen
           name="pengajuan"
           options={{
-            // Path tetap /pengajuan (deep link & push); hanya label berubah.
             title: 'Riwayat',
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="document-text-outline" color={color as string} size={size} />
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons
+                name={focused ? 'document-text' : 'document-text-outline'}
+                color={color as string}
+                size={22}
+              />
             ),
           }}
         />
         <Tabs.Screen
-          name="notifikasi"
+          name="fab"
           options={{
-            // Keluar dari tab bar (href null — TabsScreenOptions dari
-            // expo-router terpasang: `href?: Href | null`). Rute /notifikasi
-            // tetap berfungsi; dibuka dari lonceng app bar.
-            href: null,
-            title: 'Notifikasi',
+            title: '',
+            tabBarButton: () => (
+              <View style={styles.fabSlot}>
+                <Pressable
+                  accessibilityLabel="Ajukan surat baru"
+                  testID="bottom-nav-fab"
+                  onPress={() => router.push('/pengajuan/baru' as never)}
+                  style={({ pressed }) => [styles.fabBtn, pressed && styles.fabPressed]}>
+                  <Ionicons name="add" size={30} color="#ffffff" />
+                </Pressable>
+              </View>
+            ),
+          }}
+          listeners={{
+            tabPress: (e) => {
+              e.preventDefault();
+              router.push('/pengajuan/baru' as never);
+            },
+          }}
+        />
+        <Tabs.Screen
+          name="cari"
+          options={{
+            title: 'Cari',
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons name={focused ? 'search' : 'search-outline'} color={color as string} size={22} />
+            ),
           }}
         />
         <Tabs.Screen
           name="profil"
           options={{
             title: 'Profil',
-            tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" color={color as string} size={size} />,
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons name={focused ? 'person' : 'person-outline'} color={color as string} size={22} />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="notifikasi"
+          options={{
+            href: null,
+            title: 'Notifikasi',
           }}
         />
       </Tabs>
     </View>
   );
 }
+
+const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
+  StyleSheet.create({
+    fabSlot: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      height: '100%',
+    },
+    fabBtn: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 10,
+      elevation: 8,
+      shadowColor: colors.primary,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.4,
+      shadowRadius: 10,
+    },
+    fabPressed: {
+      transform: [{ scale: 0.9 }],
+      opacity: 0.85,
+    },
+  });

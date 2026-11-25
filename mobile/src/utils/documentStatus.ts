@@ -16,21 +16,59 @@
 
 export type StatusTone = 'wait' | 'process' | 'done' | 'error' | 'unknown';
 
-export type StatusMeta = { label: string; tone: StatusTone };
+export type StatusMeta = {
+  label: string;
+  tone: StatusTone;
+  bg: string;
+  color: string;
+  border: string;
+};
 
 export const DOCUMENT_STATUS_META: Record<string, StatusMeta> = {
-  PENDING_VERIFIKASI: { label: 'Menunggu verifikasi', tone: 'wait' },
-  PENDING_TTD: { label: 'Menunggu tanda tangan', tone: 'process' },
-  SELESAI: { label: 'Selesai', tone: 'done' },
-  DITOLAK: { label: 'Ditolak', tone: 'error' },
+  PENDING_VERIFIKASI: {
+    label: 'Menunggu verifikasi',
+    tone: 'wait',
+    bg: '#fffbeb',
+    color: '#d97706',
+    border: '#fde68a',
+  },
+  PENDING_TTD: {
+    label: 'Menunggu tanda tangan',
+    tone: 'process',
+    bg: '#eff6ff',
+    color: '#2563eb',
+    border: '#bfdbfe',
+  },
+  SELESAI: {
+    label: 'Selesai',
+    tone: 'done',
+    bg: '#ecfdf5',
+    color: '#059669',
+    border: '#a7f3d0',
+  },
+  DITOLAK: {
+    label: 'Ditolak',
+    tone: 'error',
+    bg: '#fef2f2',
+    color: '#dc2626',
+    border: '#fecaca',
+  },
 };
 
 /** Status tidak dikenal ditampilkan apa adanya (tone abu-abu). */
 export function statusMeta(status: string | null | undefined): StatusMeta {
   if (!status) {
-    return { label: '-', tone: 'unknown' };
+    return { label: '-', tone: 'unknown', bg: '#f4f4f5', color: '#71717a', border: '#e4e4e7' };
   }
-  return DOCUMENT_STATUS_META[status] ?? { label: status, tone: 'unknown' };
+  return (
+    DOCUMENT_STATUS_META[status] ?? {
+      label: status,
+      tone: 'unknown',
+      bg: '#f4f4f5',
+      color: '#71717a',
+      border: '#e4e4e7',
+    }
+  );
 }
 
 // ── Format tanggal manual (tanpa Intl; zona waktu perangkat) ────────────────
@@ -55,6 +93,22 @@ export function formatDateTimeIndo(iso: string | null | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '-';
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/** "X jam lalu" / "X hari lalu" */
+export function relativeTimeIndo(iso: string | null | undefined): string {
+  if (!iso) return '-';
+  const diff = Date.now() - new Date(iso).getTime();
+  if (diff < 0) return 'Baru saja';
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'Baru saja';
+  if (mins < 60) return `${mins} menit lalu`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} jam lalu`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days} hari lalu`;
+  const months = Math.floor(days / 30);
+  return `${months} bulan lalu`;
 }
 
 // ── Timeline ─────────────────────────────────────────────────────────────────

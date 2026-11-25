@@ -242,3 +242,27 @@ nanti harus diuji ulang.
 - **Verifikasi agent:** `tsc --noEmit` exit 0; `expo lint` exit 0 (0 error,
   0 warning); `expo export --platform android` exit 0. TANPA paket baru,
   TANPA modul native baru, tanpa mengubah app.json/app.config.js/eas.json.
+
+
+## 13.5-fix Perbaikan tata letak dari uji HP (dev build) — BELUM DIUJI DI HP
+
+1. **Tab bar menabrak navigasi sistem:** tinggi & paddingBottom tab bar kini
+   memakai `useSafeAreaInsets().bottom` (navigasi 3 tombol ~48px, gestur ~16px);
+   slot FAB juga memakai inset sehingga tombol + tidak tertimpa tombol Home.
+2. **Konten tertutup tab bar:** `paddingBottom` dinamis (≈100 + inset bawah) pada
+   ScrollView/FlatList Beranda, Riwayat, Cari, Profil; detail memakai inset bawah.
+3. **Kartu atas detail terpotong:** ID dokumen `numberOfLines={1}`
+   `ellipsizeMode="middle"` + `flexShrink:1` pada ID dan `flexShrink:0` +
+   `flexWrap` pada baris judul; lencana status tidak lagi terdorong keluar.
+4. **Tombol refresh dihapus** dari detail (ikon header + tombol "Perbarui Status");
+   refresh kini HANYA tarik-ke-bawah (RefreshControl, tetap ada di detail,
+   Riwayat, Cari, Beranda, Profil). `load('refresh')` + refresh otomatis saat push
+   tetap berjalan.
+5. **StatusBar:** ikut pilihan tema (light saat gelap, dark saat terang).
+
+**Catatan penting (temuan saat commit):** working tree sudah memuat pekerjaan UI
+13.5b/13.5c yang BELUM di-commit (file baru `cari.tsx` & `fab.tsx`, penulisan
+ulang `documentStatus.ts` 4 label, wizard + stepper + AppBar di `baru.tsx`,
+detail, profil, sukses, `_layout.tsx`). Perbaikan 13.5-fix di atas menyatu di
+file yang sama sehingga ikut ter-commit bersama. Perubahan `frontend/` di working
+tree TIDAK di-commit (di luar lingkup mobile).

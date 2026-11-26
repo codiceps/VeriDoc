@@ -35,7 +35,7 @@ export default function PengajuanSuksesScreen() {
         <Text style={styles.title}>Permohonan Terkirim</Text>
         <Text style={styles.desc}>
           {jenis ? JENIS_SURAT_LABELS[jenis] : 'Permohonan'} Anda telah berhasil diajukan dan
-          masuk ke dalam antrian admin akademik BAAK.
+          akan diverifikasi oleh BAAK.
         </Text>
 
         {/* Monospace Document ID box */}

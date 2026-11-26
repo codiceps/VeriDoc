@@ -286,7 +286,7 @@ export default function ProfilScreen() {
                     <Text style={[styles.infoValue, { color: colors.text.primary }]}>{displayValue(user?.name)}</Text>
                   </View>
                   <View style={styles.infoRow}>
-                    <Text style={[styles.infoLabel, { color: colors.text.subtle }]}>Email Kampus</Text>
+                    <Text style={[styles.infoLabel, { color: colors.text.subtle }]}>Email</Text>
                     <Text style={[styles.infoValue, { color: colors.text.primary }]}>{displayValue(user?.email)}</Text>
                   </View>
                   <View style={styles.infoRow}>
@@ -305,24 +305,35 @@ export default function ProfilScreen() {
               {activeModal === 'faq' && (
                 <View style={styles.modalDetails}>
                   <Text style={[styles.faqQuestion, { color: colors.text.primary }]}>
-                    Berapa lama proses penerbitan surat?
+                    Bagaimana alur pengajuan surat?
                   </Text>
                   <Text style={[styles.faqAnswer, { color: colors.text.secondary }]}>
-                    Rata-rata proses 1–2 hari kerja setelah verifikasi berkas oleh BAAK dan penandatanganan oleh Kaprodi.
+                    Mahasiswa mengajukan permohonan, BAAK memverifikasi, lalu Kaprodi
+                    menandatangani. Setelah status Selesai, PDF dapat diunduh dan dibagikan.
                   </Text>
 
                   <Text style={[styles.faqQuestion, { color: colors.text.primary }]}>
-                    Bagaimana cara memvalidasi dokumen fisik?
+                    Apa arti status permohonan?
                   </Text>
                   <Text style={[styles.faqAnswer, { color: colors.text.secondary }]}>
-                    Pindai QR Code di pojok kanan bawah dokumen cetak menggunakan kamera ponsel untuk melihat catatan keaslian resmi secara langsung.
+                    Menunggu verifikasi, Menunggu tanda tangan, Selesai, dan Ditolak.
+                    Alasan penolakan tampil di detail permohonan.
                   </Text>
 
                   <Text style={[styles.faqQuestion, { color: colors.text.primary }]}>
-                    Apa yang harus dilakukan jika surat ditolak?
+                    Bagaimana memeriksa keaslian dokumen?
                   </Text>
                   <Text style={[styles.faqAnswer, { color: colors.text.secondary }]}>
-                    Periksa alasan penolakan pada detail surat, lengkapi berkas yang diminta, dan ajukan kembali permohonan baru.
+                    Pindai QR pada PDF lewat menu Pindai QR atau masukkan kode manual.
+                    Hasil per field berasal dari server.
+                  </Text>
+
+                  <Text style={[styles.faqQuestion, { color: colors.text.primary }]}>
+                    Apa fungsi notifikasi?
+                  </Text>
+                  <Text style={[styles.faqAnswer, { color: colors.text.secondary }]}>
+                    Notifikasi memberi tahu perubahan status. Buka permohonan dari ketukan
+                    notifikasi.
                   </Text>
                 </View>
               )}

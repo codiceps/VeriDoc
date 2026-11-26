@@ -266,3 +266,68 @@ ulang `documentStatus.ts` 4 label, wizard + stepper + AppBar di `baru.tsx`,
 detail, profil, sukses, `_layout.tsx`). Perbaikan 13.5-fix di atas menyatu di
 file yang sama sehingga ikut ter-commit bersama. Perubahan `frontend/` di working
 tree TIDAK di-commit (di luar lingkup mobile).
+
+
+## 13.5-fix2 Perbaikan temuan audit (hapus konten karangan, satu sumber data, tema 3 arah) — BELUM DIUJI DI HP
+
+Batasan dijalankan: tanpa paket baru, tanpa modul native baru, tanpa mengubah
+`mobile/src/api/`, `auth/`, `notifications/`, `utils/pengajuanFormLogic.ts`,
+`constants/`, `app.json`/`app.config.js`/`eas.json`.
+
+1. **Konten karangan dihapus** (Beranda): chip "Layanan buka/tutup" + konstanta
+   `OPEN_H`/`CLOSE_H`, bagian "Persiapan Akun" (onboarding), bagian "Layanan
+   Akademik"/"Jam operasional", baris "Antrian … estimasi 1–2 hari kerja",
+   tombol "Hubungi admin akademik" + modal kontaknya ("Jam Kerja"). Profil:
+   baris "Keamanan akun" + modal keamanannya. Kode mati terkait (const, useMemo,
+   tipe modal, fungsi, dan gaya) ikut dihapus; TIDAK diganti teks karangan baru.
+2. **Satu sumber data bersama** `mobile/src/data/myDocumentsStore.tsx`
+   (`MyDocumentsProvider` + `useMyDocuments`). Beranda dan Cari memakai daftar
+   PENUH `listMyDocuments()` tanpa parameter yang sama; permintaan dikoleskan
+   (satu unduhan untuk kedua tab). Muat ulang HANYA saat: tarik-ke-bawah, event
+   push (`subscribePengajuanRefresh`), pengajuan baru terkirim (`invalidate`
+   dipanggil dari layar sukses), atau data lebih tua dari 60 detik saat fokus
+   (`ensureFresh`) — bukan tiap fokus. `requestSeq` + `mountedRef`/`inFlightRef`
+   dipertahankan; `loading`/`error`/kosong tetap ditangani. Statistik Beranda
+   tetap dihitung dari daftar penuh (Total; Menunggu = PENDING_VERIFIKASI +
+   PENDING_TTD; Selesai; Ditolak). Riwayat (`pengajuan/index.tsx`) tetap
+   berpaginasi dan tidak memakai modul ini. Cache dikosongkan saat sesi berakhir
+   dengan mekanisme React yang ada: `src/app/_layout.tsx` membungkus
+   `MyDocumentsProvider` dengan `key={status}` auth (`AuthScopedProviders`),
+   sehingga provider remount saat `resetToGuest` — tanpa menyentuh `src/auth/`
+   dan tanpa `setState` di efek.
+3. **testID dipulihkan** di elemen setara Beranda: `buka-scan-qr` (Pindai QR)
+   dan `lihat-semua-pengajuan` (Lihat semua).
+4. **Tinjau & Ubah**: tombol "Ubah" pada blok Isian (`testID=ubah-isian`,
+   `GO_TO_STEP STEP_ISIAN`) dan Lampiran (`testID=ubah-lampiran`, `GO_TO_STEP
+   STEP_LAMPIRAN`). Isian dan lampiran tetap utuh saat kembali (state reducer &
+   `files` tidak dibuang). Stepper 4 langkah (Jenis, Detail, Lampiran, Tinjau)
+   diterima; bila jenis sudah dipilih dari parameter Beranda, mulai di langkah 2
+   (`SELECT_TYPE` → fase form, langkah isian) dan indikator konsisten. Impor
+   `LAST_STEP` yang menganggur dihapus.
+5. **Tema 3 arah** di Profil: Terang / Gelap / Ikuti sistem (`testID=tema-light`,
+   `tema-dark`, `tema-system`) memakai `setThemeMode` baru di `ThemeProvider`
+   (mode 'system' tersimpan ke SecureStore seperti sebelumnya). Tombol tema di
+   AppBar tetap beralih terang/gelap.
+6. **fab.tsx dihapus** (placeholder `return null`). Rute `/fab` hilang sehingga
+   tidak bisa dibuka lewat deep link; tombol `+` (`testID=bottom-nav-fab`)
+   dibuat sebagai overlay di `(tabs)/_layout.tsx` (tanpa rute tiruan), rute lain
+   tidak berubah.
+7. **Catatan statistik:** angka Beranda/Menunggu/Selesai/Ditolak dihitung dari
+   daftar TAK berpaginasi — sama dengan sumber dashboard web. Endpoint ringkasan
+   khusus (counts paginasi server) adalah SARAN PENGEMBANGAN, belum ada.
+
+**Bukti agent:** `npx tsc --noEmit` exit 0; `npx expo lint` exit 0 (0 error,
+0 warning); `npx expo export --platform android` exit 0.
+
+**Skenario uji HP (BELUM DIUJI):**
+- Beranda: pindah tab Beranda↔Cari↔beranda TIDAK mengunduh ulang (tak ada
+  loading berulang); tarik-ke-bawah mengunduh ulang.
+- Cari: daftar sama dengan Beranda; filter/query tetap berfungsi; kosong & error
+  tetap tampil.
+- Tinjau: sentuh "Ubah" pada Isian → data tetap; "Ubah" pada Lampiran → berkas
+  tetap; indikator langkah konsisten.
+- Profil: pilih Terang/Gelap/Ikuti sistem; tutup-buka app, pilihan tersimpan;
+  tombol tema AppBar tetap ganti terang/gelap.
+- Logout lalu login lagi: daftar dimuat ulang dari nol (cache kosong), tidak ada
+  data sesi lama.
+- Deep link `/fab` tidak membuka layar apa pun (rute tidak ada).

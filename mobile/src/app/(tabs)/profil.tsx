@@ -159,7 +159,7 @@ export default function ProfilScreen() {
               </View>
               <View style={styles.menuRowBody}>
                 <Text style={[styles.menuRowTitle, { color: colors.text.primary }]}>Lihat profil lengkap</Text>
-                <Text style={[styles.menuRowDesc, { color: colors.text.subtle }]}>Data pribadi & kontak</Text>
+                <Text style={[styles.menuRowDesc, { color: colors.text.subtle }]}>Nama, email, dan peran akun</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={colors.text.subtle} />
             </Pressable>
@@ -295,10 +295,6 @@ export default function ProfilScreen() {
                       {ROLE_LABELS[user?.role ?? ''] ?? '-'}
                     </Text>
                   </View>
-                  <View style={styles.infoRow}>
-                    <Text style={[styles.infoLabel, { color: colors.text.subtle }]}>User ID</Text>
-                    <Text style={[styles.infoValueMono, { color: colors.text.secondary }]}>{user?.id || '-'}</Text>
-                  </View>
                 </View>
               )}
 
@@ -324,8 +320,17 @@ export default function ProfilScreen() {
                     Bagaimana memeriksa keaslian dokumen?
                   </Text>
                   <Text style={[styles.faqAnswer, { color: colors.text.secondary }]}>
-                    Pindai QR pada PDF lewat menu Pindai QR atau masukkan kode manual.
-                    Hasil per field berasal dari server.
+                    Buka menu Pindai QR di aplikasi, arahkan kamera ke QR pada PDF, atau
+                    pilih gambar QR / masukkan kode secara manual. Hasil verifikasi per
+                    field berasal dari server.
+                  </Text>
+
+                  <Text style={[styles.faqQuestion, { color: colors.text.primary }]}>
+                    Permohonan saya ditolak, apa yang harus dilakukan?
+                  </Text>
+                  <Text style={[styles.faqAnswer, { color: colors.text.secondary }]}>
+                    Periksa alasan penolakan di detail permohonan, perbaiki data atau berkas,
+                    lalu buat pengajuan baru.
                   </Text>
 
                   <Text style={[styles.faqQuestion, { color: colors.text.primary }]}>
@@ -341,13 +346,14 @@ export default function ProfilScreen() {
               {activeModal === 'about' && (
                 <View style={styles.modalDetails}>
                   <Text style={[styles.modalParagraph, { color: colors.text.primary, fontWeight: '700' }]}>
-                    VeriDoc V2
+                    VeriDoc Mahasiswa
                   </Text>
                   <Text style={[styles.modalParagraph, { color: colors.text.secondary }]}>
-                    Sistem Informasi Manajemen Surat Akademik dengan Integrasi QR Code untuk Verifikasi Keaslian dan Integritas Dokumen.
+                    Versi {appVersion}
                   </Text>
-                  <Text style={[styles.modalParagraph, { color: colors.text.subtle, fontSize: 12 }]}>
-                    Dikembangkan untuk Program Studi Rekayasa Perangkat Lunak (RPL) STMIK IKMI Cirebon.
+                  <Text style={[styles.modalParagraph, { color: colors.text.secondary }]}>
+                    Aplikasi pengajuan surat akademik dan verifikasi keaslian dokumen dengan
+                    QR Code.
                   </Text>
                 </View>
               )}
@@ -518,10 +524,6 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     infoValue: {
       fontSize: 14,
       fontWeight: '600',
-    },
-    infoValueMono: {
-      fontSize: 12,
-      fontFamily: 'monospace',
     },
     modalParagraph: {
       fontSize: 13,

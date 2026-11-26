@@ -15,7 +15,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import NetInfo, { useNetInfo } from '@react-native-community/netinfo';
 
 import { createApplication } from '@/api/applications';
@@ -69,6 +69,7 @@ function formatSize(bytes?: number): string {
 export default function PengajuanBaruScreen() {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
   const netInfo = useNetInfo();
@@ -307,7 +308,9 @@ export default function PengajuanBaruScreen() {
   const activeFields = state.jenis ? FORM_FIELDS[state.jenis] : [];
 
   return (
-    <SafeAreaView style={styles.flex} edges={['top']}>
+    <SafeAreaView
+      style={[styles.flex, { backgroundColor: colors.background }]}
+      edges={['top']}>
       {/* ── App Bar ── */}
       <View style={styles.appBar}>
         <Pressable
@@ -362,7 +365,10 @@ export default function PengajuanBaruScreen() {
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? undefined : 'padding'}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled">
           {/* ── STEP 1: Pilih Jenis Surat ── */}
           {state.phase === PHASE_PICK && (
             <View>
@@ -577,7 +583,7 @@ export default function PengajuanBaruScreen() {
         </ScrollView>
 
         {/* ── Wizard Footer Bar ── */}
-        <View style={styles.footer}>
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           <View style={styles.footerInfo}>
             <Text style={styles.footerStepText}>
               Langkah <Text style={{ fontWeight: '700', color: colors.text.primary }}>{currentStepNumber}</Text> / 4
@@ -692,6 +698,10 @@ function ReviewRow({ label, value }: { label: string; value?: string }) {
 const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
   StyleSheet.create({
     flex: { flex: 1 },
+    scroll: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
     appBar: {
       flexDirection: 'row',
       alignItems: 'center',

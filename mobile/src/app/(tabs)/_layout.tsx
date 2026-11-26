@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, Tabs } from 'expo-router';
+import { router, Tabs, usePathname } from 'expo-router';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,6 +9,10 @@ import { useTheme } from '@/theme/ThemeProvider';
 export default function TabsLayout() {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
+  const pathname = usePathname();
+  // Tab bar + tombol + disembunyikan di layar wizard penuh (tanpa rute baru).
+  const hideChrome =
+    pathname === '/pengajuan/baru' || pathname === '/pengajuan/sukses';
   // Inset bawah: navigasi 3 tombol (gesture nav ~16px, 3-button ~48px).
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 8);
@@ -28,14 +32,17 @@ export default function TabsLayout() {
             marginTop: -2,
             marginBottom: Platform.OS === 'ios' ? 0 : 4,
           },
-          tabBarStyle: {
-            backgroundColor: colors.surface,
-            borderTopColor: colors.line,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            height: tabBarHeight,
-            paddingTop: 8,
-            paddingBottom: bottomInset,
-          },
+          tabBarStyle: [
+            {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.line,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              height: tabBarHeight,
+              paddingTop: 8,
+              paddingBottom: bottomInset,
+            },
+            hideChrome && { display: 'none' },
+          ],
           sceneStyle: { backgroundColor: colors.background },
           headerShown: false,
         }}>
@@ -90,18 +97,20 @@ export default function TabsLayout() {
 
       {/* Tombol + tanpa rute tiruan: rute /fab dihapus sehingga tidak bisa
           dibuka lewat deep link. Ditempatkan sebagai overlay agar nav bawah
-          tetap punya tombol tengah. */}
-      <Pressable
-        accessibilityLabel="Ajukan surat baru"
-        testID="bottom-nav-fab"
-        onPress={() => router.push('/pengajuan/baru' as never)}
-        style={({ pressed }) => [
-          styles.fabBtn,
-          { backgroundColor: colors.primary, bottom: bottomInset + 10 },
-          pressed && styles.fabPressed,
-        ]}>
-        <Ionicons name="add" size={30} color="#ffffff" />
-      </Pressable>
+          tetap punya tombol tengah. Disembunyikan di wizard penuh. */}
+      {!hideChrome ? (
+        <Pressable
+          accessibilityLabel="Ajukan surat baru"
+          testID="bottom-nav-fab"
+          onPress={() => router.push('/pengajuan/baru' as never)}
+          style={({ pressed }) => [
+            styles.fabBtn,
+            { backgroundColor: colors.primary, bottom: bottomInset + 10 },
+            pressed && styles.fabPressed,
+          ]}>
+          <Ionicons name="add" size={30} color="#ffffff" />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

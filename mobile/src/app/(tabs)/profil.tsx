@@ -10,6 +10,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
@@ -18,7 +19,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAuth } from '@/auth/AuthContext';
 import { AppBar } from '@/components/AppBar';
 import { radius, spacing } from '@/constants/theme';
-import { useTheme, type ThemeMode } from '@/theme/ThemeProvider';
+import { useTheme } from '@/theme/ThemeProvider';
 import { MOBILE_ROLE_ERROR_MESSAGE, isServerRejection, mapApiError } from '@/utils/apiError';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -26,12 +27,6 @@ const ROLE_LABELS: Record<string, string> = {
   baak: 'BAAK',
   kaprodi: 'Kaprodi',
 };
-
-const THEME_OPTIONS: { mode: ThemeMode; label: string }[] = [
-  { mode: 'light', label: 'Terang' },
-  { mode: 'dark', label: 'Gelap' },
-  { mode: 'system', label: 'Ikuti sistem' },
-];
 
 function displayValue(value: string | null | undefined): string {
   const trimmed = typeof value === 'string' ? value.trim() : '';
@@ -45,7 +40,7 @@ function initialsOf(name?: string): string {
 }
 
 export default function ProfilScreen() {
-  const { colors, mode, setThemeMode } = useTheme();
+  const { colors, isDark, toggleLightDark } = useTheme();
   const styles = makeStyles(colors);
   const insets = useSafeAreaInsets();
   const bottomPad = 100 + insets.bottom;
@@ -177,44 +172,22 @@ export default function ProfilScreen() {
           <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
             <View style={styles.menuRow}>
               <View style={[styles.menuIconBox, { backgroundColor: colors.surface2 }]}>
-                <Ionicons name="contrast-outline" size={18} color={colors.text.secondary} />
+                <Ionicons name="moon-outline" size={18} color={colors.text.secondary} />
               </View>
               <View style={styles.menuRowBody}>
-                <Text style={[styles.menuRowTitle, { color: colors.text.primary }]}>Tema</Text>
+                <Text style={[styles.menuRowTitle, { color: colors.text.primary }]}>Tema gelap</Text>
                 <Text style={[styles.menuRowDesc, { color: colors.text.subtle }]}>
-                  Pilih tampilan aplikasi
+                  {isDark ? 'Mode gelap aktif' : 'Mode terang aktif'}
                 </Text>
               </View>
+              <Switch
+                testID="tema-gelap"
+                value={isDark}
+                onValueChange={toggleLightDark}
+                trackColor={{ false: colors.surface3, true: colors.primary }}
+                thumbColor="#ffffff"
+              />
             </View>
-
-            <View style={styles.themeSegment}>
-              {THEME_OPTIONS.map((opt) => {
-                const selected = mode === opt.mode;
-                return (
-                  <Pressable
-                    key={opt.mode}
-                    testID={`tema-${opt.mode}`}
-                    onPress={() => setThemeMode(opt.mode)}
-                    style={({ pressed }) => [
-                      styles.themeOption,
-                      {
-                        backgroundColor: selected ? colors.primarySoft : colors.surface,
-                        borderColor: selected ? colors.primary : colors.line,
-                      },
-                      pressed && styles.pressed,
-                    ]}>
-                    <Text
-                      style={[
-                        styles.themeOptionLabel,
-                        { color: selected ? colors.primary : colors.text.secondary },
-                      ]}>
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
             <View style={[styles.rowDivider, { backgroundColor: colors.line }]} />
 
             <Pressable
@@ -466,23 +439,6 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     },
     menuRowDesc: {
       fontSize: 12,
-    },
-    themeSegment: {
-      flexDirection: 'row',
-      gap: 6,
-      paddingHorizontal: spacing.lg,
-      paddingBottom: 12,
-    },
-    themeOption: {
-      flex: 1,
-      alignItems: 'center',
-      paddingVertical: 8,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-    },
-    themeOptionLabel: {
-      fontSize: 12,
-      fontWeight: '600',
     },
     rowDivider: {
       height: StyleSheet.hairlineWidth,

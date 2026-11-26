@@ -48,7 +48,6 @@ export function AppBar({ title = 'VeriDoc' }: Props) {
           hitSlop={10}
           style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}>
           <Ionicons name="notifications-outline" size={20} color={colors.text.secondary} />
-          <View style={[styles.dot, { backgroundColor: colors.err, borderColor: colors.surface }]} />
         </Pressable>
         <Pressable
           testID="appbar-tema"
@@ -100,16 +99,6 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
-  },
-  dot: {
-    position: 'absolute',
-    top: 8,
-    right: 9,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    borderWidth: 1.5,
   },
   avatar: {
     width: 34,

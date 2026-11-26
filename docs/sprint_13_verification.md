@@ -480,3 +480,20 @@ f. UTF-8: `grep -rn "â\|Ã" mobile/src` → KOSONG; `file` melaporkan
 
 **Bukti agent:** `npx tsc --noEmit` exit 0; `npx expo lint` exit 0 (0 error,
 0 warning); `npx expo export --platform android` exit 0.
+
+## 13.5-fix5 Hapus janji kecepatan/hasil di teks UI — BELUM DIUJI DI HP
+
+- `(tabs)/index.tsx`: "Tuliskan instansi tujuan dan keperluan secara jelas agar
+  berkas cepat diverifikasi." → "Tuliskan instansi tujuan dan keperluan secara
+  jelas."
+- `(tabs)/pengajuan/baru.tsx`: "Berikan informasi yang jelas agar cepat
+  diproses." → "Berikan informasi yang jelas."
+- Grep `mobile/src` (kecuali dev.tsx/LogView.tsx) untuk cepat/segera/otomatis/
+  pasti/langsung/instan: dua di atas diubah. Sisa dipertahankan karena benar
+  atau label teknis: "Tindakan Cepat" (judul seksi), "didorong otomatis"/"terdaftar
+  otomatis"/"diambil otomatis" (perilaku nyata), "Pastikan…" (perintah, bukan
+  janji), "tidak dapat dipastikan" (error), "otomatis dialihkan" (guard),
+  "koma otomatis diubah" (normalisasi).
+
+**Bukti agent:** `npx tsc --noEmit` exit 0; `npx expo lint` exit 0 (0 error,
+0 warning); `npx expo export --platform android` exit 0.

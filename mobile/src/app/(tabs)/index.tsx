@@ -389,7 +389,7 @@ export default function BerandaScreen() {
 
                   <Text style={[styles.modalStepTitle, { color: colors.text.primary }]}>2. Isi Keperluan & Tujuan</Text>
                   <Text style={[styles.modalStepDesc, { color: colors.text.secondary }]}>
-                    Tuliskan instansi tujuan dan keperluan secara jelas agar berkas cepat diverifikasi.
+                    Tuliskan instansi tujuan dan keperluan secara jelas.
                   </Text>
 
                   <Text style={[styles.modalStepTitle, { color: colors.text.primary }]}>3. Verifikasi & TTD Digital</Text>

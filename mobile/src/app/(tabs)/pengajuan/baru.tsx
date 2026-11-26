@@ -417,7 +417,7 @@ export default function PengajuanBaruScreen() {
             <View>
               <View style={styles.formHead}>
                 <Text style={styles.formTitle}>Detail permohonan</Text>
-                <Text style={styles.formDesc}>Berikan informasi yang jelas agar cepat diproses.</Text>
+                <Text style={styles.formDesc}>Berikan informasi yang jelas.</Text>
               </View>
 
               <View style={styles.typeBadge}>

@@ -368,3 +368,56 @@ key daftar; grep `MyDocumentsProvider`/`AuthScopedProviders` = NONE.
 **Skenario uji HP (BELUM DIUJI):** logout/login tanpa kehilangan ketukan
 notifikasi cold start; akun berbeda tidak menampilkan daftar akun lama; pindah
 Beranda↔Cari tidak mengunduh ulang.
+
+
+## 13.5-fix3 Perbaikan tata letak & sisa kekurangan uji HP — BELUM DIUJI DI HP
+
+1. **Wizard gelap (`pengajuan/baru.tsx`):** akar `SafeAreaView` diberi
+   `backgroundColor: colors.background` (sebelumnya `flex:1` polos → area status
+   bar terang), `ScrollView` diberi `style={styles.scroll}` (flex:1 +
+   `colors.background`) agar celah antara konten dan footer tidak terang. Susunan
+   tetap: appBar → step indicator → `KeyboardAvoidingView`(flex:1) berisi
+   ScrollView + footer. Footer memakai `paddingBottom: max(insets.bottom,12)`
+   via `useSafeAreaInsets` agar tidak menabrak navigasi sistem saat tab bar
+   disembunyikan; `KeyboardAvoidingView` lama dipertahankan. `sukses.tsx` sudah
+   berakar `colors.background` (edges top+bottom) — tidak diubah.
+2. **Chrome disembunyikan di wizard:** `(tabs)/_layout.tsx` memakai `usePathname`:
+   `hideChrome = pathname === '/pengajuan/baru' || '/pengajuan/sukses'` →
+   `tabBarStyle` `display:'none'` dan tombol `+` (`bottom-nav-fab`) tidak
+   dirender. Rute, testID, guard, dan perilaku tombol Kembali tidak diubah.
+3. **Profil tema:** pilihan 3 tombol diganti SATU `Switch` "Tema gelap"
+   (`value={isDark}` dari tema efektif termasuk mode sistem,
+   `onValueChange={toggleLightDark}`). `THEME_OPTIONS`, `mode`/`setThemeMode`,
+   dan gaya `themeSegment`/`themeOption*` dihapus. `ThemeProvider` tetap
+   mendukung mode `'system'` (tema awal mengikuti sistem sampai saklar dipakai).
+   Catatan: `git show 399252b^` menunjukkan `Switch` lama TANPA testID; karena
+   tidak ada testID lama untuk dipulihkan, dipakai `testID="tema-gelap"`.
+4. **AppBar:** titik merah lonceng dihapus (tidak ada endpoint unread); `styles.dot`
+   dihapus. `testID="appbar-notifikasi"` tetap.
+5. **Profil item bantuan (hasil audit onPress):** "Lihat profil lengkap"
+   `profil.tsx:155` → `setActiveModal('profile')` menampilkan modal data user
+   nyata (nama/email/peran/ID); "Pusat bantuan" `:213` →
+   `setActiveModal('faq')` menampilkan modal FAQ statis; "Tentang aplikasi"
+   `:228` → `setActiveModal('about')` menampilkan versi; "Notifikasi" `:194` →
+   `router.push('/notifikasi')`. Tidak ada yang toast/no-op, jadi tidak ada yang
+   dihapus.
+6. **Audit tema gelap layar non-dev:** hanya `baru.tsx` yang akarnya belum
+   berwarna (diperbaiki). `login`, `index`, `cari`, `pengajuan/index`,
+   `pengajuan/[id]`, `notifikasi`, `scan-qr`, `profil`, `sukses`,
+   `(tabs)/_layout` (sceneStyle) sudah memakai `colors.background`. Warna heks
+   statis hanya di `app/dev.tsx` + `components/LogView.tsx` (dev, dikecualikan).
+7. **Pesan merah Profil:** "Tidak dapat terhubung ke server. Periksa koneksi
+   Anda." berasal dari `NETWORK_ERROR_MESSAGE` (`src/utils/apiError.ts:4`) lewat
+   `mapApiError(err)` di `profil.tsx:92` (catch `handleRefresh` saat
+   `refreshUser()` gagal jaringan). Pesan TIDAK hilang otomatis saat koneksi
+   pulih; hanya bersih saat refresh berikutnya berhasil (`:82`) atau saat
+   `isServerRejection`. Dipertahankan (bukan bug jelas) dan dilaporkan.
+
+**Bukti agent:** `npx tsc --noEmit` exit 0; `npx expo lint` exit 0 (0 error,
+0 warning); `npx expo export --platform android` exit 0.
+
+**Skenario uji HP (BELUM DIUJI):** tema gelap di wizard tanpa pita terang di
+atas/bawah; tab bar + tombol + hilang saat wizard/sukses; footer tidak menabrak
+navigasi & keyboard; tombol Kembali sistem/panah kembali normal (tanpa loop);
+saklar "Tema gelap" mencerminkan sistem lalu menyimpan pilihan; lonceng tanpa
+titik merah.

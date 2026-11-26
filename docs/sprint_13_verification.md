@@ -454,3 +454,29 @@ titik merah.
 **Skenario uji HP (BELUM DIUJI):** buka Pusat bantuan di Profil → 4 pertanyaan
 baru tampil tanpa angka waktu/kontak; modal Profil Lengkap menampilkan Nama
 Lengkap, Email, Peran Akun, User ID.
+
+### Tambahan 13.5-fix4 (revisi isi modal profil) — BELUM DIUJI DI HP
+
+a. FAQ keaslian: "Buka menu Pindai QR di aplikasi, arahkan kamera ke QR pada
+   PDF, atau pilih gambar QR / masukkan kode secara manual. Hasil verifikasi per
+   field berasal dari server." Tidak menyebut posisi QR ("pojok kanan bawah")
+   dan tidak menyarankan kamera bawaan/aplikasi lain.
+b. FAQ penolakan: "Periksa alasan penolakan di detail permohonan, perbaiki data
+   atau berkas, lalu buat pengajuan baru." Frasa menjanjikan "berkas yang
+   diminta" dibuang.
+c. Subjudul "Lihat profil lengkap": "Data pribadi & kontak" → "Nama, email, dan
+   peran akun".
+d. Label "Email Kampus" → "Email" (sudah di fix4 utama). Baris **User ID**
+   dihapus dari modal (ID internal tidak ditampilkan). Field modal profil kini:
+   **Nama Lengkap, Email, Peran Akun**. Gaya `infoValueMono` ikut dihapus.
+e. Modal "Tentang" kini lengkap: judul **"VeriDoc Mahasiswa"** (sesuai
+   `app.json` name), **"Versi {expoConfig.version}"** (1.0.0, tidak dikarang),
+   dan "Aplikasi pengajuan surat akademik dan verifikasi keaslian dokumen dengan
+   QR Code." Klaim "VeriDoc V2", deskripsi panjang "Sistem Informasi Manajemen…",
+   dan "Dikembangkan untuk Program Studi RPL STMIK IKMI Cirebon" dihapus karena
+   tidak berasal dari kode.
+f. UTF-8: `grep -rn "â\|Ã" mobile/src` → KOSONG; `file` melaporkan
+   `profil.tsx: JavaScript source, Unicode text, UTF-8 text`.
+
+**Bukti agent:** `npx tsc --noEmit` exit 0; `npx expo lint` exit 0 (0 error,
+0 warning); `npx expo export --platform android` exit 0.

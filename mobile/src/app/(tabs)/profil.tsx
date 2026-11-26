@@ -10,7 +10,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
@@ -19,7 +18,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAuth } from '@/auth/AuthContext';
 import { AppBar } from '@/components/AppBar';
 import { radius, spacing } from '@/constants/theme';
-import { useTheme } from '@/theme/ThemeProvider';
+import { useTheme, type ThemeMode } from '@/theme/ThemeProvider';
 import { MOBILE_ROLE_ERROR_MESSAGE, isServerRejection, mapApiError } from '@/utils/apiError';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -27,6 +26,12 @@ const ROLE_LABELS: Record<string, string> = {
   baak: 'BAAK',
   kaprodi: 'Kaprodi',
 };
+
+const THEME_OPTIONS: { mode: ThemeMode; label: string }[] = [
+  { mode: 'light', label: 'Terang' },
+  { mode: 'dark', label: 'Gelap' },
+  { mode: 'system', label: 'Ikuti sistem' },
+];
 
 function displayValue(value: string | null | undefined): string {
   const trimmed = typeof value === 'string' ? value.trim() : '';
@@ -40,7 +45,7 @@ function initialsOf(name?: string): string {
 }
 
 export default function ProfilScreen() {
-  const { colors, isDark, toggleLightDark } = useTheme();
+  const { colors, mode, setThemeMode } = useTheme();
   const styles = makeStyles(colors);
   const insets = useSafeAreaInsets();
   const bottomPad = 100 + insets.bottom;
@@ -53,7 +58,7 @@ export default function ProfilScreen() {
   // Preference state
 
   // Modal sheets state
-  const [activeModal, setActiveModal] = useState<'profile' | 'security' | 'faq' | 'about' | null>(null);
+  const [activeModal, setActiveModal] = useState<'profile' | 'faq' | 'about' | null>(null);
 
   const mountedRef = useRef(true);
   const refreshInFlightRef = useRef(false);
@@ -163,21 +168,6 @@ export default function ProfilScreen() {
               </View>
               <Ionicons name="chevron-forward" size={16} color={colors.text.subtle} />
             </Pressable>
-
-            <View style={[styles.rowDivider, { backgroundColor: colors.line }]} />
-
-            <Pressable
-              onPress={() => setActiveModal('security')}
-              style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}>
-              <View style={[styles.menuIconBox, { backgroundColor: colors.surface2 }]}>
-                <Ionicons name="lock-closed-outline" size={18} color={colors.text.secondary} />
-              </View>
-              <View style={styles.menuRowBody}>
-                <Text style={[styles.menuRowTitle, { color: colors.text.primary }]}>Keamanan akun</Text>
-                <Text style={[styles.menuRowDesc, { color: colors.text.subtle }]}>Sertifikat & kunci digital</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.text.subtle} />
-            </Pressable>
           </View>
         </View>
 
@@ -187,20 +177,42 @@ export default function ProfilScreen() {
           <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
             <View style={styles.menuRow}>
               <View style={[styles.menuIconBox, { backgroundColor: colors.surface2 }]}>
-                <Ionicons name="moon-outline" size={18} color={colors.text.secondary} />
+                <Ionicons name="contrast-outline" size={18} color={colors.text.secondary} />
               </View>
               <View style={styles.menuRowBody}>
-                <Text style={[styles.menuRowTitle, { color: colors.text.primary }]}>Tema gelap</Text>
+                <Text style={[styles.menuRowTitle, { color: colors.text.primary }]}>Tema</Text>
                 <Text style={[styles.menuRowDesc, { color: colors.text.subtle }]}>
-                  {isDark ? 'Mode gelap aktif' : 'Mode terang aktif'}
+                  Pilih tampilan aplikasi
                 </Text>
               </View>
-              <Switch
-                value={isDark}
-                onValueChange={toggleLightDark}
-                trackColor={{ false: colors.surface3, true: colors.primary }}
-                thumbColor="#ffffff"
-              />
+            </View>
+
+            <View style={styles.themeSegment}>
+              {THEME_OPTIONS.map((opt) => {
+                const selected = mode === opt.mode;
+                return (
+                  <Pressable
+                    key={opt.mode}
+                    testID={`tema-${opt.mode}`}
+                    onPress={() => setThemeMode(opt.mode)}
+                    style={({ pressed }) => [
+                      styles.themeOption,
+                      {
+                        backgroundColor: selected ? colors.primarySoft : colors.surface,
+                        borderColor: selected ? colors.primary : colors.line,
+                      },
+                      pressed && styles.pressed,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.themeOptionLabel,
+                        { color: selected ? colors.primary : colors.text.secondary },
+                      ]}>
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
             <View style={[styles.rowDivider, { backgroundColor: colors.line }]} />
@@ -285,7 +297,6 @@ export default function ProfilScreen() {
             <View style={styles.modalHeader}>
               <Text style={[styles.modalHeading, { color: colors.text.primary }]}>
                 {activeModal === 'profile' && 'Profil Lengkap'}
-                {activeModal === 'security' && 'Keamanan & Kriptografi'}
                 {activeModal === 'faq' && 'Pusat Bantuan & FAQ'}
                 {activeModal === 'about' && 'Tentang VeriDoc'}
               </Text>
@@ -315,29 +326,6 @@ export default function ProfilScreen() {
                     <Text style={[styles.infoLabel, { color: colors.text.subtle }]}>User ID</Text>
                     <Text style={[styles.infoValueMono, { color: colors.text.secondary }]}>{user?.id || '-'}</Text>
                   </View>
-                </View>
-              )}
-
-              {activeModal === 'security' && (
-                <View style={styles.modalDetails}>
-                  <Text style={[styles.modalParagraph, { color: colors.text.secondary }]}>
-                    Sistem ini dilindungi mekanisme keamanan berstandar tinggi:
-                  </Text>
-                  <View style={[styles.securityBadge, { backgroundColor: colors.okSoft, borderColor: colors.ok }]}>
-                    <Ionicons name="shield-checkmark-outline" size={18} color={colors.ok} />
-                    <Text style={[styles.securityBadgeText, { color: colors.ok }]}>
-                      Infrastruktur Kunci Publik (PKI) X.509
-                    </Text>
-                  </View>
-                  <Text style={[styles.modalBullet, { color: colors.text.secondary }]}>
-                    • Tanda tangan digital menggunakan algoritma RSA-2048 / ECDSA P-256.
-                  </Text>
-                  <Text style={[styles.modalBullet, { color: colors.text.secondary }]}>
-                    • Integritas data dijaga oleh fungsi hash SHA-256 per field dan Root Hash.
-                  </Text>
-                  <Text style={[styles.modalBullet, { color: colors.text.secondary }]}>
-                    • Setiap perubahan data pada dokumen terbit akan membatalkan validitas tanda tangan secara deterministik.
-                  </Text>
                 </View>
               )}
 
@@ -479,6 +467,23 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     menuRowDesc: {
       fontSize: 12,
     },
+    themeSegment: {
+      flexDirection: 'row',
+      gap: 6,
+      paddingHorizontal: spacing.lg,
+      paddingBottom: 12,
+    },
+    themeOption: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 8,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+    },
+    themeOptionLabel: {
+      fontSize: 12,
+      fontWeight: '600',
+    },
     rowDivider: {
       height: StyleSheet.hairlineWidth,
       marginLeft: 58,
@@ -554,23 +559,6 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     modalParagraph: {
       fontSize: 13,
       lineHeight: 19,
-    },
-    securityBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      padding: 10,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      marginVertical: 4,
-    },
-    securityBadgeText: {
-      fontSize: 12,
-      fontWeight: '700',
-    },
-    modalBullet: {
-      fontSize: 12,
-      lineHeight: 18,
     },
     faqQuestion: {
       fontSize: 13,

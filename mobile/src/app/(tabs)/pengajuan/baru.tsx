@@ -41,7 +41,6 @@ import {
   STEP_ISIAN,
   STEP_LAMPIRAN,
   STEP_TINJAU,
-  LAST_STEP,
   createFormReducer,
   decideBack,
   makeBeforeSendError,
@@ -507,6 +506,13 @@ export default function PengajuanBaruScreen() {
                   <Text style={styles.cardTitle}>
                     {JENIS_SURAT_LABELS[state.jenis as ApplicationType]}
                   </Text>
+                  <Pressable
+                    testID="ubah-isian"
+                    onPress={() => dispatch({ type: 'GO_TO_STEP', step: STEP_ISIAN })}
+                    hitSlop={8}
+                    style={({ pressed }) => [styles.reviewEditBtn, pressed && styles.pressed]}>
+                    <Text style={styles.reviewEditLabel}>Ubah</Text>
+                  </Pressable>
                 </View>
                 {activeFields.map((field) => (
                   <ReviewRow
@@ -531,6 +537,13 @@ export default function PengajuanBaruScreen() {
                   <Text style={styles.cardTitle}>
                     Lampiran ({files.length === 0 ? 'Tidak ada' : `${files.length} berkas`})
                   </Text>
+                  <Pressable
+                    testID="ubah-lampiran"
+                    onPress={() => dispatch({ type: 'GO_TO_STEP', step: STEP_LAMPIRAN })}
+                    hitSlop={8}
+                    style={({ pressed }) => [styles.reviewEditBtn, pressed && styles.pressed]}>
+                    <Text style={styles.reviewEditLabel}>Ubah</Text>
+                  </Pressable>
                 </View>
                 {files.length === 0 ? (
                   <Text style={styles.fileMetaEmpty}>Tidak ada berkas pendukung terlampir.</Text>
@@ -948,10 +961,22 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       marginBottom: spacing.lg,
     },
     reviewHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
       borderBottomWidth: 1,
       borderBottomColor: colors.line,
       paddingBottom: spacing.sm,
       marginBottom: spacing.sm,
+    },
+    reviewEditBtn: {
+      paddingVertical: 2,
+      paddingHorizontal: 6,
+    },
+    reviewEditLabel: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: colors.primary,
     },
     cardTitle: {
       fontSize: 14,

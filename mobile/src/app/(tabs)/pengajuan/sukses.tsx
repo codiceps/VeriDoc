@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { JENIS_SURAT_LABELS, type ApplicationType } from '@/constants/applicationForm';
 import { spacing } from '@/constants/theme';
+import { useMyDocuments } from '@/data/myDocumentsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function PengajuanSuksesScreen() {
@@ -14,6 +16,13 @@ export default function PengajuanSuksesScreen() {
   const jenis: ApplicationType | null =
     params.jenis === 'skl' || params.jenis === 'surat_aktif_kuliah' ? params.jenis : null;
   const hasId = typeof params.id === 'string' && params.id.length > 0;
+
+  const { invalidate } = useMyDocuments();
+
+  // Pengajuan baru terkirim: paksa daftar bersama dimuat ulang sekali.
+  useEffect(() => {
+    void invalidate();
+  }, [invalidate]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>

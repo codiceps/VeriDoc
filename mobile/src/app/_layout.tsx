@@ -1,9 +1,11 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { type ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { SessionErrorView, SessionLoadingView } from '@/components/SessionStateViews';
+import { MyDocumentsProvider } from '@/data/myDocumentsStore';
 import { NotificationGateway } from '@/notifications/notificationGateway';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
@@ -27,12 +29,25 @@ export default function RootLayout() {
     <ThemeProvider>
       <SafeAreaProvider>
         <AuthProvider>
-          <RootWithGateway />
+          <AuthScopedProviders>
+            <RootWithGateway />
+          </AuthScopedProviders>
         </AuthProvider>
         <ThemedStatusBar />
       </SafeAreaProvider>
     </ThemeProvider>
   );
+}
+
+/**
+ * Cache daftar dokumen dibersihkan saat sesi berakhir: `key={status}`
+ * me-remount MyDocumentsProvider ketika status auth berubah (termasuk
+ * resetToGuest di src/auth/), tanpa setState di efek dan tanpa mengubah
+ * src/auth/.
+ */
+function AuthScopedProviders({ children }: { children: ReactNode }) {
+  const { status } = useAuth();
+  return <MyDocumentsProvider key={status}>{children}</MyDocumentsProvider>;
 }
 
 /**

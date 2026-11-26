@@ -62,29 +62,6 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
-          name="fab"
-          options={{
-            title: '',
-            tabBarButton: () => (
-              <View style={styles.fabSlot}>
-                <Pressable
-                  accessibilityLabel="Ajukan surat baru"
-                  testID="bottom-nav-fab"
-                  onPress={() => router.push('/pengajuan/baru' as never)}
-                  style={({ pressed }) => [styles.fabBtn, pressed && styles.fabPressed]}>
-                  <Ionicons name="add" size={30} color="#ffffff" />
-                </Pressable>
-              </View>
-            ),
-          }}
-          listeners={{
-            tabPress: (e) => {
-              e.preventDefault();
-              router.push('/pengajuan/baru' as never);
-            },
-          }}
-        />
-        <Tabs.Screen
           name="cari"
           options={{
             title: 'Cari',
@@ -110,26 +87,36 @@ export default function TabsLayout() {
           }}
         />
       </Tabs>
+
+      {/* Tombol + tanpa rute tiruan: rute /fab dihapus sehingga tidak bisa
+          dibuka lewat deep link. Ditempatkan sebagai overlay agar nav bawah
+          tetap punya tombol tengah. */}
+      <Pressable
+        accessibilityLabel="Ajukan surat baru"
+        testID="bottom-nav-fab"
+        onPress={() => router.push('/pengajuan/baru' as never)}
+        style={({ pressed }) => [
+          styles.fabBtn,
+          { backgroundColor: colors.primary, bottom: bottomInset + 10 },
+          pressed && styles.fabPressed,
+        ]}>
+        <Ionicons name="add" size={30} color="#ffffff" />
+      </Pressable>
     </View>
   );
 }
 
 const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
   StyleSheet.create({
-    fabSlot: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'flex-end',
-      height: '100%',
-    },
     fabBtn: {
+      position: 'absolute',
+      left: '50%',
+      marginLeft: -28,
       width: 56,
       height: 56,
       borderRadius: 28,
-      backgroundColor: colors.primary,
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: 10,
       elevation: 8,
       shadowColor: colors.primary,
       shadowOffset: { width: 0, height: 4 },

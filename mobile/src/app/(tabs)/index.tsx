@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -12,16 +12,13 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { listMyDocuments, type DocumentSummary } from '@/api/documents';
 import { useAuth } from '@/auth/AuthContext';
 import { AppBar } from '@/components/AppBar';
 import { JENIS_SURAT_LABELS } from '@/constants/applicationForm';
 import { radius, spacing } from '@/constants/theme';
+import { useMyDocuments } from '@/data/myDocumentsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatDateIndo, relativeTimeIndo, statusMeta } from '@/utils/documentStatus';
-
-const OPEN_H = 8;
-const CLOSE_H = 16;
 
 function greetingFor(hour: number): string {
   if (hour < 11) return 'Selamat pagi';
@@ -37,14 +34,12 @@ export default function BerandaScreen() {
   const insets = useSafeAreaInsets();
   const bottomPad = 100 + insets.bottom;
 
-  const [documents, setDocuments] = useState<DocumentSummary[]>([]);
-  const [refreshing, setRefreshing] = useState(false);
+  const { documents, refreshing, refresh, ensureFresh } = useMyDocuments();
+
   const [currentTime, setCurrentTime] = useState(new Date());
 
   // Modals state
-  const [activeModal, setActiveModal] = useState<'panduan' | 'admin' | 'tnc' | null>(null);
-
-  const mountedRef = useRef(true);
+  const [activeModal, setActiveModal] = useState<'panduan' | 'tnc' | null>(null);
 
   // Live clock
   useEffect(() => {
@@ -52,30 +47,11 @@ export default function BerandaScreen() {
     return () => clearInterval(timer);
   }, []);
 
-  const loadDocuments = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    try {
-      const data = await listMyDocuments();
-      if (mountedRef.current) {
-        setDocuments(data.documents);
-      }
-    } catch {
-      // diam-diam bila gagal di beranda agar tidak mengganggu UI
-    } finally {
-      if (mountedRef.current) {
-        setRefreshing(false);
-      }
-    }
-  }, []);
-
+  // Fokus layar: muat hanya bila data belum ada / lebih tua dari TTL (60 detik).
   useFocusEffect(
     useCallback(() => {
-      mountedRef.current = true;
-      void loadDocuments();
-      return () => {
-        mountedRef.current = false;
-      };
-    }, [loadDocuments])
+      ensureFresh();
+    }, [ensureFresh])
   );
 
   // Statistics
@@ -96,48 +72,15 @@ export default function BerandaScreen() {
     return { all, wait: wait + process, done, reject };
   }, [documents]);
 
-  // Operational hours calculation
-  const { isOpen, workProgressPercent, formattedTime, formattedDate } = useMemo(() => {
-    const now = currentTime;
-    const h = now.getHours();
-    const m = now.getMinutes();
-    const day = now.getDay();
-    const weekday = day >= 1 && day <= 5;
-    const open = weekday && h >= OPEN_H && h < CLOSE_H;
-
-    let progress = 0;
-    if (weekday) {
-      const totalMin = (CLOSE_H - OPEN_H) * 60;
-      const curMin = h * 60 + m;
-      progress = Math.min(100, Math.max(0, ((curMin - OPEN_H * 60) / totalMin) * 100));
-    }
-
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const timeStr = `${pad(h)}:${pad(m)} WIB`;
-    const dateStr = now.toLocaleDateString('id-ID', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'short',
-    });
-
-    return {
-      isOpen: open,
-      workProgressPercent: Math.round(progress),
-      formattedTime: timeStr,
-      formattedDate: dateStr,
-    };
-  }, [currentTime]);
-
-  // Onboarding steps count
-  const onboarding = useMemo(() => {
-    const step1 = true; // profil terdaftar
-    const step2 = true; // email kampus
-    const step3 = documents.length > 0; // permohonan pertama
-    const step4 = documents.some((d) => d.status === 'SELESAI'); // unduh dokumen
-    const doneCount = [step1, step2, step3, step4].filter(Boolean).length;
-    const percent = Math.round((doneCount / 4) * 100);
-    return { step1, step2, step3, step4, doneCount, percent };
-  }, [documents]);
+  const formattedDate = useMemo(
+    () =>
+      currentTime.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+      }),
+    [currentTime],
+  );
 
   const recentDocuments = useMemo(() => documents.slice(0, 2), [documents]);
 
@@ -150,7 +93,7 @@ export default function BerandaScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => loadDocuments(true)}
+            onRefresh={() => void refresh()}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />
@@ -162,29 +105,6 @@ export default function BerandaScreen() {
             <Text style={{ fontWeight: '700' }}>{user?.name || 'Mahasiswa Test'}</Text>
           </Text>
           <View style={styles.greetingSubRow}>
-            <View
-              style={[
-                styles.statusChip,
-                {
-                  backgroundColor: isOpen ? colors.okSoft : colors.surface3,
-                  borderColor: isOpen ? colors.ok : colors.line,
-                },
-              ]}>
-              <View
-                style={[
-                  styles.pulseDot,
-                  { backgroundColor: isOpen ? colors.ok : colors.text.subtle },
-                ]}
-              />
-              <Text
-                style={[
-                  styles.statusChipText,
-                  { color: isOpen ? colors.ok : colors.text.secondary },
-                ]}>
-                {isOpen ? 'Layanan buka' : 'Layanan tutup'}
-              </Text>
-            </View>
-            <Text style={[styles.sepDot, { color: colors.text.subtle }]}>•</Text>
             <Text style={[styles.greetingDate, { color: colors.text.secondary }]}>{formattedDate}</Text>
           </View>
         </View>
@@ -320,6 +240,7 @@ export default function BerandaScreen() {
 
           {/* Pindai QR Verifikasi */}
           <Pressable
+            testID="buka-scan-qr"
             onPress={() => router.push('/scan-qr' as never)}
             style={({ pressed }) => [
               styles.actionItem,
@@ -343,6 +264,7 @@ export default function BerandaScreen() {
         <View style={styles.sectionHeaderRow}>
           <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>Permohonan Terbaru</Text>
           <Pressable
+            testID="lihat-semua-pengajuan"
             hitSlop={8}
             onPress={() => router.push('/pengajuan' as never)}
             style={styles.seeAllBtn}>
@@ -415,144 +337,6 @@ export default function BerandaScreen() {
           </View>
         )}
 
-        {/* ═══ 5. PERSIAPAN AKUN ═══ */}
-        <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          <View style={styles.onboardHead}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.infoCardTitle, { color: colors.text.primary }]}>Persiapan Akun</Text>
-              <Text style={[styles.infoCardSub, { color: colors.text.secondary }]}>
-                {onboarding.doneCount} dari 4 langkah selesai
-              </Text>
-            </View>
-            <View style={[styles.badgeProgress, { backgroundColor: colors.primarySoft }]}>
-              <Text style={[styles.badgeProgressText, { color: colors.primary }]}>{onboarding.percent}%</Text>
-            </View>
-          </View>
-
-          <View style={styles.onboardList}>
-            <View style={styles.onboardItem}>
-              <Ionicons
-                name={onboarding.step1 ? 'checkmark-circle' : 'ellipse-outline'}
-                size={16}
-                color={onboarding.step1 ? colors.ok : colors.text.subtle}
-              />
-              <Text
-                style={[
-                  styles.onboardText,
-                  { color: onboarding.step1 ? colors.text.primary : colors.text.secondary },
-                ]}>
-                Lengkapi data profil
-              </Text>
-            </View>
-
-            <View style={styles.onboardItem}>
-              <Ionicons
-                name={onboarding.step2 ? 'checkmark-circle' : 'ellipse-outline'}
-                size={16}
-                color={onboarding.step2 ? colors.ok : colors.text.subtle}
-              />
-              <Text
-                style={[
-                  styles.onboardText,
-                  { color: onboarding.step2 ? colors.text.primary : colors.text.secondary },
-                ]}>
-                Verifikasi email kampus
-              </Text>
-            </View>
-
-            <View style={styles.onboardItem}>
-              <Ionicons
-                name={onboarding.step3 ? 'checkmark-circle' : 'ellipse-outline'}
-                size={16}
-                color={onboarding.step3 ? colors.ok : colors.text.subtle}
-              />
-              <Text
-                style={[
-                  styles.onboardText,
-                  { color: onboarding.step3 ? colors.text.primary : colors.text.secondary },
-                ]}>
-                Ajukan surat pertama
-              </Text>
-            </View>
-
-            <View style={styles.onboardItem}>
-              <Ionicons
-                name={onboarding.step4 ? 'checkmark-circle' : 'ellipse-outline'}
-                size={16}
-                color={onboarding.step4 ? colors.ok : colors.text.subtle}
-              />
-              <Text
-                style={[
-                  styles.onboardText,
-                  { color: onboarding.step4 ? colors.text.primary : colors.text.secondary },
-                ]}>
-                Unduh dokumen PDF
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* ═══ 6. LAYANAN AKADEMIK ═══ */}
-        <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          <View style={styles.serviceStatusRow}>
-            <View
-              style={[
-                styles.statusChip,
-                {
-                  backgroundColor: isOpen ? colors.okSoft : colors.surface3,
-                  borderColor: isOpen ? colors.ok : colors.line,
-                },
-              ]}>
-              <View
-                style={[
-                  styles.pulseDot,
-                  { backgroundColor: isOpen ? colors.ok : colors.text.subtle },
-                ]}
-              />
-              <Text
-                style={[
-                  styles.statusChipText,
-                  { color: isOpen ? colors.ok : colors.text.secondary },
-                ]}>
-                {isOpen ? 'Layanan buka' : 'Layanan tutup'}
-              </Text>
-            </View>
-            <Text style={[styles.liveClockText, { color: colors.text.primary }]}>{formattedTime}</Text>
-          </View>
-
-          <Text style={[styles.infoCardTitle, { color: colors.text.primary, marginTop: spacing.xs }]}>
-            Layanan Akademik
-          </Text>
-          <Text style={[styles.infoCardSub, { color: colors.text.secondary, marginBottom: spacing.md }]}>
-            Senin–Jumat, 08.00–16.00 WIB
-          </Text>
-
-          <View style={[styles.progressBarTrack, { backgroundColor: colors.surface3 }]}>
-            <View
-              style={[
-                styles.progressBarFill,
-                {
-                  width: `${workProgressPercent}%`,
-                  backgroundColor: isOpen ? colors.primary : colors.text.subtle,
-                },
-              ]}
-            />
-          </View>
-
-          <View style={styles.serviceMetaRow}>
-            <Text style={[styles.serviceMetaLabel, { color: colors.text.subtle }]}>Jam operasional</Text>
-            <Text style={[styles.serviceMetaValue, { color: colors.text.primary }]}>
-              {isOpen ? `${workProgressPercent}% hari kerja` : 'Di luar jam kerja'}
-            </Text>
-          </View>
-
-          <View style={[styles.serviceFootBox, { borderTopColor: colors.line }]}>
-            <Text style={[styles.serviceFootText, { color: colors.text.secondary }]}>
-              Antrian saat ini <Text style={{ fontWeight: '700', color: colors.text.primary }}>{stats.wait} permohonan</Text> · estimasi <Text style={{ fontWeight: '700', color: colors.text.primary }}>1–2 hari kerja</Text>.
-            </Text>
-          </View>
-        </View>
-
         {/* ═══ 7. BUTUH BANTUAN ═══ */}
         <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
           <Text style={[styles.infoCardTitle, { color: colors.text.primary, marginBottom: spacing.sm }]}>
@@ -565,14 +349,6 @@ export default function BerandaScreen() {
               style={({ pressed }) => [styles.helpRow, pressed && styles.pressed]}>
               <Ionicons name="help-circle-outline" size={18} color={colors.primary} />
               <Text style={[styles.helpLabel, { color: colors.text.primary }]}>Panduan pengajuan surat</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.text.subtle} />
-            </Pressable>
-
-            <Pressable
-              onPress={() => setActiveModal('admin')}
-              style={({ pressed }) => [styles.helpRow, pressed && styles.pressed]}>
-              <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.ok} />
-              <Text style={[styles.helpLabel, { color: colors.text.primary }]}>Hubungi admin akademik</Text>
               <Ionicons name="chevron-forward" size={14} color={colors.text.subtle} />
             </Pressable>
 
@@ -596,7 +372,6 @@ export default function BerandaScreen() {
             <View style={styles.modalHeader}>
               <Text style={[styles.modalHeading, { color: colors.text.primary }]}>
                 {activeModal === 'panduan' && 'Panduan Pengajuan'}
-                {activeModal === 'admin' && 'Kontak Admin Akademik'}
                 {activeModal === 'tnc' && 'Syarat & Ketentuan'}
               </Text>
               <Pressable hitSlop={8} onPress={() => setActiveModal(null)} style={styles.modalCloseBtn}>
@@ -626,21 +401,6 @@ export default function BerandaScreen() {
                   <Text style={[styles.modalStepDesc, { color: colors.text.secondary }]}>
                     Dokumen PDF terbit terlindungi Root Hash SHA-256 dan dapat divalidasi keasliannya via pemindaian QR Code.
                   </Text>
-                </View>
-              )}
-
-              {activeModal === 'admin' && (
-                <View style={styles.modalSection}>
-                  <Text style={[styles.modalStepDesc, { color: colors.text.secondary }]}>
-                    Jika mengalami kendala administrasi, silakan hubungi bagian pelayanan BAAK:
-                  </Text>
-                  <View style={[styles.contactCard, { backgroundColor: colors.surface2, borderColor: colors.line }]}>
-                    <Text style={[styles.contactTitle, { color: colors.text.primary }]}>BAAK STMIK IKMI Cirebon</Text>
-                    <Text style={[styles.contactItem, { color: colors.text.secondary }]}>📍 Gedung Rektorat Lt. 1</Text>
-                    <Text style={[styles.contactItem, { color: colors.text.secondary }]}>📞 WhatsApp: 0812-3456-7890</Text>
-                    <Text style={[styles.contactItem, { color: colors.text.secondary }]}>✉️ Email: baak@ikmi.ac.id</Text>
-                    <Text style={[styles.contactItem, { color: colors.text.secondary }]}>⏰ Jam Kerja: 08.00 - 16.00 WIB</Text>
-                  </View>
                 </View>
               )}
 
@@ -698,27 +458,6 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-    },
-    statusChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: 2,
-      paddingHorizontal: 8,
-      borderRadius: 12,
-      borderWidth: 1,
-      gap: 5,
-    },
-    pulseDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-    },
-    statusChipText: {
-      fontSize: 11,
-      fontWeight: '600',
-    },
-    sepDot: {
-      fontSize: 12,
     },
     greetingDate: {
       fontSize: 12,
@@ -912,74 +651,10 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       shadowRadius: 4,
       elevation: 1,
     },
-    onboardHead: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: spacing.md,
-    },
     infoCardTitle: {
       fontSize: 15,
       fontWeight: '700',
     },
-    infoCardSub: {
-      fontSize: 12,
-      marginTop: 2,
-    },
-    badgeProgress: {
-      paddingVertical: 3,
-      paddingHorizontal: 8,
-      borderRadius: 12,
-    },
-    badgeProgressText: {
-      fontSize: 12,
-      fontWeight: '800',
-    },
-    onboardList: {
-      gap: spacing.sm,
-    },
-    onboardItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-    },
-    onboardText: {
-      fontSize: 13,
-      fontWeight: '500',
-    },
-    serviceStatusRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: spacing.xs,
-    },
-    liveClockText: {
-      fontSize: 12,
-      fontFamily: 'monospace',
-      fontWeight: '700',
-    },
-    progressBarTrack: {
-      height: 6,
-      borderRadius: 3,
-      overflow: 'hidden',
-      marginBottom: 6,
-    },
-    progressBarFill: {
-      height: '100%',
-      borderRadius: 3,
-    },
-    serviceMetaRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      marginBottom: spacing.md,
-    },
-    serviceMetaLabel: { fontSize: 11 },
-    serviceMetaValue: { fontSize: 11, fontWeight: '700' },
-    serviceFootBox: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      paddingTop: spacing.md,
-    },
-    serviceFootText: { fontSize: 12, lineHeight: 17 },
     helpList: {
       gap: spacing.sm,
     },
@@ -1033,21 +708,6 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     modalStepDesc: {
       fontSize: 13,
       lineHeight: 18,
-    },
-    contactCard: {
-      padding: spacing.lg,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      gap: 6,
-      marginTop: spacing.sm,
-    },
-    contactTitle: {
-      fontSize: 14,
-      fontWeight: '700',
-      marginBottom: 4,
-    },
-    contactItem: {
-      fontSize: 13,
     },
     modalActionBtn: {
       paddingVertical: 12,

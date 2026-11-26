@@ -25,6 +25,8 @@ type ThemeContextValue = {
   isDark: boolean;
   /** Tombol tema app bar: terang <-> gelap (set eksplisit). */
   toggleLightDark: () => void;
+  /** Pilihan 3 arah (Terang / Gelap / Ikuti sistem); tersimpan via SecureStore. */
+  setThemeMode: (mode: ThemeMode) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -67,6 +69,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       colors,
       isDark,
       toggleLightDark: () => applyMode(isDark ? 'light' : 'dark'),
+      setThemeMode: applyMode,
     }),
     [mode, colors, isDark, applyMode],
   );
@@ -84,6 +87,9 @@ export function useTheme(): ThemeContextValue {
       colors: lightColors,
       isDark: false,
       toggleLightDark: () => {
+        // tanpa provider: tidak ada yang bisa diubah
+      },
+      setThemeMode: () => {
         // tanpa provider: tidak ada yang bisa diubah
       },
     };

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -12,14 +12,14 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { listMyDocuments, type DocumentSummary } from '@/api/documents';
+import { type DocumentSummary } from '@/api/documents';
 import { AppBar } from '@/components/AppBar';
 import { ErrorView } from '@/components/ErrorView';
 import { LoadingView } from '@/components/LoadingView';
 import { JENIS_SURAT_LABELS } from '@/constants/applicationForm';
 import { radius, spacing } from '@/constants/theme';
+import { useMyDocuments } from '@/data/myDocumentsStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import { mapApiError } from '@/utils/apiError';
 import { formatDateIndo, statusMeta } from '@/utils/documentStatus';
 
 type FilterChip = 'wait' | 'process' | 'done' | 'reject';
@@ -32,42 +32,14 @@ export default function CariScreen() {
 
   const [query, setQuery] = useState('');
   const [selectedChip, setSelectedChip] = useState<FilterChip | null>(null);
-  const [documents, setDocuments] = useState<DocumentSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const mountedRef = useRef(true);
+  const { documents, hasLoaded, refreshing, error, refresh, ensureFresh } = useMyDocuments();
 
-  const load = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    try {
-      const data = await listMyDocuments();
-      if (mountedRef.current) {
-        setDocuments(data.documents);
-        setError(null);
-      }
-    } catch (err) {
-      if (mountedRef.current) {
-        setError(mapApiError(err));
-      }
-    } finally {
-      if (mountedRef.current) {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    }
-  }, []);
-
+  // Fokus layar: muat hanya bila data belum ada / lebih tua dari TTL (60 detik).
   useFocusEffect(
     useCallback(() => {
-      mountedRef.current = true;
-      void load();
-      return () => {
-        mountedRef.current = false;
-      };
-    }, [load])
+      ensureFresh();
+    }, [ensureFresh])
   );
 
   const filtered = useMemo(() => {
@@ -241,10 +213,10 @@ export default function CariScreen() {
         </View>
       </View>
 
-      {loading && !refreshing ? (
+      {error ? (
+        <ErrorView message={error} onRetry={() => void refresh()} />
+      ) : !hasLoaded ? (
         <LoadingView />
-      ) : error ? (
-        <ErrorView message={error} onRetry={() => load()} />
       ) : (
         <FlatList
           data={filtered}
@@ -254,7 +226,7 @@ export default function CariScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => load(true)}
+              onRefresh={() => void refresh()}
               tintColor={colors.primary}
               colors={[colors.primary]}
             />

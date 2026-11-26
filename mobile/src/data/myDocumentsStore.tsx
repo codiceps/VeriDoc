@@ -13,21 +13,16 @@
  *  - data lebih tua dari 60 detik saat layar fokus (ensureFresh).
  * BUKAN setiap kali layar fokus.
  *
- * Cache dikosongkan saat sesi berakhir tanpa mengubah src/auth/: provider
- * di-remount lewat `key={status}` auth di src/app/_layout.tsx saat resetToGuest.
+ * 13.5-fix2b: penyimpanan dipindah dari React Context ke PENYIMPAN EKSTERNAL
+ * (modul + `useSyncExternalStore`) agar cache bisa dikosongkan TANPA remount
+ * navigator/gateway. Komponen <AuthCacheReset /> memanggil clear() saat sesi
+ * berakhir atau akun berganti. Hasil muat yang tiba sesudah clear() dibuang
+ * lewat epoch + requestSeq.
  */
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { listMyDocuments, type DocumentSummary } from '@/api/documents';
+import { useAuth } from '@/auth/AuthContext';
 import { subscribePengajuanRefresh } from '@/notifications/pushEvents';
 import { mapApiError } from '@/utils/apiError';
 
@@ -36,7 +31,7 @@ export const FRESH_TTL_MS = 60_000;
 
 type LoadMode = 'initial' | 'refresh' | 'silent';
 
-type MyDocumentsValue = {
+export type MyDocumentsValue = {
   documents: DocumentSummary[];
   hasLoaded: boolean;
   loading: boolean;
@@ -50,109 +45,158 @@ type MyDocumentsValue = {
   invalidate: () => Promise<void>;
 };
 
-const MyDocumentsContext = createContext<MyDocumentsValue | null>(null);
+type StoreState = {
+  documents: DocumentSummary[];
+  hasLoaded: boolean;
+  loading: boolean;
+  refreshing: boolean;
+  error: string | null;
+};
 
-export function MyDocumentsProvider({ children }: { children: ReactNode }) {
-  const [documents, setDocuments] = useState<DocumentSummary[]>([]);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+const EMPTY_STATE: StoreState = {
+  documents: [],
+  hasLoaded: false,
+  loading: false,
+  refreshing: false,
+  error: null,
+};
 
-  const mountedRef = useRef(true);
-  const requestSeqRef = useRef(0);
-  const inFlightRef = useRef(false);
-  const hasLoadedRef = useRef(false);
-  const lastFetchedAtRef = useRef(0);
+// ---- state eksternal (di luar React) ----
+let state: StoreState = EMPTY_STATE;
+const listeners = new Set<() => void>();
+let epoch = 0;
+let requestSeq = 0;
+let inFlight = false;
+let lastFetchedAt = 0;
+let pushSubscribed = false;
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+function emit(): void {
+  for (const listener of listeners) listener();
+}
 
-  const load = useCallback(async (mode: LoadMode) => {
-    // Koalesensi: satu permintaan berjalan pada satu waktu (Beranda + Cari
-    // yang fokus berdekatan tidak mengunduh dua kali).
-    if (inFlightRef.current) return;
+function setState(patch: Partial<StoreState>): void {
+  state = { ...state, ...patch };
+  emit();
+}
 
-    inFlightRef.current = true;
-    const seq = ++requestSeqRef.current;
-    if (mode === 'initial') setLoading(true);
-    if (mode === 'refresh') setRefreshing(true);
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  ensurePushSubscription();
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
-    try {
-      const data = await listMyDocuments();
-      if (!mountedRef.current || seq !== requestSeqRef.current) return;
-      setDocuments(data.documents);
-      setHasLoaded(true);
-      hasLoadedRef.current = true;
-      lastFetchedAtRef.current = Date.now();
-      setError(null);
-    } catch (err) {
-      if (!mountedRef.current || seq !== requestSeqRef.current) return;
-      // Muat ulang latar (silent) tidak menimpa tampilan yang sudah terisi;
-      // hanya kegagalan muat awal / saat belum ada data yang dilaporkan.
-      if (mode !== 'silent' || !hasLoadedRef.current) {
-        setError(mapApiError(err));
-      }
-    } finally {
-      if (mountedRef.current && seq === requestSeqRef.current) {
-        setLoading(false);
-        setRefreshing(false);
-      }
-      inFlightRef.current = false;
+function getSnapshot(): StoreState {
+  return state;
+}
+
+/** Langganan event push sekali saja (modul tetap hidup, tidak per-komponen). */
+function ensurePushSubscription(): void {
+  if (pushSubscribed) return;
+  pushSubscribed = true;
+  subscribePengajuanRefresh(() => {
+    void load('silent');
+  });
+}
+
+async function load(mode: LoadMode): Promise<void> {
+  // Koalesensi: satu permintaan berjalan pada satu waktu (Beranda + Cari
+  // yang fokus berdekatan tidak mengunduh dua kali).
+  if (inFlight) return;
+
+  inFlight = true;
+  const seq = ++requestSeq;
+  const myEpoch = epoch;
+  if (mode === 'initial') setState({ loading: true });
+  if (mode === 'refresh') setState({ refreshing: true });
+
+  try {
+    const data = await listMyDocuments();
+    if (myEpoch !== epoch || seq !== requestSeq) return;
+    lastFetchedAt = Date.now();
+    setState({ documents: data.documents, hasLoaded: true, error: null });
+  } catch (err) {
+    if (myEpoch !== epoch || seq !== requestSeq) return;
+    // Muat ulang latar (silent) tidak menimpa tampilan yang sudah terisi;
+    // hanya kegagalan muat awal / saat belum ada data yang dilaporkan.
+    if (mode !== 'silent' || !state.hasLoaded) {
+      setState({ error: mapApiError(err) });
     }
-  }, []);
-
-  const refresh = useCallback(() => load('refresh'), [load]);
-
-  const invalidate = useCallback(() => load('silent'), [load]);
-
-  const ensureFresh = useCallback(() => {
-    if (!hasLoadedRef.current) {
-      void load('initial');
-      return;
+  } finally {
+    if (myEpoch === epoch && seq === requestSeq) {
+      setState({ loading: false, refreshing: false });
     }
-    if (Date.now() - lastFetchedAtRef.current > FRESH_TTL_MS) {
-      void load('silent');
-    }
-  }, [load]);
+    if (seq === requestSeq) inFlight = false;
+  }
+}
 
-  // Event push foreground → muat ulang daftar penuh.
-  useEffect(() => {
-    const unsub = subscribePengajuanRefresh(() => {
-      void load('silent');
-    });
-    return unsub;
-  }, [load]);
+export function refresh(): Promise<void> {
+  return load('refresh');
+}
 
-  // Sesi berakhir (logout / ditolak server) → provider di-remount lewat
-  // perubahan `key` dari status auth di src/app/_layout.tsx, sehingga cache
-  // ini kosong kembali tanpa setState di efek dan tanpa mengubah src/auth/.
+export function ensureFresh(): void {
+  if (!state.hasLoaded) {
+    void load('initial');
+    return;
+  }
+  if (Date.now() - lastFetchedAt > FRESH_TTL_MS) {
+    void load('silent');
+  }
+}
 
-  const value = useMemo<MyDocumentsValue>(
-    () => ({
-      documents,
-      hasLoaded,
-      loading,
-      refreshing,
-      error,
-      refresh,
-      ensureFresh,
-      invalidate,
-    }),
-    [documents, hasLoaded, loading, refreshing, error, refresh, ensureFresh, invalidate],
-  );
+export function invalidate(): Promise<void> {
+  return load('silent');
+}
 
-  return <MyDocumentsContext.Provider value={value}>{children}</MyDocumentsContext.Provider>;
+/**
+ * Kosongkan cache (logout, sesi berakhir, atau ganti akun). Menaikkan epoch
+ * dan requestSeq sehingga hasil muat yang masih terbang tidak mengisi cache.
+ */
+export function clear(): void {
+  epoch += 1;
+  requestSeq += 1;
+  inFlight = false;
+  lastFetchedAt = 0;
+  state = EMPTY_STATE;
+  emit();
 }
 
 export function useMyDocuments(): MyDocumentsValue {
-  const ctx = useContext(MyDocumentsContext);
-  if (!ctx) {
-    throw new Error('useMyDocuments harus dipakai di dalam MyDocumentsProvider');
-  }
-  return ctx;
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return {
+    documents: snapshot.documents,
+    hasLoaded: snapshot.hasLoaded,
+    loading: snapshot.loading,
+    refreshing: snapshot.refreshing,
+    error: snapshot.error,
+    refresh,
+    ensureFresh,
+    invalidate,
+  };
+}
+
+/**
+ * Komponen tanpa UI di dalam AuthProvider: kosongkan cache saat sesi berakhir
+ * (status menjadi tamu) atau akun berganti (user.id berubah). Tidak memakai
+ * setState di efek — hanya memutasi penyimpan eksternal. Perubahan identitas
+ * tidak me-remount navigator/gateway.
+ */
+export function AuthCacheReset(): null {
+  const { status, user } = useAuth();
+  const userId = user?.id ?? null;
+  const prevRef = useRef<{ status: string; userId: string | null } | null>(null);
+
+  useEffect(() => {
+    const prev = prevRef.current;
+    prevRef.current = { status, userId };
+    if (!prev) return; // render pertama: belum ada transisi untuk dibersihkan
+
+    const becameGuest = status === 'unauthenticated' && prev.status !== 'unauthenticated';
+    const accountChanged =
+      prev.userId !== null && userId !== null && prev.userId !== userId;
+    if (becameGuest || accountChanged) clear();
+  }, [status, userId]);
+
+  return null;
 }

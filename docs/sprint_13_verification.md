@@ -421,3 +421,36 @@ atas/bawah; tab bar + tombol + hilang saat wizard/sukses; footer tidak menabrak
 navigasi & keyboard; tombol Kembali sistem/panah kembali normal (tanpa loop);
 saklar "Tema gelap" mencerminkan sistem lalu menyimpan pilihan; lonceng tanpa
 titik merah.
+
+
+## 13.5-fix4 Hapus klaim karangan di modal profil — BELUM DIUJI DI HP
+
+1. **FAQ Profil ditulis ulang** hanya dari alur yang ada di aplikasi:
+   (a) alur: Mahasiswa mengajukan → BAAK memverifikasi → Kaprodi menandatangani
+   → status Selesai, PDF dapat diunduh/dibagikan; (b) status: Menunggu
+   verifikasi, Menunggu tanda tangan, Selesai, Ditolak (alasan tampil di
+   detail); (c) keaslian: pindai QR pada PDF lewat menu Pindai QR atau masukkan
+   kode manual, hasil per field dari server; (d) notifikasi memberi tahu
+   perubahan status, buka dari ketukan notifikasi. Klaim "Rata-rata proses 1–2
+   hari kerja…" dihapus; tanpa nomor telepon/email/jam/estimasi dan tanpa kata
+   "rata-rata"/"biasanya".
+2. **Modal profil** kini menampilkan field: **Nama Lengkap, Email, Peran Akun,
+   User ID**. Label "Email Kampus" diganti "Email". Tidak menampilkan NIM atau
+   program studi (keputusan lama).
+3. **Grep klaim** di `mobile/src` (kecuali `app/dev.tsx`, `components/LogView.tsx`)
+   untuk hari kerja/jam/WIB/estimasi/rata-rata/hubungi/admin/WhatsApp/telepon/
+   antrian/Layanan. Temuan yang diubah: FAQ profil (di atas) dan teks
+   `pengajuan/sukses.tsx` "masuk ke dalam antrian admin akademik BAAK" →
+   "akan diverifikasi oleh BAAK". Sisa temuan = label/teknis yang benar dan
+   dipertahankan: `No. WhatsApp` (field data pemohon di `baru.tsx`/`[id].tsx`/
+   `constants/applicationForm.ts`), pesan error "Tidak dapat menghubungi server
+   verifikasi." (`api/verifyPublic.ts`), "X jam lalu" (waktu relatif
+   `utils/documentStatus.ts`), dan komentar kode "antrian" di
+   `notifications/notificationGateway.tsx`.
+
+**Bukti agent:** `npx tsc --noEmit` exit 0; `npx expo lint` exit 0 (0 error,
+0 warning); `npx expo export --platform android` exit 0.
+
+**Skenario uji HP (BELUM DIUJI):** buka Pusat bantuan di Profil → 4 pertanyaan
+baru tampil tanpa angka waktu/kontak; modal Profil Lengkap menampilkan Nama
+Lengkap, Email, Peran Akun, User ID.

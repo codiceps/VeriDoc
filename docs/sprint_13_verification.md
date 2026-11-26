@@ -331,3 +331,40 @@ Batasan dijalankan: tanpa paket baru, tanpa modul native baru, tanpa mengubah
 - Logout lalu login lagi: daftar dimuat ulang dari nol (cache kosong), tidak ada
   data sesi lama.
 - Deep link `/fab` tidak membuka layar apa pun (rute tidak ada).
+
+
+## 13.5-fix2b Pembersihan cache tanpa remount navigator/gateway — BELUM DIUJI DI HP
+
+Masalah: `key={status}` pada `MyDocumentsProvider` me-remount seluruh anaknya
+(RootNavigator + NotificationGateway). NotificationGateway menyimpan
+`pendingLink` dan penjaga duplikat `request.identifier` untuk ketukan notifikasi
+cold start, sehingga remount berisiko kehilangan/memproses ulang ketukan.
+
+Perbaikan:
+1. `key={status}` + pembungkus `AuthScopedProviders` DIHAPUS dari
+   `src/app/_layout.tsx`. Tidak ada remount navigator/gateway/ThemeProvider/
+   AuthProvider saat status auth berubah. Pohon akhir:
+   `ThemeProvider > SafeAreaProvider > AuthProvider > (RootWithGateway
+   [RootNavigator+NotificationGateway] , AuthCacheReset)`; fence grep `key=`
+   hanya menyisakan key DAFTAR (list) di layar, bukan pembungkus provider.
+2. `src/data/myDocumentsStore.tsx` kini PENYIMPAN EKSTERNAL: state modul +
+   `useSyncExternalStore`, bukan lagi React Context. API: `useMyDocuments()`
+   (documents/hasLoaded/loading/refreshing/error/refresh/ensureFresh/invalidate)
+   dan `clear()`. Komponen `<AuthCacheReset />` (tanpa UI, di dalam AuthProvider)
+   memantau `status`+`user.id`: memanggil `clear()` saat status menjadi
+   `unauthenticated` (logout/sesi berakhir) atau saat `user.id` berganti akun.
+   Tidak memakai `setState` di efek (`react-hooks/set-state-in-effect` tetap
+   0 warning). Hasil muat yang tiba sesudah `clear()` dibuang lewat `epoch` +
+   `requestSeq` (`clear()` menaikkan keduanya; permintaan terbang tak mengisi
+   cache). Transisi pertama (render awal) tidak mengosongkan cache.
+3. Perilaku 13.5-fix2 dipertahankan: satu unduhan untuk Beranda+Cari; muat ulang
+   hanya tarik-ke-bawah, event push, setelah kirim (`invalidate`), atau >60 detik
+   saat fokus; Riwayat tetap paginasi.
+
+**Bukti agent:** `npx tsc --noEmit` exit 0; `npx expo lint` exit 0 (0 error,
+0 warning); `npx expo export --platform android` exit 0; grep `key=` hanya
+key daftar; grep `MyDocumentsProvider`/`AuthScopedProviders` = NONE.
+
+**Skenario uji HP (BELUM DIUJI):** logout/login tanpa kehilangan ketukan
+notifikasi cold start; akun berbeda tidak menampilkan daftar akun lama; pindah
+Beranda↔Cari tidak mengunduh ulang.

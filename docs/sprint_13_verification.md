@@ -99,6 +99,10 @@ nanti harus diuji ulang.
 2. Beranda masih placeholder ("Konten beranda menyusul").
 3. Unduh PDF tidak punya opsi simpan ke perangkat.
 4. Input UUID manual dinilai repot.
+5. Aturan bisnis SKL: penandatangan SKL seharusnya Wakil Ketua I Bidang
+   Akademik, bukan Kaprodi (klarifikasi pengguna). Saat ini sistem
+   menandatangani semua jenis surat lewat peran Kaprodi. Perubahan DITUNDA;
+   belum dikerjakan dan belum dirancang.
 
 ## 13.0 Poles UI sebelum build final — BELUM DIBUILD / BELUM DIUJI DI HP
 

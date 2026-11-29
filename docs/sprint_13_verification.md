@@ -587,3 +587,46 @@ diperiksa dari bundle APK (bukan oleh agent).
 2. Bantuan notifikasi & FAQ Profil menyebut "pejabat berwenang".
 3. Simpan alamat manual, tutup app, buka lagi (masih login) → request refresh
    pertama memakai alamat manual (bukan alamat build) dan sesi tetap jalan.
+
+## 13.10 Poles UI dari bukti E2E (memuat/kosong, safe area, gerbang font) — BELUM DIUJI DI HP, belum ada build
+
+Tanpa build APK dan tanpa uji perangkat. Semua bukti di bawah hanya dari
+kompilasi/ekspor dan harness murni.
+
+- **Beranda memuat vs kosong vs gagal:** fungsi murni baru
+  `src/utils/homeListState.ts` (`deriveHomeListState` → `loading | error |
+  empty | list`). `app/(tabs)/index.tsx` kini: placeholder kartu abu-abu statis
+  (tanpa animasi) saat `loading`; banner "Gagal memuat" + tombol "Coba lagi"
+  (`refresh`) saat `error`; empty card hanya saat `empty`; angka statistik
+  "–" selama `!hasLoaded`. Kegagalan muat **ulang** setelah pernah berhasil
+  tetap menampilkan list (bukan error). Aturan cache (tarik-ke-bawah, push,
+  setelah kirim, >60 detik) TIDAK berubah.
+- **Muat ulang setelah `clear()`:** saat Beranda fokus dan keadaan belum
+  `hasLoaded`, tidak memuat, dan tidak ada error → `ensureFresh()` dipanggil;
+  dibatasi maks 2 percobaan per siklus dan **tidak** mencoba ulang saat error
+  (anti-loop). `myDocumentsStore` tidak diubah.
+- **Safe area:** `app/_layout.tsx` memakai
+  `<SafeAreaProvider initialMetrics={initialWindowMetrics}>`.
+- **Gerbang font:** `app/_layout.tsx` memakai `useFonts({ ...Ionicons.font })`
+  + `SplashScreen.preventAutoHideAsync()/hideAsync()`. Bila `useFonts`
+  mengembalikan error → tetap render; batas tunggu 3 detik → tetap render.
+  Urutan provider, bootstrap sesi, dan pendaftaran notifikasi tidak diubah.
+- **Tepi bawah:** `components/SessionStateViews.tsx` memberi
+  `paddingBottom: Math.max(insets.bottom, spacing.lg)`; `app/(auth)/login.tsx`
+  padding bawah `48 + insets.bottom`; `components/AppBar.tsx` `height:56` →
+  `minHeight:56`. `ServerSettingsSheet` tidak disentuh.
+
+### Bukti (mentah, dijalankan dari `mobile/`)
+
+- `npx tsc --noEmit` → exit 0 (`TypeScript: No errors found`).
+- `npx expo lint` → exit 0 (0 error, 0 warning).
+- `npx expo export --platform android` → exit 0 (`Exported: dist`).
+- Harness murni `.expo/headless2/test_home_state.ts` (gitignored, tidak
+  di-commit) → `HASIL 13.10: 8 lulus, 0 gagal` untuk kasus: awal tanpa muat,
+  sedang memuat, error awal, error setelah `hasLoaded` (0 dan >0 dokumen),
+  kosong, ada data, ada data saat refresh.
+
+### Isu terbuka
+
+- **Belum diuji di perangkat.** Tidak ada bukti visual/fungsional dari HP atau
+  emulator untuk 13.10; semua status tetap "BELUM DIUJI DI HP, belum ada build".

@@ -21,7 +21,12 @@ import { ErrorView } from '@/components/ErrorView';
 import { LoadingView } from '@/components/LoadingView';
 import { LogView, type LogEntry } from '@/components/LogView';
 import { OfflineBanner } from '@/components/OfflineBanner';
-import { API_BASE_URL, API_URL_MISSING_MESSAGE, isApiUrlConfigured } from '@/constants/config';
+import {
+  API_URL_MISSING_MESSAGE,
+  getApiBaseUrl,
+  isApiUrlConfigured,
+  loadApiUrl,
+} from '@/api/config';
 import { redactToken } from '@/utils/redact';
 
 declare const __DEV__: boolean;
@@ -151,6 +156,7 @@ export default function DevScreen() {
 
   useEffect(() => {
     setDebugLogger(addLog);
+    void loadApiUrl();
     return () => {
       setDebugLogger(null);
     };
@@ -229,7 +235,7 @@ export default function DevScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>Uji API VeriDoc</Text>
-        <Text style={styles.sub}>Base URL: {isApiUrlConfigured() ? API_BASE_URL : '(belum diisi)'}</Text>
+        <Text style={styles.sub}>Base URL: {isApiUrlConfigured() ? getApiBaseUrl() : '(belum diisi)'}</Text>
         {!isApiUrlConfigured() ? <Text style={styles.warning}>{API_URL_MISSING_MESSAGE}</Text> : null}
         <Text style={styles.meta}>Panggilan refresh sejak reset: {refreshCount}</Text>
 

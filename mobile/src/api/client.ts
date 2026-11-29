@@ -1,6 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig, create as createAxiosInstance } from 'axios';
 
-import { API_BASE_URL } from '@/constants/config';
+import { getApiBaseUrl, loadApiUrl } from '@/api/config';
 import {
   clearTokens,
   getAccessToken,
@@ -55,7 +55,7 @@ function isNoRefreshPath(url?: string): boolean {
 }
 
 export const client = createAxiosInstance({
-  baseURL: API_BASE_URL,
+  baseURL: getApiBaseUrl(),
   timeout: 20000,
   headers: {
     'Content-Type': 'application/json',
@@ -63,7 +63,10 @@ export const client = createAxiosInstance({
   },
 });
 
-client.interceptors.request.use((config) => {
+client.interceptors.request.use(async (config) => {
+  // Muat alamat tersimpan SEKALI sebelum request pertama, lalu pakai alamat aktif.
+  await loadApiUrl();
+  config.baseURL = getApiBaseUrl();
   log(`→ ${(config.method || 'get').toUpperCase()} ${config.url}`);
   const token = getAccessToken();
   if (token) {
@@ -96,8 +99,9 @@ export async function refreshAccessToken(): Promise<string> {
     }
 
     try {
+      await loadApiUrl();
       const response = await axios.post(
-        `${API_BASE_URL}/auth/refresh`,
+        `${getApiBaseUrl()}/auth/refresh`,
         { refreshToken },
         {
           timeout: 20000,

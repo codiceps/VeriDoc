@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -14,7 +14,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthContext';
 import { useTheme } from '@/theme/ThemeProvider';
-import { API_URL_MISSING_MESSAGE, isApiUrlConfigured } from '@/constants/config';
+import {
+  API_URL_MISSING_MESSAGE,
+  isApiUrlConfigured,
+  loadApiUrl,
+} from '@/api/config';
+import { ServerSettingsLink } from '@/components/ServerSettingsLink';
 import { MOBILE_ROLE_ERROR_MESSAGE, mapLoginError } from '@/utils/apiError';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -31,7 +36,12 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const apiConfigured = isApiUrlConfigured();
+  const [apiConfigured, setApiConfigured] = useState(isApiUrlConfigured());
+
+  // Muat alamat tersimpan sekali supaya status konfigurasi akurat.
+  useEffect(() => {
+    void loadApiUrl().then(() => setApiConfigured(isApiUrlConfigured()));
+  }, []);
 
   const validate = useCallback((): string | null => {
     if (!email.trim()) return 'Email wajib diisi';
@@ -128,6 +138,8 @@ export default function LoginScreen() {
         </Pressable>
 
         <Text style={styles.hint}>Layar uji API (dev): buka rute /dev lewat URL aplikasi.</Text>
+
+        <ServerSettingsLink onChanged={() => setApiConfigured(isApiUrlConfigured())} />
       </ScrollView>
     </KeyboardAvoidingView>
     </SafeAreaView>

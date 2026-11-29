@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ErrorView } from '@/components/ErrorView';
 import { LoadingView } from '@/components/LoadingView';
+import { ServerSettingsLink } from '@/components/ServerSettingsLink';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** Pembungkus tipis LoadingView untuk fase bootstrap sesi. */
@@ -21,6 +22,7 @@ export function SessionErrorView({ message, onRetry }: ErrorProps) {
   return (
     <View style={styles.centered}>
       <ErrorView message={message} onRetry={onRetry} title="Sesi tidak dapat dimuat" />
+      <ServerSettingsLink />
     </View>
   );
 }

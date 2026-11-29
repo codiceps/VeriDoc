@@ -7,7 +7,7 @@
  */
 import { create, type AxiosError } from 'axios';
 
-import { API_BASE_URL } from '@/constants/config';
+import { getApiBaseUrl, loadApiUrl } from '@/api/config';
 
 /** Hasil khusus agar UI bisa membedakan 404/429/invalid/network (bukan semua "tidak valid"). */
 export type VerifyOutcome =
@@ -43,11 +43,18 @@ export type VerifyResponse = {
   };
 };
 
-/** Instance publik: tanpa Authorization, tanpa interceptor, timeout 20 dtk. */
+/** Instance publik: tanpa Authorization, tanpa interceptor refresh, timeout 20 dtk. */
 const publicClient = create({
-  baseURL: API_BASE_URL,
+  baseURL: getApiBaseUrl(),
   timeout: 20000,
   headers: { 'X-Client-Type': 'mobile' },
+});
+
+// Alamat server dinamis (Task 13.7): muat sekali lalu isi baseURL tiap request.
+publicClient.interceptors.request.use(async (config) => {
+  await loadApiUrl();
+  config.baseURL = getApiBaseUrl();
+  return config;
 });
 
 /**

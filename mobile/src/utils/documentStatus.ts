@@ -28,45 +28,45 @@ export const DOCUMENT_STATUS_META: Record<string, StatusMeta> = {
   PENDING_VERIFIKASI: {
     label: 'Menunggu verifikasi',
     tone: 'wait',
-    bg: '#fffbeb',
-    color: '#d97706',
-    border: '#fde68a',
+    bg: '#fdf3e2',
+    color: '#b8780a',
+    border: '#eed7ae',
   },
   PENDING_TTD: {
     label: 'Menunggu tanda tangan',
     tone: 'process',
-    bg: '#eff6ff',
-    color: '#2563eb',
-    border: '#bfdbfe',
+    bg: '#e9eff6',
+    color: '#4878a8',
+    border: '#c7d9ec',
   },
   SELESAI: {
     label: 'Selesai',
     tone: 'done',
-    bg: '#ecfdf5',
-    color: '#059669',
-    border: '#a7f3d0',
+    bg: '#e7f2ec',
+    color: '#3a7d52',
+    border: '#bfdccc',
   },
   DITOLAK: {
     label: 'Ditolak',
     tone: 'error',
-    bg: '#fef2f2',
-    color: '#dc2626',
-    border: '#fecaca',
+    bg: '#fbe9e5',
+    color: '#c94e3b',
+    border: '#efc4bc',
   },
 };
 
 /** Status tidak dikenal ditampilkan apa adanya (tone abu-abu). */
 export function statusMeta(status: string | null | undefined): StatusMeta {
   if (!status) {
-    return { label: '-', tone: 'unknown', bg: '#f4f4f5', color: '#71717a', border: '#e4e4e7' };
+    return { label: '-', tone: 'unknown', bg: '#f1ecdf', color: '#72745f', border: '#e7e7d7' };
   }
   return (
     DOCUMENT_STATUS_META[status] ?? {
       label: status,
       tone: 'unknown',
-      bg: '#f4f4f5',
-      color: '#71717a',
-      border: '#e4e4e7',
+      bg: '#f1ecdf',
+      color: '#72745f',
+      border: '#e7e7d7',
     }
   );
 }

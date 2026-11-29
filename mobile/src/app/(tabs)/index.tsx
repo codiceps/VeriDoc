@@ -125,141 +125,152 @@ export default function BerandaScreen() {
         <View style={styles.greetingSection}>
           <Text style={[styles.greetingTitle, { color: colors.text.primary }]}>
             {greetingFor(currentTime.getHours())},{' '}
-            <Text style={{ fontWeight: '700' }}>{user?.name || 'Mahasiswa Test'}</Text>
+            <Text style={{ fontWeight: '700', color: colors.primary }}>{user?.name || 'Mahasiswa Test'}</Text>
           </Text>
           <View style={styles.greetingSubRow}>
             <Text style={[styles.greetingDate, { color: colors.text.secondary }]}>{formattedDate}</Text>
           </View>
         </View>
 
-        {/* ═══ 2. STATS GRID ═══ */}
+        {/* ═══ 2. STATS GRID (2x2 Matcha, ikon satu warna netral) ═══ */}
         <View style={styles.statsGrid}>
-          {/* Total */}
-          <Pressable
-            onPress={() => router.push('/pengajuan' as never)}
-            style={({ pressed }) => [
-              styles.statCard,
-              { backgroundColor: colors.infoSoft, borderColor: colors.info },
-              pressed && styles.pressed,
-            ]}>
-            <View style={[styles.statIconCircle, { backgroundColor: colors.surface }]}>
-              <Ionicons name="document-text-outline" size={18} color={colors.info} />
-            </View>
-            <Text style={[styles.statNumber, { color: colors.text.primary }]}>{showStatValues ? stats.all : '–'}</Text>
-            <Text style={[styles.statLabel, { color: colors.text.secondary }]}>Total</Text>
-          </Pressable>
+          <View style={styles.statsRow}>
+            {/* Total */}
+            <Pressable
+              onPress={() => router.push('/pengajuan' as never)}
+              style={({ pressed }) => [
+                styles.statCard,
+                { backgroundColor: colors.surface, borderColor: colors.line },
+                pressed && styles.pressed,
+              ]}>
+              <View style={[styles.statIconBox, { backgroundColor: colors.surface3 }]}>
+                <Ionicons name="document-text-outline" size={18} color={colors.text.secondary} />
+              </View>
+              <Text style={[styles.statNumber, { color: colors.text.primary }]}>{showStatValues ? stats.all : '–'}</Text>
+              <Text style={[styles.statLabel, { color: colors.text.subtle }]}>Total</Text>
+            </Pressable>
 
-          {/* Menunggu */}
-          <Pressable
-            onPress={() => router.push('/pengajuan' as never)}
-            style={({ pressed }) => [
-              styles.statCard,
-              { backgroundColor: colors.warnSoft, borderColor: colors.warn },
-              pressed && styles.pressed,
-            ]}>
-            <View style={[styles.statIconCircle, { backgroundColor: colors.surface }]}>
-              <Ionicons name="time-outline" size={18} color={colors.warn} />
-            </View>
-            <Text style={[styles.statNumber, { color: colors.text.primary }]}>{showStatValues ? stats.wait : '–'}</Text>
-            <Text style={[styles.statLabel, { color: colors.text.secondary }]}>Menunggu</Text>
-          </Pressable>
+            {/* Menunggu */}
+            <Pressable
+              onPress={() => router.push('/pengajuan' as never)}
+              style={({ pressed }) => [
+                styles.statCard,
+                { backgroundColor: colors.surface, borderColor: colors.line },
+                pressed && styles.pressed,
+              ]}>
+              <View style={[styles.statIconBox, { backgroundColor: colors.surface3 }]}>
+                <Ionicons name="time-outline" size={18} color={colors.text.secondary} />
+              </View>
+              <Text style={[styles.statNumber, { color: colors.text.primary }]}>{showStatValues ? stats.wait : '–'}</Text>
+              <Text style={[styles.statLabel, { color: colors.text.subtle }]}>Menunggu</Text>
+            </Pressable>
+          </View>
 
-          {/* Selesai */}
-          <Pressable
-            onPress={() => router.push('/pengajuan' as never)}
-            style={({ pressed }) => [
-              styles.statCard,
-              { backgroundColor: colors.okSoft, borderColor: colors.ok },
-              pressed && styles.pressed,
-            ]}>
-            <View style={[styles.statIconCircle, { backgroundColor: colors.surface }]}>
-              <Ionicons name="checkmark-circle-outline" size={18} color={colors.ok} />
-            </View>
-            <Text style={[styles.statNumber, { color: colors.text.primary }]}>{showStatValues ? stats.done : '–'}</Text>
-            <Text style={[styles.statLabel, { color: colors.text.secondary }]}>Selesai</Text>
-          </Pressable>
+          <View style={styles.statsRow}>
+            {/* Selesai */}
+            <Pressable
+              onPress={() => router.push('/pengajuan' as never)}
+              style={({ pressed }) => [
+                styles.statCard,
+                { backgroundColor: colors.surface, borderColor: colors.line },
+                pressed && styles.pressed,
+              ]}>
+              <View style={[styles.statIconBox, { backgroundColor: colors.surface3 }]}>
+                <Ionicons name="checkmark-circle-outline" size={18} color={colors.text.secondary} />
+              </View>
+              <Text style={[styles.statNumber, { color: colors.text.primary }]}>{showStatValues ? stats.done : '–'}</Text>
+              <Text style={[styles.statLabel, { color: colors.text.subtle }]}>Selesai</Text>
+            </Pressable>
 
-          {/* Ditolak */}
-          <Pressable
-            onPress={() => router.push('/pengajuan' as never)}
-            style={({ pressed }) => [
-              styles.statCard,
-              { backgroundColor: colors.errSoft, borderColor: colors.err },
-              pressed && styles.pressed,
-            ]}>
-            <View style={[styles.statIconCircle, { backgroundColor: colors.surface }]}>
-              <Ionicons name="close-circle-outline" size={18} color={colors.err} />
-            </View>
-            <Text style={[styles.statNumber, { color: colors.text.primary }]}>{showStatValues ? stats.reject : '–'}</Text>
-            <Text style={[styles.statLabel, { color: colors.text.secondary }]}>Ditolak</Text>
-          </Pressable>
+            {/* Ditolak */}
+            <Pressable
+              onPress={() => router.push('/pengajuan' as never)}
+              style={({ pressed }) => [
+                styles.statCard,
+                { backgroundColor: colors.surface, borderColor: colors.line },
+                pressed && styles.pressed,
+              ]}>
+              <View style={[styles.statIconBox, { backgroundColor: colors.surface3 }]}>
+                <Ionicons name="close-circle-outline" size={18} color={colors.text.secondary} />
+              </View>
+              <Text style={[styles.statNumber, { color: colors.text.primary }]}>{showStatValues ? stats.reject : '–'}</Text>
+              <Text style={[styles.statLabel, { color: colors.text.subtle }]}>Ditolak</Text>
+            </Pressable>
+          </View>
         </View>
 
-        {/* ═══ 3. TINDAKAN CEPAT ═══ */}
+        {/* ═══ 3. TINDAKAN CEPAT (ikon satu warna netral) ═══ */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>Tindakan Cepat</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text.subtle }]}>TINDAKAN CEPAT</Text>
         </View>
 
-        <View style={styles.actionsList}>
+        <View style={[styles.actionsCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
           {/* Surat Aktif Kuliah */}
           <Pressable
-            onPress={() => router.push('/pengajuan/baru' as never)}
+            onPress={() =>
+              router.push({ pathname: '/pengajuan/baru', params: { type: 'surat_aktif_kuliah' } } as never)
+            }
             style={({ pressed }) => [
               styles.actionItem,
-              { backgroundColor: colors.surface, borderColor: colors.line },
-              pressed && styles.pressed,
+              pressed && { backgroundColor: colors.surface2 },
             ]}>
-            <View style={[styles.actionIconBox, { backgroundColor: colors.primarySoft }]}>
-              <Ionicons name="document-outline" size={20} color={colors.primary} />
+            <View style={[styles.actionIconBox, { backgroundColor: colors.surface3 }]}>
+              <Ionicons name="document-text-outline" size={20} color={colors.text.secondary} />
             </View>
             <View style={styles.actionBody}>
               <Text style={[styles.actionTitle, { color: colors.text.primary }]}>Surat Aktif Kuliah</Text>
-              <Text style={[styles.actionDesc, { color: colors.text.secondary }]}>
+              <Text style={[styles.actionDesc, { color: colors.text.subtle }]}>
                 Untuk beasiswa, bank, atau instansi
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.text.subtle} />
           </Pressable>
 
+          <View style={[styles.actionDivider, { backgroundColor: colors.line }]} />
+
           {/* Surat Keterangan Lulus */}
           <Pressable
-            onPress={() => router.push('/pengajuan/baru' as never)}
+            onPress={() =>
+              router.push({ pathname: '/pengajuan/baru', params: { type: 'skl' } } as never)
+            }
             style={({ pressed }) => [
               styles.actionItem,
-              { backgroundColor: colors.surface, borderColor: colors.line },
-              pressed && styles.pressed,
+              pressed && { backgroundColor: colors.surface2 },
             ]}>
-            <View style={[styles.actionIconBox, { backgroundColor: colors.okSoft }]}>
-              <Ionicons name="school-outline" size={20} color={colors.ok} />
+            <View style={[styles.actionIconBox, { backgroundColor: colors.surface3 }]}>
+              <Ionicons name="school-outline" size={20} color={colors.text.secondary} />
             </View>
             <View style={styles.actionBody}>
               <Text style={[styles.actionTitle, { color: colors.text.primary }]}>Surat Keterangan Lulus</Text>
-              <Text style={[styles.actionDesc, { color: colors.text.secondary }]}>
+              <Text style={[styles.actionDesc, { color: colors.text.subtle }]}>
                 SKL sementara untuk melamar kerja
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.text.subtle} />
           </Pressable>
 
+          <View style={[styles.actionDivider, { backgroundColor: colors.line }]} />
+
           {/* Lacak & Unduh Dokumen */}
           <Pressable
             onPress={() => router.push('/pengajuan' as never)}
             style={({ pressed }) => [
               styles.actionItem,
-              { backgroundColor: colors.surface, borderColor: colors.line },
-              pressed && styles.pressed,
+              pressed && { backgroundColor: colors.surface2 },
             ]}>
-            <View style={[styles.actionIconBox, { backgroundColor: colors.infoSoft }]}>
-              <Ionicons name="download-outline" size={20} color={colors.info} />
+            <View style={[styles.actionIconBox, { backgroundColor: colors.surface3 }]}>
+              <Ionicons name="download-outline" size={20} color={colors.text.secondary} />
             </View>
             <View style={styles.actionBody}>
               <Text style={[styles.actionTitle, { color: colors.text.primary }]}>Lacak & Unduh Dokumen</Text>
-              <Text style={[styles.actionDesc, { color: colors.text.secondary }]}>
+              <Text style={[styles.actionDesc, { color: colors.text.subtle }]}>
                 Cek status dan unduh PDF terbit
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.text.subtle} />
           </Pressable>
+
+          <View style={[styles.actionDivider, { backgroundColor: colors.line }]} />
 
           {/* Pindai QR Verifikasi */}
           <Pressable
@@ -267,15 +278,14 @@ export default function BerandaScreen() {
             onPress={() => router.push('/scan-qr' as never)}
             style={({ pressed }) => [
               styles.actionItem,
-              { backgroundColor: colors.surface, borderColor: colors.line },
-              pressed && styles.pressed,
+              pressed && { backgroundColor: colors.surface2 },
             ]}>
-            <View style={[styles.actionIconBox, { backgroundColor: colors.warnSoft }]}>
-              <Ionicons name="qr-code-outline" size={20} color={colors.warn} />
+            <View style={[styles.actionIconBox, { backgroundColor: colors.surface3 }]}>
+              <Ionicons name="qr-code-outline" size={20} color={colors.text.secondary} />
             </View>
             <View style={styles.actionBody}>
               <Text style={[styles.actionTitle, { color: colors.text.primary }]}>Pindai QR Verifikasi</Text>
-              <Text style={[styles.actionDesc, { color: colors.text.secondary }]}>
+              <Text style={[styles.actionDesc, { color: colors.text.subtle }]}>
                 Validasi keaslian dokumen digital resmi
               </Text>
             </View>
@@ -285,7 +295,7 @@ export default function BerandaScreen() {
 
         {/* ═══ 4. PERMOHONAN TERBARU ═══ */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>Permohonan Terbaru</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text.subtle }]}>PERMOHONAN TERBARU</Text>
           <Pressable
             testID="lihat-semua-pengajuan"
             hitSlop={8}
@@ -351,8 +361,8 @@ export default function BerandaScreen() {
                 { backgroundColor: colors.primary },
                 pressed && styles.pressed,
               ]}>
-              <Ionicons name="add" size={16} color="#ffffff" />
-              <Text style={styles.emptyActionLabel}>Ajukan Sekarang</Text>
+              <Ionicons name="add" size={16} color={colors.onBrand} />
+              <Text style={[styles.emptyActionLabel, { color: colors.onBrand }]}>Ajukan Sekarang</Text>
             </Pressable>
           </View>
         ) : (
@@ -409,7 +419,7 @@ export default function BerandaScreen() {
             <Pressable
               onPress={() => setActiveModal('panduan')}
               style={({ pressed }) => [styles.helpRow, pressed && styles.pressed]}>
-              <Ionicons name="help-circle-outline" size={18} color={colors.primary} />
+              <Ionicons name="help-circle-outline" size={18} color={colors.text.secondary} />
               <Text style={[styles.helpLabel, { color: colors.text.primary }]}>Panduan pengajuan surat</Text>
               <Ionicons name="chevron-forward" size={14} color={colors.text.subtle} />
             </Pressable>
@@ -417,7 +427,7 @@ export default function BerandaScreen() {
             <Pressable
               onPress={() => setActiveModal('tnc')}
               style={({ pressed }) => [styles.helpRow, pressed && styles.pressed]}>
-              <Ionicons name="document-text-outline" size={18} color={colors.info} />
+              <Ionicons name="document-text-outline" size={18} color={colors.text.secondary} />
               <Text style={[styles.helpLabel, { color: colors.text.primary }]}>Syarat & ketentuan</Text>
               <Ionicons name="chevron-forward" size={14} color={colors.text.subtle} />
             </Pressable>
@@ -526,40 +536,38 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       fontWeight: '500',
     },
     statsGrid: {
-      flexDirection: 'row',
-      gap: spacing.sm,
+      gap: 10,
       marginBottom: spacing.xxl,
+    },
+    statsRow: {
+      flexDirection: 'row',
+      gap: 10,
     },
     statCard: {
       flex: 1,
-      paddingVertical: 14,
-      paddingHorizontal: 10,
+      padding: 14,
       borderRadius: 16,
       borderWidth: 1,
-      alignItems: 'center',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.07,
-      shadowRadius: 6,
-      elevation: 2,
+      alignItems: 'flex-start',
     },
-    statIconCircle: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+    statIconBox: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: 7,
+      marginBottom: 10,
     },
     statNumber: {
-      fontSize: 20,
-      fontWeight: '800',
-      marginBottom: 2,
-      letterSpacing: -0.5,
+      fontSize: 24,
+      fontWeight: '600',
+      lineHeight: 28,
+      letterSpacing: -0.6,
     },
     statLabel: {
-      fontSize: 10.5,
-      fontWeight: '600',
+      fontSize: 12,
+      fontWeight: '500',
+      marginTop: 4,
     },
     sectionHeaderRow: {
       flexDirection: 'row',
@@ -568,9 +576,9 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       marginBottom: spacing.md,
     },
     sectionTitle: {
-      fontSize: 15,
-      fontWeight: '700',
-      letterSpacing: -0.2,
+      fontSize: 12.5,
+      fontWeight: '600',
+      letterSpacing: 0.5,
     },
     seeAllBtn: {
       flexDirection: 'row',
@@ -578,29 +586,29 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       gap: 2,
     },
     seeAllText: {
-      fontSize: 12,
-      fontWeight: '700',
+      fontSize: 12.5,
+      fontWeight: '600',
     },
-    actionsList: {
-      gap: spacing.sm,
+    actionsCard: {
+      borderRadius: 18,
+      borderWidth: 1,
+      overflow: 'hidden',
       marginBottom: spacing.xxl,
     },
     actionItem: {
       flexDirection: 'row',
       alignItems: 'center',
-      padding: spacing.lg,
-      borderRadius: 16,
-      borderWidth: 1,
-      gap: spacing.md,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.05,
-      shadowRadius: 4,
-      elevation: 1,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      gap: 14,
+      minHeight: 64,
+    },
+    actionDivider: {
+      height: 1,
     },
     actionIconBox: {
-      width: 44,
-      height: 44,
+      width: 40,
+      height: 40,
       borderRadius: 12,
       alignItems: 'center',
       justifyContent: 'center',
@@ -704,7 +712,7 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       borderRadius: radius.sm,
     },
     emptyActionLabel: {
-      color: '#ffffff',
+      color: colors.onBrand,
       fontSize: 13,
       fontWeight: '700',
     },
@@ -784,7 +792,7 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       marginTop: spacing.md,
     },
     modalActionLabel: {
-      color: '#ffffff',
+      color: colors.onBrand,
       fontSize: 14,
       fontWeight: '700',
     },

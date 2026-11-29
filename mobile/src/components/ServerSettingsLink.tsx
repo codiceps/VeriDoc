@@ -10,10 +10,12 @@ type Props = {
   onChanged?: () => void;
   /** Teks tautan (opsional). */
   label?: string;
+  /** Warna teks tautan opsional (mis. di atas latar gelap). */
+  color?: string;
 };
 
 /** Tautan kecil pembuka modal "Pengaturan server" (Task 13.7). */
-export function ServerSettingsLink({ onChanged, label = 'Pengaturan server' }: Props) {
+export function ServerSettingsLink({ onChanged, label = 'Pengaturan server', color }: Props) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
 
@@ -24,7 +26,7 @@ export function ServerSettingsLink({ onChanged, label = 'Pengaturan server' }: P
         style={({ pressed }) => [styles.link, pressed && styles.pressed]}
         accessibilityRole="button"
         testID="buka-pengaturan-server">
-        <Text style={[styles.label, { color: colors.primary }]}>{label}</Text>
+        <Text style={[styles.label, { color: color ?? colors.primary }]}>{label}</Text>
       </Pressable>
       {open ? (
         <ServerSettingsSheet

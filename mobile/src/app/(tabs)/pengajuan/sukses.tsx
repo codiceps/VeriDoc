@@ -53,8 +53,8 @@ export default function PengajuanSuksesScreen() {
               testID="lihat-detail"
               style={({ pressed }) => [styles.btnPrimary, pressed && styles.pressed]}
               onPress={() => router.replace(`/pengajuan/${params.id}` as never)}>
-              <Ionicons name="eye-outline" size={18} color="#ffffff" style={{ marginRight: 8 }} />
-              <Text style={styles.btnPrimaryText}>Lihat Permohonan</Text>
+              <Ionicons name="eye-outline" size={18} color={colors.onBrand} style={{ marginRight: 8 }} />
+              <Text style={[styles.btnPrimaryText, { color: colors.onBrand }]}>Lihat Permohonan</Text>
             </Pressable>
           ) : null}
 

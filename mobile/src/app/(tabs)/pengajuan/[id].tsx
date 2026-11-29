@@ -332,10 +332,10 @@ export default function DocumentDetailScreen() {
                 disabled={savingPdf}
                 style={({ pressed }) => [styles.btnPrimary, pressed && styles.pressed]}>
                 {savingPdf ? (
-                  <ActivityIndicator color="#ffffff" size="small" />
+                  <ActivityIndicator color={colors.onBrand} size="small" />
                 ) : (
                   <>
-                    <Ionicons name="download-outline" size={18} color="#ffffff" style={{ marginRight: 6 }} />
+                    <Ionicons name="download-outline" size={18} color={colors.onBrand} style={{ marginRight: 6 }} />
                     <Text style={styles.btnPrimaryText}>Unduh PDF</Text>
                   </>
                 )}
@@ -364,7 +364,7 @@ export default function DocumentDetailScreen() {
               <Pressable
                 onPress={() => router.replace(`/pengajuan/baru?type=${document.jenis_surat}`)}
                 style={({ pressed }) => [styles.btnPrimary, pressed && styles.pressed]}>
-                <Ionicons name="refresh" size={18} color="#ffffff" style={{ marginRight: 6 }} />
+                <Ionicons name="refresh" size={18} color={colors.onBrand} style={{ marginRight: 6 }} />
                 <Text style={styles.btnPrimaryText}>Ajukan Ulang</Text>
               </Pressable>
             </View>
@@ -621,8 +621,8 @@ export default function DocumentDetailScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalBox}>
             <View style={styles.modalHead}>
-              <View style={styles.modalHeadIcon}>
-                <Ionicons name="qr-code-outline" size={24} color={colors.primary} />
+              <View style={[styles.modalHeadIcon, { backgroundColor: colors.surface3 }]}>
+                <Ionicons name="qr-code-outline" size={24} color={colors.text.secondary} />
               </View>
               <Text style={styles.modalTitle}>Validasi QR Code</Text>
               <Pressable hitSlop={12} onPress={() => setQrModalVisible(false)} style={styles.modalClose}>
@@ -644,8 +644,8 @@ export default function DocumentDetailScreen() {
                 router.push('/scan-qr');
               }}
               style={({ pressed }) => [styles.btnPrimary, pressed && styles.pressed, { marginTop: spacing.lg }]}>
-              <Ionicons name="scan-outline" size={18} color="#ffffff" style={{ marginRight: 6 }} />
-              <Text style={styles.btnPrimaryText}>Buka Pemindai QR</Text>
+              <Ionicons name="scan-outline" size={18} color={colors.onBrand} style={{ marginRight: 6 }} />
+              <Text style={[styles.btnPrimaryText, { color: colors.onBrand }]}>Buka Pemindai QR</Text>
             </Pressable>
           </View>
         </View>
@@ -803,7 +803,7 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     btnPrimaryText: {
       fontSize: 13.5,
       fontWeight: '700',
-      color: '#ffffff',
+      color: colors.onBrand,
     },
     btnOutline: {
       flexDirection: 'row',

@@ -4,7 +4,6 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   RefreshControl,
@@ -18,6 +17,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useAuth } from '@/auth/AuthContext';
 import { AppBar } from '@/components/AppBar';
+import { useDialog } from '@/components/AppDialog';
 import { radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 import { MOBILE_ROLE_ERROR_MESSAGE, isServerRejection, mapApiError } from '@/utils/apiError';
@@ -41,6 +41,7 @@ function initialsOf(name?: string): string {
 
 export default function ProfilScreen() {
   const { colors, isDark, toggleLightDark } = useTheme();
+  const { showDialog } = useDialog();
   const styles = makeStyles(colors);
   const insets = useSafeAreaInsets();
   const bottomPad = 100 + insets.bottom;
@@ -111,11 +112,15 @@ export default function ProfilScreen() {
 
   const confirmLogout = useCallback(() => {
     if (logoutInFlightRef.current) return;
-    Alert.alert('Keluar dari akun?', 'Anda akan keluar dari sesi ini.', [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Keluar', style: 'destructive', onPress: () => void handleLogout() },
-    ]);
-  }, [handleLogout]);
+    showDialog({
+      title: 'Apakah Anda yakin?',
+      message: 'Tindakan ini tidak dapat dibatalkan. Anda akan keluar dari sesi aplikasi ini.',
+      cancelText: 'Batal',
+      confirmText: 'Keluar',
+      tone: 'danger',
+      onConfirm: () => void handleLogout(),
+    });
+  }, [handleLogout, showDialog]);
 
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
@@ -154,7 +159,7 @@ export default function ProfilScreen() {
             <Pressable
               onPress={() => setActiveModal('profile')}
               style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}>
-              <View style={[styles.menuIconBox, { backgroundColor: colors.surface2 }]}>
+              <View style={[styles.menuIconBox, { backgroundColor: colors.surface3 }]}>
                 <Ionicons name="person-outline" size={18} color={colors.text.secondary} />
               </View>
               <View style={styles.menuRowBody}>
@@ -171,7 +176,7 @@ export default function ProfilScreen() {
           <Text style={[styles.sectionTitle, { color: colors.text.subtle }]}>Preferensi</Text>
           <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
             <View style={styles.menuRow}>
-              <View style={[styles.menuIconBox, { backgroundColor: colors.surface2 }]}>
+              <View style={[styles.menuIconBox, { backgroundColor: colors.surface3 }]}>
                 <Ionicons name="moon-outline" size={18} color={colors.text.secondary} />
               </View>
               <View style={styles.menuRowBody}>
@@ -193,7 +198,7 @@ export default function ProfilScreen() {
             <Pressable
               onPress={() => router.push('/notifikasi' as never)}
               style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}>
-              <View style={[styles.menuIconBox, { backgroundColor: colors.surface2 }]}>
+              <View style={[styles.menuIconBox, { backgroundColor: colors.surface3 }]}>
                 <Ionicons name="notifications-outline" size={18} color={colors.text.secondary} />
               </View>
               <View style={styles.menuRowBody}>
@@ -212,7 +217,7 @@ export default function ProfilScreen() {
             <Pressable
               onPress={() => setActiveModal('faq')}
               style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}>
-              <View style={[styles.menuIconBox, { backgroundColor: colors.surface2 }]}>
+              <View style={[styles.menuIconBox, { backgroundColor: colors.surface3 }]}>
                 <Ionicons name="help-circle-outline" size={18} color={colors.text.secondary} />
               </View>
               <View style={styles.menuRowBody}>
@@ -227,7 +232,7 @@ export default function ProfilScreen() {
             <Pressable
               onPress={() => setActiveModal('about')}
               style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}>
-              <View style={[styles.menuIconBox, { backgroundColor: colors.surface2 }]}>
+              <View style={[styles.menuIconBox, { backgroundColor: colors.surface3 }]}>
                 <Ionicons name="information-circle-outline" size={18} color={colors.text.secondary} />
               </View>
               <View style={styles.menuRowBody}>
@@ -404,7 +409,7 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     avatarLgText: {
       fontSize: 18,
       fontWeight: '800',
-      color: '#ffffff',
+      color: colors.onBrand,
     },
     profileName: {
       fontSize: 18,
@@ -546,7 +551,7 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       marginTop: spacing.md,
     },
     modalCloseButtonLabel: {
-      color: '#ffffff',
+      color: colors.onBrand,
       fontSize: 14,
       fontWeight: '700',
     },

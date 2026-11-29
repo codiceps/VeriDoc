@@ -271,8 +271,8 @@ export default function PengajuanListScreen() {
             { backgroundColor: colors.primary },
             pressed && styles.pressed,
           ]}>
-          <Ionicons name="add" size={18} color="#ffffff" />
-          <Text style={styles.newButtonLabel}>Buat</Text>
+          <Ionicons name="add" size={18} color={colors.onBrand} />
+          <Text style={[styles.newButtonLabel, { color: colors.onBrand }]}>Buat</Text>
         </Pressable>
       </View>
 

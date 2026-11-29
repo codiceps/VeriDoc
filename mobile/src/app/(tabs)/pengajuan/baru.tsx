@@ -4,7 +4,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   BackHandler,
   KeyboardAvoidingView,
   Platform,
@@ -20,6 +19,8 @@ import NetInfo, { useNetInfo } from '@react-native-community/netinfo';
 
 import { createApplication } from '@/api/applications';
 import { useAuth } from '@/auth/AuthContext';
+import { useDialog } from '@/components/AppDialog';
+import { DatePickerField, formatIsoToDisplay, SelectField } from '@/components/FormPickers';
 import {
   APPLICATION_TYPES,
   FIELD_LABELS,
@@ -68,6 +69,7 @@ function formatSize(bytes?: number): string {
 
 export default function PengajuanBaruScreen() {
   const { colors } = useTheme();
+  const { showDialog } = useDialog();
   const styles = makeStyles(colors);
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -115,18 +117,18 @@ export default function PengajuanBaruScreen() {
         return;
       }
       if (decision.action === 'confirm_discard') {
-        Alert.alert('Buang isian?', 'Isian yang belum dikirim akan hilang.', [
-          { text: 'Batal', style: 'cancel' },
-          {
-            text: 'Buang',
-            style: 'destructive',
-            onPress: () => {
-              setFiles([]);
-              setFileNotice(null);
-              dispatch({ type: 'DISCARD_ALL' });
-            },
+        showDialog({
+          title: 'Buang isian?',
+          message: 'Isian yang belum dikirim akan hilang.',
+          cancelText: 'Batal',
+          confirmText: 'Buang',
+          tone: 'danger',
+          onConfirm: () => {
+            setFiles([]);
+            setFileNotice(null);
+            dispatch({ type: 'DISCARD_ALL' });
           },
-        ]);
+        });
         return;
       }
       if (decision.action === 'back_to_pick') {
@@ -135,7 +137,7 @@ export default function PengajuanBaruScreen() {
       }
       dispatch({ type: 'BACK_STEP' });
     },
-    [router],
+    [router, showDialog],
   );
 
   const goBack = useCallback(() => {
@@ -263,14 +265,14 @@ export default function PengajuanBaruScreen() {
   };
 
   const confirmSubmit = () => {
-    Alert.alert(
-      'Kirim pengajuan?',
-      `Jenis surat: ${JENIS_SURAT_LABELS[state.jenis as ApplicationType]}.\nPastikan isian dan lampiran sudah benar.`,
-      [
-        { text: 'Batal', style: 'cancel' },
-        { text: 'Kirim', onPress: () => void handleSubmit() },
-      ],
-    );
+    showDialog({
+      title: 'Kirim pengajuan?',
+      message: `Jenis surat: ${JENIS_SURAT_LABELS[state.jenis as ApplicationType]}.\nPastikan isian dan lampiran sudah benar.`,
+      cancelText: 'Batal',
+      confirmText: 'Kirim',
+      tone: 'primary',
+      onConfirm: () => void handleSubmit(),
+    });
   };
 
   // Current wizard step 1..4
@@ -520,13 +522,18 @@ export default function PengajuanBaruScreen() {
                     <Text style={styles.reviewEditLabel}>Ubah</Text>
                   </Pressable>
                 </View>
-                {activeFields.map((field) => (
-                  <ReviewRow
-                    key={field.name}
-                    label={FIELD_LABELS[field.name] ?? field.name}
-                    value={state.values[field.name]}
-                  />
-                ))}
+                {activeFields.map((field) => {
+                  const rawVal = state.values[field.name];
+                  const displayVal =
+                    field.type === 'date' && rawVal ? formatIsoToDisplay(rawVal) : rawVal;
+                  return (
+                    <ReviewRow
+                      key={field.name}
+                      label={FIELD_LABELS[field.name] ?? field.name}
+                      value={displayVal}
+                    />
+                  );
+                })}
                 {state.values.instansi ? (
                   <ReviewRow label="Instansi Penerima" value={state.values.instansi} />
                 ) : null}
@@ -603,7 +610,13 @@ export default function PengajuanBaruScreen() {
               onPress={() => {
                 if (state.phase === PHASE_PICK) {
                   if (!state.jenis) {
-                    Alert.alert('Pilih Jenis Surat', 'Silakan pilih salah satu jenis surat terlebih dahulu.');
+                    showDialog({
+                      title: 'Pilih Jenis Surat',
+                      message: 'Silakan pilih salah satu jenis surat terlebih dahulu.',
+                      confirmText: 'Mengerti',
+                      showCancel: false,
+                      tone: 'primary',
+                    });
                     return;
                   }
                   dispatch({ type: 'SELECT_TYPE', jenis: state.jenis });
@@ -630,9 +643,9 @@ export default function PengajuanBaruScreen() {
                 submitting && styles.disabled,
               ]}>
               {submitting ? (
-                <ActivityIndicator color="#ffffff" size="small" />
+                <ActivityIndicator color={colors.onBrand} size="small" />
               ) : (
-                <Text style={styles.btnPrimaryLabel}>
+                <Text style={[styles.btnPrimaryLabel, { color: colors.onBrand }]}>
                   {state.step === STEP_TINJAU && state.phase !== PHASE_PICK ? 'Kirim Permohonan' : 'Lanjut'}
                 </Text>
               )}
@@ -663,18 +676,39 @@ function FieldInput({
         {field.label}
         {field.required ? <Text style={{ color: colors.danger }}> *</Text> : ''}
       </Text>
-      <TextInput
-        testID={`input-${field.name}`}
-        style={[styles.input, field.multiline && styles.inputMultiline, error ? styles.inputError : null]}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={field.placeholder}
-        placeholderTextColor={colors.text.muted}
-        multiline={field.multiline}
-        numberOfLines={field.multiline ? 3 : 1}
-        keyboardType={field.type === 'numeric' ? 'decimal-pad' : 'default'}
-        autoCapitalize="none"
-      />
+      {field.type === 'select' ? (
+        <SelectField
+          testID={`input-${field.name}`}
+          label={field.label}
+          placeholder={field.placeholder}
+          value={value}
+          options={field.options ?? []}
+          hasError={!!error}
+          onChange={onChangeText}
+        />
+      ) : field.type === 'date' ? (
+        <DatePickerField
+          testID={`input-${field.name}`}
+          label={field.label}
+          placeholder={field.placeholder}
+          value={value}
+          hasError={!!error}
+          onChange={onChangeText}
+        />
+      ) : (
+        <TextInput
+          testID={`input-${field.name}`}
+          style={[styles.input, field.multiline && styles.inputMultiline, error ? styles.inputError : null]}
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={field.placeholder}
+          placeholderTextColor={colors.text.muted}
+          multiline={field.multiline}
+          numberOfLines={field.multiline ? 3 : 1}
+          keyboardType={field.type === 'numeric' ? 'decimal-pad' : 'default'}
+          autoCapitalize="none"
+        />
+      )}
       {field.type === 'numeric' && value.includes(',') ? (
         <Text style={styles.hintText}>Koma akan dikirim sebagai titik: {normalizeIpk(value)}</Text>
       ) : null}

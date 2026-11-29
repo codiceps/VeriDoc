@@ -77,7 +77,7 @@ export default function NotifikasiScreen() {
 
         <View style={styles.card}>
           <View style={styles.row}>
-            <Ionicons name="notifications-outline" size={20} color={colors.primary} />
+            <Ionicons name="notifications-outline" size={20} color={colors.text.secondary} />
             <View style={styles.rowText}>
               <Text style={styles.rowTitle}>Izin notifikasi: {permissionLabel}</Text>
               <Text style={styles.rowDesc}>
@@ -89,7 +89,7 @@ export default function NotifikasiScreen() {
           </View>
 
           <View style={styles.row}>
-            <Ionicons name="phone-portrait-outline" size={20} color={colors.primary} />
+            <Ionicons name="phone-portrait-outline" size={20} color={colors.text.secondary} />
             <View style={styles.rowText}>
               <Text style={styles.rowTitle}>
                 Perangkat: {registered === null ? 'Memeriksa...' : registered ? 'Terdaftar' : 'Belum terdaftar'}
@@ -149,5 +149,5 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     alignItems: 'center',
   },
   pressed: { opacity: 0.85 },
-  buttonLabel: { fontSize: 14, fontWeight: '700', color: colors.surface },
+  buttonLabel: { fontSize: 14, fontWeight: '700', color: colors.onBrand },
   });

@@ -8,7 +8,7 @@
 
 export type ApplicationType = 'surat_aktif_kuliah' | 'skl';
 
-export type FieldType = 'text' | 'date' | 'numeric';
+export type FieldType = 'text' | 'date' | 'numeric' | 'select';
 
 export type FieldDef = {
   name: string;
@@ -16,10 +16,15 @@ export type FieldDef = {
   type: FieldType;
   required: boolean;
   placeholder?: string;
+  /** Pilihan dropdown untuk field bertipe 'select' (paritas web). */
+  options?: readonly string[];
   /** Teks bantuan di bawah kolom (mis. contoh format). */
   hint?: string;
   multiline?: boolean;
 };
+
+export const PROGRAM_STUDI_OPTIONS = ['TI', 'SI', 'RPL', 'MI', 'KA'] as const;
+export const SEMESTER_OPTIONS = ['1', '2', '3', '4', '5', '6', '7', '8'] as const;
 
 export const APPLICATION_TYPES: { value: ApplicationType; label: string; description: string }[] = [
   {
@@ -52,16 +57,18 @@ export const SURAT_AKTIF_FIELDS: FieldDef[] = [
   {
     name: 'program_studi',
     label: 'Program Studi',
-    type: 'text',
+    type: 'select',
     required: true,
-    placeholder: 'Contoh: Informatika',
+    options: PROGRAM_STUDI_OPTIONS,
+    placeholder: 'Pilih program studi',
   },
   {
     name: 'semester',
     label: 'Semester',
-    type: 'text',
+    type: 'select',
     required: true,
-    placeholder: 'Contoh: 6',
+    options: SEMESTER_OPTIONS,
+    placeholder: 'Pilih semester',
   },
   {
     name: 'tahun_akademik',
@@ -99,17 +106,17 @@ export const SKL_FIELDS: FieldDef[] = [
   {
     name: 'program_studi',
     label: 'Program Studi',
-    type: 'text',
+    type: 'select',
     required: true,
-    placeholder: 'Contoh: Informatika',
+    options: PROGRAM_STUDI_OPTIONS,
+    placeholder: 'Pilih program studi',
   },
   {
     name: 'tanggal_lulus',
     label: 'Tanggal Lulus',
     type: 'date',
     required: true,
-    placeholder: 'Contoh: 2025-08-14',
-    hint: 'Format: YYYY-MM-DD (tahun-bulan-tanggal)',
+    placeholder: 'dd/mm/yyyy',
   },
   {
     name: 'ipk',

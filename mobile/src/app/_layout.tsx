@@ -10,6 +10,7 @@ import {
 } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
+import { DialogProvider } from '@/components/AppDialog';
 import { SessionErrorView, SessionLoadingView } from '@/components/SessionStateViews';
 import { AuthCacheReset } from '@/data/myDocumentsStore';
 import { NotificationGateway } from '@/notifications/notificationGateway';
@@ -55,10 +56,12 @@ export default function RootLayout() {
     // luar provider).
     <ThemeProvider>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <AuthProvider>
-          <RootWithGateway />
-          <AuthCacheReset />
-        </AuthProvider>
+        <DialogProvider>
+          <AuthProvider>
+            <RootWithGateway />
+            <AuthCacheReset />
+          </AuthProvider>
+        </DialogProvider>
         <ThemedStatusBar />
       </SafeAreaProvider>
     </ThemeProvider>

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OfflineBanner } from '@/components/OfflineBanner';
+import { fonts } from '@/constants/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type VisibleTabName = 'index' | 'pengajuan' | 'cari' | 'profil';
@@ -170,7 +171,9 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     },
     navLabel: {
       fontSize: 10.5,
-      fontWeight: '600',
+      lineHeight: 14,
+      fontFamily: fonts.semibold,
+      includeFontPadding: false,
     },
     fabSlot: {
       flex: 1,
@@ -201,6 +204,8 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     },
     fabLabel: {
       fontSize: 10.5,
-      fontWeight: '600',
+      lineHeight: 14,
+      fontFamily: fonts.semibold,
+      includeFontPadding: false,
     },
   });

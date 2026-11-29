@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { fonts } from '@/constants/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export type DialogOptions = {
@@ -141,15 +142,18 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     },
     title: {
       fontSize: 18,
-      fontWeight: '700',
+      lineHeight: 25,
+      fontFamily: fonts.bold,
       color: colors.text.primary,
-      letterSpacing: -0.2,
+      includeFontPadding: false,
     },
     desc: {
       marginTop: 8,
       fontSize: 14,
+      fontFamily: fonts.regular,
       lineHeight: 22,
       color: colors.text.secondary,
+      includeFontPadding: false,
     },
     footer: {
       flexDirection: 'row',
@@ -178,7 +182,7 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     },
     btnCancelText: {
       fontSize: 14,
-      fontWeight: '600',
+      fontFamily: fonts.semibold,
       color: colors.text.primary,
     },
     btnConfirm: {
@@ -200,6 +204,6 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     },
     btnConfirmText: {
       fontSize: 14,
-      fontWeight: '600',
+      fontFamily: fonts.semibold,
     },
   });

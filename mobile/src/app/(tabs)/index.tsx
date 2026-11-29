@@ -15,7 +15,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAuth } from '@/auth/AuthContext';
 import { AppBar } from '@/components/AppBar';
 import { JENIS_SURAT_LABELS } from '@/constants/applicationForm';
-import { radius, spacing } from '@/constants/theme';
+import { fonts, radius, spacing } from '@/constants/theme';
 import { useMyDocuments } from '@/data/myDocumentsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatDateIndo, relativeTimeIndo, statusMeta } from '@/utils/documentStatus';
@@ -125,7 +125,7 @@ export default function BerandaScreen() {
         <View style={styles.greetingSection}>
           <Text style={[styles.greetingTitle, { color: colors.text.primary }]}>
             {greetingFor(currentTime.getHours())},{' '}
-            <Text style={{ fontWeight: '700', color: colors.primary }}>{user?.name || 'Mahasiswa Test'}</Text>
+            <Text style={{ fontFamily: fonts.extrabold, color: colors.primary }}>{user?.name || 'Mahasiswa Test'}</Text>
           </Text>
           <View style={styles.greetingSubRow}>
             <Text style={[styles.greetingDate, { color: colors.text.secondary }]}>{formattedDate}</Text>
@@ -522,9 +522,11 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       marginBottom: spacing.xl,
     },
     greetingTitle: {
-      fontSize: 22,
-      letterSpacing: -0.4,
+      fontSize: 21,
+      lineHeight: 29,
+      fontFamily: fonts.semibold,
       marginBottom: 6,
+      includeFontPadding: false,
     },
     greetingSubRow: {
       flexDirection: 'row',
@@ -532,8 +534,10 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       gap: 6,
     },
     greetingDate: {
-      fontSize: 12,
-      fontWeight: '500',
+      fontSize: 12.5,
+      lineHeight: 18,
+      fontFamily: fonts.medium,
+      includeFontPadding: false,
     },
     statsGrid: {
       gap: 10,
@@ -560,14 +564,16 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     },
     statNumber: {
       fontSize: 24,
-      fontWeight: '600',
-      lineHeight: 28,
-      letterSpacing: -0.6,
+      fontFamily: fonts.bold,
+      lineHeight: 30,
+      includeFontPadding: false,
     },
     statLabel: {
       fontSize: 12,
-      fontWeight: '500',
+      lineHeight: 17,
+      fontFamily: fonts.medium,
       marginTop: 4,
+      includeFontPadding: false,
     },
     sectionHeaderRow: {
       flexDirection: 'row',
@@ -576,9 +582,9 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       marginBottom: spacing.md,
     },
     sectionTitle: {
-      fontSize: 12.5,
-      fontWeight: '600',
-      letterSpacing: 0.5,
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      letterSpacing: 0.6,
     },
     seeAllBtn: {
       flexDirection: 'row',
@@ -618,11 +624,12 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
     },
     actionTitle: {
       fontSize: 14,
-      fontWeight: '700',
+      fontFamily: fonts.bold,
       marginBottom: 2,
     },
     actionDesc: {
       fontSize: 12,
+      fontFamily: fonts.regular,
     },
     recentList: {
       gap: spacing.sm,

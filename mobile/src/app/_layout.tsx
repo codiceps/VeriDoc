@@ -1,4 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -14,6 +21,7 @@ import { DialogProvider } from '@/components/AppDialog';
 import { SessionErrorView, SessionLoadingView } from '@/components/SessionStateViews';
 import { AuthCacheReset } from '@/data/myDocumentsStore';
 import { NotificationGateway } from '@/notifications/notificationGateway';
+import { NotificationProvider } from '@/notifications/notificationStore';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 declare const __DEV__: boolean;
@@ -35,7 +43,14 @@ function ThemedStatusBar() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ ...Ionicons.font });
+  const [fontsLoaded, fontError] = useFonts({
+    ...Ionicons.font,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
   const [fontGateTimedOut, setFontGateTimedOut] = useState(false);
 
   useEffect(() => {
@@ -58,8 +73,10 @@ export default function RootLayout() {
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <DialogProvider>
           <AuthProvider>
-            <RootWithGateway />
-            <AuthCacheReset />
+            <NotificationProvider>
+              <RootWithGateway />
+              <AuthCacheReset />
+            </NotificationProvider>
           </AuthProvider>
         </DialogProvider>
         <ThemedStatusBar />

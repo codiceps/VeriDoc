@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -23,6 +24,7 @@ import {
 import { useAuth } from '@/auth/AuthContext';
 import { useDialog } from '@/components/AppDialog';
 import { ServerSettingsLink } from '@/components/ServerSettingsLink';
+import { fonts } from '@/constants/theme';
 import { MOBILE_ROLE_ERROR_MESSAGE, mapLoginError } from '@/utils/apiError';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,12 +44,36 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [apiConfigured, setApiConfigured] = useState(isApiUrlConfigured());
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   // Muat alamat server tersimpan sekali supaya status konfigurasi akurat.
   useEffect(() => {
     void loadApiUrl().then(() => setApiConfigured(isApiUrlConfigured()));
+  }, []);
+
+  // Lacak tinggi keyboard agar kolom password & tombol Masuk tetap terlihat di Android/iOS.
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const scrollToForm = useCallback(() => {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollTo({ y: 120, animated: true });
+    }, 100);
   }, []);
 
   const validate = useCallback((): string | null => {
@@ -93,11 +119,13 @@ export default function LoginScreen() {
     });
   }, [showDialog]);
 
+  const isKeyboardOpen = keyboardHeight > 0;
+
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
 
-      {/* Latar foto perpustakaan + overlay biru gelap (paritas Login.jsx web) */}
+      {/* Latar foto perpustakaan + overlay biru langit gelap */}
       <Image source={LOGIN_BG} style={StyleSheet.absoluteFill} contentFit="cover" />
       <View style={styles.bgOverlayPrimary} />
       <View style={styles.bgOverlayDepth} />
@@ -105,23 +133,24 @@ export default function LoginScreen() {
       <SafeAreaView style={styles.flex} edges={['top']}>
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <ScrollView
+            ref={scrollViewRef}
             contentContainerStyle={[
               styles.scrollContent,
-              { paddingBottom: 32 + insets.bottom },
+              isKeyboardOpen && styles.scrollContentKeyboard,
+              { paddingBottom: (isKeyboardOpen ? 20 : 32) + insets.bottom },
             ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
-            {/* Branding atas (seperti panel kiri web) */}
+            {/* Branding atas — logo transparan di tengah tanpa background putih */}
             <View style={styles.brandSection}>
-              <View style={styles.logoBadge}>
-                <Image
-                  source={VERIDOC_LOGO}
-                  style={styles.logoImg}
-                  contentFit="contain"
-                />
-              </View>
+              <Image
+                source={VERIDOC_LOGO}
+                style={styles.logoImg}
+                contentFit="contain"
+                tintColor="#ffffff"
+              />
               <Text style={styles.welcomeTitle}>Selamat Datang di VeriDoc</Text>
               <Text style={styles.welcomeDesc}>
                 Sistem validasi dokumen akademik dengan tanda tangan digital. Ajukan,
@@ -129,7 +158,7 @@ export default function LoginScreen() {
               </Text>
             </View>
 
-            {/* Kartu Form Glassmorphism (seperti panel kanan web) */}
+            {/* Kartu Form Glassmorphism */}
             <View style={styles.glassCard}>
               <View style={styles.cardHeader}>
                 <Text style={styles.cardTitle}>Masuk ke Akun VeriDoc</Text>
@@ -149,7 +178,7 @@ export default function LoginScreen() {
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>Email</Text>
                 <View style={styles.inputBox}>
-                  <Ionicons name="mail-outline" size={19} color="#4B5563" />
+                  <Ionicons name="mail-outline" size={19} color="#456282" />
                   <TextInput
                     style={styles.input}
                     value={email}
@@ -158,11 +187,12 @@ export default function LoginScreen() {
                       if (error) setError(null);
                     }}
                     placeholder="Masukkan email Anda"
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor="#94A3B8"
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="email-address"
                     returnKeyType="next"
+                    onFocus={scrollToForm}
                     onSubmitEditing={() => passwordInputRef.current?.focus()}
                     editable={!submitting}
                     testID="login-email"
@@ -174,7 +204,7 @@ export default function LoginScreen() {
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>Kata Sandi</Text>
                 <View style={styles.inputBox}>
-                  <Ionicons name="lock-closed-outline" size={19} color="#4B5563" />
+                  <Ionicons name="lock-closed-outline" size={19} color="#456282" />
                   <TextInput
                     ref={passwordInputRef}
                     style={styles.input}
@@ -184,11 +214,12 @@ export default function LoginScreen() {
                       if (error) setError(null);
                     }}
                     placeholder="••••••••"
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor="#94A3B8"
                     secureTextEntry={!showPassword}
                     autoCapitalize="none"
                     autoCorrect={false}
                     returnKeyType="done"
+                    onFocus={scrollToForm}
                     onSubmitEditing={handleLogin}
                     editable={!submitting}
                     testID="login-password"
@@ -204,7 +235,7 @@ export default function LoginScreen() {
                     <Ionicons
                       name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                       size={20}
-                      color="#4B5563"
+                      color="#456282"
                     />
                   </Pressable>
                 </View>
@@ -220,7 +251,7 @@ export default function LoginScreen() {
                 </View>
               ) : null}
 
-              {/* Tombol Masuk */}
+              {/* Tombol Masuk (Sky Blue) */}
               <Pressable
                 onPress={handleLogin}
                 disabled={submitting || !apiConfigured}
@@ -248,7 +279,7 @@ export default function LoginScreen() {
             {/* Pengaturan server & keterangan */}
             <ServerSettingsLink
               onChanged={() => setApiConfigured(isApiUrlConfigured())}
-              color="#BFDBFE"
+              color="#BAE6FD"
             />
             <Text style={styles.copyright}>
               Khusus akun Mahasiswa · © 2026 VeriDoc
@@ -263,7 +294,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#0f244e',
+    backgroundColor: '#0a2540',
   },
   flex: {
     flex: 1,
@@ -274,7 +305,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(18, 48, 118, 0.72)',
+    backgroundColor: 'rgba(11, 78, 155, 0.72)',
   },
   bgOverlayDepth: {
     position: 'absolute',
@@ -282,51 +313,50 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(8, 18, 42, 0.28)',
+    backgroundColor: 'rgba(6, 22, 48, 0.3)',
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: 20,
-    paddingTop: 24,
+    paddingTop: 20,
+  },
+  scrollContentKeyboard: {
+    justifyContent: 'flex-start',
+    paddingTop: 12,
   },
   brandSection: {
+    alignItems: 'center',
     marginBottom: 24,
   },
-  logoBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    marginBottom: 18,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    elevation: 5,
-  },
   logoImg: {
-    width: 118,
-    height: 36,
+    width: 176,
+    height: 54,
+    marginBottom: 14,
   },
   welcomeTitle: {
-    fontSize: 27,
-    fontWeight: '800',
+    fontSize: 24,
+    lineHeight: 32,
+    fontFamily: fonts.extrabold,
     color: '#ffffff',
-    letterSpacing: -0.4,
+    textAlign: 'center',
     marginBottom: 8,
+    includeFontPadding: false,
   },
   welcomeDesc: {
     fontSize: 13.5,
-    lineHeight: 20,
+    fontFamily: fonts.regular,
+    lineHeight: 21,
     color: 'rgba(255, 255, 255, 0.88)',
+    textAlign: 'center',
+    paddingHorizontal: 8,
+    includeFontPadding: false,
   },
   glassCard: {
-    backgroundColor: 'rgba(24, 42, 82, 0.76)',
+    backgroundColor: 'rgba(15, 40, 78, 0.76)',
     borderRadius: 28,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
+    borderColor: 'rgba(186, 230, 253, 0.25)',
     padding: 24,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 14 },
@@ -338,15 +368,19 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   cardTitle: {
-    fontSize: 21,
-    fontWeight: '800',
+    fontSize: 20,
+    lineHeight: 27,
+    fontFamily: fonts.bold,
     color: '#ffffff',
-    letterSpacing: -0.3,
     marginBottom: 4,
+    includeFontPadding: false,
   },
   cardSubtitle: {
     fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.78)',
+    lineHeight: 19,
+    fontFamily: fonts.regular,
+    color: 'rgba(224, 242, 254, 0.82)',
+    includeFontPadding: false,
   },
   warningBox: {
     flexDirection: 'row',
@@ -363,6 +397,7 @@ const styles = StyleSheet.create({
   warningText: {
     flex: 1,
     fontSize: 12,
+    fontFamily: fonts.medium,
     lineHeight: 17,
     color: '#FDE68A',
   },
@@ -371,14 +406,14 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.92)',
+    fontFamily: fonts.semibold,
+    color: 'rgba(240, 249, 255, 0.94)',
     marginBottom: 7,
   },
   inputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    backgroundColor: 'rgba(255, 255, 255, 0.97)',
     borderRadius: 12,
     paddingHorizontal: 13,
     height: 48,
@@ -387,8 +422,11 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 14,
-    color: '#191C1D',
-    height: '100%',
+    fontFamily: fonts.medium,
+    color: '#0c2340',
+    paddingVertical: 0,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   eyeBtn: {
     padding: 4,
@@ -408,17 +446,17 @@ const styles = StyleSheet.create({
   errorText: {
     flex: 1,
     fontSize: 12.5,
+    fontFamily: fonts.medium,
     color: '#FECACA',
-    fontWeight: '500',
   },
   submitBtn: {
     marginTop: 6,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#0b7ef5',
     borderRadius: 12,
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1D4ED8',
+    shadowColor: '#0284c7',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.35,
     shadowRadius: 12,
@@ -434,7 +472,7 @@ const styles = StyleSheet.create({
   submitLabel: {
     color: '#ffffff',
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   cardFooter: {
     flexDirection: 'row',
@@ -445,17 +483,19 @@ const styles = StyleSheet.create({
   },
   footerPrompt: {
     fontSize: 12.5,
-    color: 'rgba(255, 255, 255, 0.8)',
+    fontFamily: fonts.regular,
+    color: 'rgba(224, 242, 254, 0.82)',
   },
   footerLink: {
     fontSize: 12.5,
-    fontWeight: '600',
-    color: '#93C5FD',
+    fontFamily: fonts.semibold,
+    color: '#7DD3FC',
   },
   copyright: {
     textAlign: 'center',
     fontSize: 11.5,
-    color: 'rgba(255, 255, 255, 0.65)',
+    fontFamily: fonts.regular,
+    color: 'rgba(224, 242, 254, 0.68)',
     marginTop: 10,
   },
 });

@@ -194,7 +194,7 @@ function logTime(log: TimelineEntry[], action: string): string | null {
 
 /**
  * Susun 4 tahap timeline dari dokumen + audit log:
- * Diajukan → Diverifikasi BAAK → Ditandatangani Kaprodi → Selesai.
+ * Diajukan → Diverifikasi BAAK → Ditandatangani pejabat berwenang → Selesai.
  * - done: tahap tercapai (note = waktu nyata).
  * - current: tahap yang sedang berjalan (sesuai status dokumen).
  * - pending: belum tercapai (redup).
@@ -232,19 +232,19 @@ export function buildTimeline(doc: DocumentLike, log: TimelineEntry[]): Timeline
 
   let ttd: TimelineStage;
   if (rej.stage === 'ttd') {
-    ttd = { key: 'ttd', title: 'Ditandatangani Kaprodi', note: formatDateTimeIndo(rej.time), state: 'error' };
+    ttd = { key: 'ttd', title: 'Ditandatangani pejabat berwenang', note: formatDateTimeIndo(rej.time), state: 'error' };
   } else if (rej.stage === 'verifikasi') {
-    ttd = { key: 'ttd', title: 'Ditandatangani Kaprodi', note: null, state: 'pending' };
+    ttd = { key: 'ttd', title: 'Ditandatangani pejabat berwenang', note: null, state: 'pending' };
   } else if (signTime) {
-    ttd = { key: 'ttd', title: 'Ditandatangani Kaprodi', note: formatDateTimeIndo(signTime), state: 'done' };
+    ttd = { key: 'ttd', title: 'Ditandatangani pejabat berwenang', note: formatDateTimeIndo(signTime), state: 'done' };
   } else if (doc.status === 'PENDING_TTD') {
-    ttd = { key: 'ttd', title: 'Ditandatangani Kaprodi', note: 'Menunggu tanda tangan digital Kaprodi', state: 'current' };
+    ttd = { key: 'ttd', title: 'Ditandatangani pejabat berwenang', note: 'Menunggu tanda tangan digital pejabat berwenang', state: 'current' };
   } else if (doc.status === 'SELESAI') {
     // Log tidak lengkap tapi dokumen sudah SELESAI: tandai done dengan waktu
     // updated_at (tanpa log tanda tangan yang bisa dipercaya).
-    ttd = { key: 'ttd', title: 'Ditandatangani Kaprodi', note: formatDateTimeIndo(doc.updated_at ?? null), state: 'done' };
+    ttd = { key: 'ttd', title: 'Ditandatangani pejabat berwenang', note: formatDateTimeIndo(doc.updated_at ?? null), state: 'done' };
   } else {
-    ttd = { key: 'ttd', title: 'Ditandatangani Kaprodi', note: null, state: 'pending' };
+    ttd = { key: 'ttd', title: 'Ditandatangani pejabat berwenang', note: null, state: 'pending' };
   }
 
   let selesai: TimelineStage;

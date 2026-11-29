@@ -112,9 +112,9 @@ export default function NotifikasiScreen() {
 
         <View style={styles.card}>
           <Text style={styles.rowTitle}>Kapan notifikasi dikirim</Text>
-          <Text style={styles.bullet}>- Pengajuan diverifikasi BAAK (menunggu tanda tangan Kaprodi)</Text>
-          <Text style={styles.bullet}>- Dokumen selesai ditandatangani Kaprodi</Text>
-          <Text style={styles.bullet}>- Pengajuan ditolak (oleh BAAK atau Kaprodi)</Text>
+          <Text style={styles.bullet}>- Pengajuan diverifikasi BAAK (menunggu tanda tangan pejabat berwenang)</Text>
+          <Text style={styles.bullet}>- Dokumen selesai ditandatangani pejabat berwenang</Text>
+          <Text style={styles.bullet}>- Pengajuan ditolak (oleh BAAK atau pejabat berwenang)</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

@@ -304,8 +304,8 @@ export default function ProfilScreen() {
                     Bagaimana alur pengajuan surat?
                   </Text>
                   <Text style={[styles.faqAnswer, { color: colors.text.secondary }]}>
-                    Mahasiswa mengajukan permohonan, BAAK memverifikasi, lalu Kaprodi
-                    menandatangani. Setelah status Selesai, PDF dapat diunduh dan dibagikan.
+                    Mahasiswa mengajukan permohonan, BAAK memverifikasi, lalu pejabat
+                    berwenang menandatangani. Setelah status Selesai, PDF dapat diunduh dan dibagikan.
                   </Text>
 
                   <Text style={[styles.faqQuestion, { color: colors.text.primary }]}>

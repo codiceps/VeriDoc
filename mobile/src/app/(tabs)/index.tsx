@@ -394,7 +394,7 @@ export default function BerandaScreen() {
 
                   <Text style={[styles.modalStepTitle, { color: colors.text.primary }]}>3. Verifikasi & TTD Digital</Text>
                   <Text style={[styles.modalStepDesc, { color: colors.text.secondary }]}>
-                    BAAK memverifikasi keabsahan data, lalu Kaprodi menandatangani secara digital dengan RSA-2048.
+                    BAAK memverifikasi keabsahan data, lalu pejabat berwenang menandatangani secara digital dengan RSA-2048.
                   </Text>
 
                   <Text style={[styles.modalStepTitle, { color: colors.text.primary }]}>4. Unduh & Validasi QR</Text>

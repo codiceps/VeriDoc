@@ -72,3 +72,68 @@ eas build --profile preview --platform android
   pihak luar dan jangan dipakai di jaringan publik.
 - Profil development (`exp://`/dev client) dan build rilis masa depan tidak
   cleartext — backend publik harus HTTPS.
+
+## Mengganti alamat server tanpa build ulang (Task 13.7)
+
+Alamat backend tidak lagi hanya ter-bake dari `EXPO_PUBLIC_API_URL`. Pengguna
+dapat menggantinya di aplikasi lewat tautan **"Pengaturan server"** di layar
+Login dan di layar error **"Sesi tidak dapat dimuat"**. Nilai bawaan tetap
+berasal dari build; bila belum pernah diubah, sumber tertulis **"Bawaan build"**.
+
+- **Penyimpanan:** SecureStore key `veridoc_api_url`. Nilai ini dibaca sekali
+  sebelum request pertama (resolver dinamis di `mobile/src/api/config.ts`).
+  Karena SecureStore tidak dibersihkan saat APK diperbarui, **pengaturan manual
+  bertahan saat APK diperbarui** (Android mempertahankan data SecureStore selama
+  package/tanda tangan sama).
+- **Normalisasi & validasi:** trim; tambah `http://` bila tanpa skema; hanya
+  http/https; buang slash akhir; tambah `/api` bila path kosong. `https` boleh
+  untuk host mana pun; `http` **hanya** untuk `localhost`/`127.0.0.1`/IP privat
+  (`10.x`, `192.168.x`, `172.16-31.x`) — `http` ke host publik ditolak. Hasil
+  normalisasi ditampilkan sebelum disimpan.
+- **Tes koneksi:** `GET {base}/health`, timeout 8 detik, **tanpa** header
+  `Authorization` dan tanpa mengirim token.
+- **Keamanan sesi:** menekan **Simpan** atau **Kembalikan ke bawaan** akan
+  **menghapus token tersimpan** (refresh token di SecureStore + access token di
+  memori), lalu memuat ulang sesi → pengguna kembali ke layar login. Ini
+  mencegah token dari server lama terkirim ke alamat baru.
+- **Peringatan:** bila alamat bukan jaringan lokal/localhost (mis. `https` ke
+  host publik), aplikasi menampilkan peringatan sebelum disimpan.
+
+Langkah pemakaian di HP:
+
+1. Buka aplikasi → tautan **"Pengaturan server"**.
+2. Masukkan alamat, mis. `http://<IP-laptop>:3001/api` (atau `10.1.2.3:3001`).
+3. Tekan **Tes koneksi** (harap "Terhubung").
+4. **Simpan** → sesi berakhir → login ulang di server baru.
+5. **Kembalikan ke bawaan** untuk kembali ke alamat build.
+
+## Cadangan kabel USB: `adb reverse` (BELUM DIUJI)
+
+Dipakai bila HP dan laptop tidak bisa satu hotspot. Kabel USB + `adb` (platform
+tools Android) membuat HP dapat menjangkau backend laptop lewat `localhost`.
+
+```bash
+adb devices                 # pastikan HP terdeteksi
+adb reverse tcp:3001 tcp:3001   # port 3001 HP -> port 3001 laptop
+```
+
+Lalu di **Pengaturan server** (aplikasi) atur alamat
+`http://localhost:3001/api` → Tes koneksi → Simpan.
+
+- Backend harus tetap jalan di laptop (container `sivaliddoc-backend`, port 3001).
+- `adb reverse` perlu diulang setiap HP tercabut/hidup ulang.
+- Cleartext ke `localhost` bergantung pada `usesCleartextTraffic` di build.
+  Pada **build preview** plugin ini aktif, jadi jalur ini **diduga** berfungsi;
+  pada build non-preview (tanpa cleartext) `http://localhost` **diduga diblokir**.
+  Ini **dugaan dari konfigurasi**, bukan fakta hasil uji — **jalur ini BELUM DIUJI**.
+
+## Catatan BAB V (siap tempel)
+
+> Alamat server backend dapat diatur langsung dari aplikasi tanpa membangun
+> ulang APK, melalui SecureStore (`veridoc_api_url`) dengan nilai bawaan dari
+> build. Normalisasi membatasi `http` hanya untuk localhost/IP privat demi
+> membatasi penyalahgunaan; `https` diizinkan untuk host mana pun. Setiap
+> perubahan alamat menghapus token tersimpan sehingga token dari server lama
+> tidak pernah dikirim ke server baru, dan pengguna harus login ulang. Trafik
+> HTTP cleartext hanya diaktifkan pada profil build `preview` untuk keperluan
+> demo; build rilis tidak cleartext sehingga server publik wajib HTTPS.

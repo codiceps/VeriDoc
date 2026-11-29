@@ -501,3 +501,41 @@ f. UTF-8: `grep -rn "â\|Ã" mobile/src` → KOSONG; `file` melaporkan
 
 **Bukti agent:** `npx tsc --noEmit` exit 0; `npx expo lint` exit 0 (0 error,
 0 warning); `npx expo export --platform android` exit 0.
+
+## 13.7 Alamat server dapat diatur di aplikasi — BELUM DIBUILD / BELUM DIUJI DI HP
+
+- **Tujuan:** alamat backend dapat diganti di aplikasi tanpa build ulang
+  (bawaan tetap dari `EXPO_PUBLIC_API_URL`); mendukung cadangan `adb reverse`.
+- **Baru:** `src/api/config.ts` (resolver dinamis: `BUILD_DEFAULT_API_URL`,
+  `normalizeApiUrl`, `loadApiUrl` single-flight, `saveApiUrl`, `resetApiUrl`,
+  `getApiBaseUrl`, `getApiUrlSource`, `isLocalApiUrl`, `testApiConnection`),
+  `src/components/ServerSettingsSheet.tsx`, `src/components/ServerSettingsLink.tsx`.
+- **Diubah:** `api/client.ts` (request interceptor async `await loadApiUrl()`
+  → `config.baseURL`; refresh pakai `getApiBaseUrl()`), `api/verifyPublic.ts`
+  (request interceptor serupa), `app/(auth)/login.tsx` (tautan + status
+  konfigurasi dinamis), `components/SessionStateViews.tsx` (tautan), `app/dev.tsx`
+  (pakai resolver). `auth/` dan `constants/` TIDAK disentuh.
+- **Perilaku:** Simpan/Reset **menghapus token** (`clearTokens` dari
+  `auth/tokenStorage`, hanya dipanggil) lalu `retryBootstrap()` → kembali ke
+  login. `http` hanya untuk localhost/IP privat; `https` host mana pun. Tes
+  koneksi `GET {base}/health` timeout 8 dtk tanpa Authorization.
+- **Bukti agent:** `npx tsc --noEmit` exit 0; `npx expo lint` exit 0 (0 error,
+  0 warning); `npx expo export --platform android` exit 0. Harness murni
+  `normalizeApiUrl` (di /tmp, tidak di-commit): `10.148.54.198:3001` →
+  `http://10.148.54.198:3001/api`; `http://10.1.2.3:3001/api/` →
+  `http://10.1.2.3:3001/api`; `localhost:3001` → `http://localhost:3001/api`;
+  `abc def` → tolak (karakter tidak valid); `ftp://x` → tolak (hanya http/https);
+  `http://8.8.8.8` → tolak (http non-lokal); `https://example.com` →
+  `https://example.com/api`; `` dan `http://` → tolak.
+
+### Skenario uji HP 13.7 (dilakukan pengguna)
+
+1. Login → tautan "Pengaturan server" ada; alamat bawaan + sumber "Bawaan build".
+2. Masukkan `http://<IP-laptop>:3001/api` → normalisasi tampil → Tes koneksi
+   "Terhubung" → Simpan → kembali ke login (token terhapus) → login sukses.
+3. Masukkan `http://8.8.8.8` → ditolak dengan pesan jelas; `https://example.com`
+   → diterima + peringatan non-lokal.
+4. Kembalikan ke bawaan → kembali ke alamat build.
+5. Layar "Sesi tidak dapat dimuat" (mis. backend mati saat buka app) → tautan
+   "Pengaturan server" muncul.
+6. (BELUM DIUJI) `adb reverse tcp:3001 tcp:3001` + `http://localhost:3001/api`.

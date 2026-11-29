@@ -502,7 +502,7 @@ f. UTF-8: `grep -rn "â\|Ã" mobile/src` → KOSONG; `file` melaporkan
 **Bukti agent:** `npx tsc --noEmit` exit 0; `npx expo lint` exit 0 (0 error,
 0 warning); `npx expo export --platform android` exit 0.
 
-## 13.7 Alamat server dapat diatur di aplikasi — BELUM DIBUILD / BELUM DIUJI DI HP
+## 13.7 Alamat server dapat diatur di aplikasi — Lulus (dilakukan oleh pengguna, APK preview, 29 Nov 2026)
 
 - **Tujuan:** alamat backend dapat diganti di aplikasi tanpa build ulang
   (bawaan tetap dari `EXPO_PUBLIC_API_URL`); mendukung cadangan `adb reverse`.
@@ -528,17 +528,22 @@ f. UTF-8: `grep -rn "â\|Ã" mobile/src` → KOSONG; `file` melaporkan
   `http://8.8.8.8` → tolak (http non-lokal); `https://example.com` →
   `https://example.com/api`; `` dan `http://` → tolak.
 
-### Skenario uji HP 13.7 (dilakukan pengguna)
+### Skenario uji HP 13.7 — Lulus (dilakukan oleh pengguna, APK preview, 29 Nov 2026)
 
-1. Login → tautan "Pengaturan server" ada; alamat bawaan + sumber "Bawaan build".
-2. Masukkan `http://<IP-laptop>:3001/api` → normalisasi tampil → Tes koneksi
-   "Terhubung" → Simpan → kembali ke login (token terhapus) → login sukses.
-3. Masukkan `http://8.8.8.8` → ditolak dengan pesan jelas; `https://example.com`
-   → diterima + peringatan non-lokal.
-4. Kembalikan ke bawaan → kembali ke alamat build.
-5. Layar "Sesi tidak dapat dimuat" (mis. backend mati saat buka app) → tautan
-   "Pengaturan server" muncul.
-6. (BELUM DIUJI) `adb reverse tcp:3001 tcp:3001` + `http://localhost:3001/api`.
+1. **Lulus** — Login → tautan "Pengaturan server" tampil di layar login.
+2. **Lulus** — Alamat `10.148.54.198:3001`: pratinjau normalisasi tampil, Tes
+   koneksi, Simpan, login sukses; alamat tetap setelah tutup paksa (force close).
+3. **Lulus** — Ubah alamat dari layar "Sesi tidak dapat dimuat", lalu kembali
+   ke login.
+4. **Lulus** — `abc def` / `ftp://x` / `http://8.8.8.8` ditolak;
+   `https://example.com` diterima.
+5. **Lulus** — Cadangan kabel USB: `adb reverse tcp:3001 tcp:3001` dengan alamat
+   `http://localhost:3001/api`.
+6. **Lulus** — "Kembalikan ke bawaan" kembali ke alamat build.
+
+Catatan: string `http://10.1.2.3:3001/api` yang muncul di bundle adalah **teks
+contoh pada pesan error "Alamat tidak valid"**, bukan alamat sungguhan;
+diperiksa dari bundle APK (bukan oleh agent).
 
 ## 13.8 Netral penandatangan + urutan resolver refresh — BELUM DIUJI DI HP
 

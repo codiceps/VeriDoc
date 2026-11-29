@@ -9,7 +9,9 @@ oleh agent. Semua status awal **"Belum diverifikasi di APK final"**. Aturan: has
 | Item | Nilai |
 |---|---|
 | Perangkat | Satu HP fisik (Android) |
-| Build | APK preview 28 Nov 2026, ukuran 126 MB |
+| Build | APK preview 28 Nov 2026, ukuran 126.005.622 byte (126 MB desimal = 120,2 MiB) |
+| SHA-256 APK | 313494bafb5e7067097efb1037284e664db1f9654978756ac24b2a05a37036f5 |
+| Cadangan USB | adb reverse lulus (dilakukan oleh pengguna) |
 | Backend | `http://10.119.36.198:3001/api` (hotspot HP, cleartext) |
 | Akun uji | `mahasiswa@test.com`, `baak@test.com`, akun Kaprodi, akun mahasiswa kedua (untuk skenario 12) |
 | Jenis surat uji | **Surat Aktif Kuliah** untuk skenario 5–11 (bukan SKL; aturan penandatangan SKL akan berubah) |
@@ -151,6 +153,9 @@ Harapan: ketiganya **tidak menghasilkan baris** (grep kosong).
    dihapus/diubah.
 4. **Tidak ada uji dengan HP kedua.** Semua skenario hanya pada satu perangkat
    fisik; skenario multi-perangkat (mis. pindah akun di HP lain) tidak tercakup.
+5. **Hasil pemeriksaan APK (manifest, oleh pengguna/asisten, bukan agent):**
+   izin `SYSTEM_ALERT_WINDOW` tidak dibutuhkan (opsional `blockedPermissions`);
+   `allowBackup=true`; `usesCleartextTraffic=true` hanya pada build preview.
 
 ## Cara mengisi hasil
 

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -19,6 +19,7 @@ import { radius, spacing } from '@/constants/theme';
 import { useMyDocuments } from '@/data/myDocumentsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatDateIndo, relativeTimeIndo, statusMeta } from '@/utils/documentStatus';
+import { deriveHomeListState } from '@/utils/homeListState';
 
 function greetingFor(hour: number): string {
   if (hour < 11) return 'Selamat pagi';
@@ -34,7 +35,7 @@ export default function BerandaScreen() {
   const insets = useSafeAreaInsets();
   const bottomPad = 100 + insets.bottom;
 
-  const { documents, refreshing, refresh, ensureFresh } = useMyDocuments();
+  const { documents, hasLoaded, loading, error, refreshing, refresh, ensureFresh } = useMyDocuments();
 
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -48,11 +49,33 @@ export default function BerandaScreen() {
   }, []);
 
   // Fokus layar: muat hanya bila data belum ada / lebih tua dari TTL (60 detik).
+  // Tambahan 13.10: bila hasil muat dibuang oleh clear() (sesi berakhir) maka
+  // store kembali idle; muat ulang SEKALI (maks 2 percobaan), dan TIDAK pernah
+  // mencoba ulang saat error agar tidak jadi loop.
+  const idleRetriesRef = useRef(0);
   useFocusEffect(
     useCallback(() => {
+      if (hasLoaded) {
+        idleRetriesRef.current = 0;
+        ensureFresh();
+        return;
+      }
+      if (!loading && !error && idleRetriesRef.current < 2) {
+        idleRetriesRef.current += 1;
+        ensureFresh();
+        return;
+      }
       ensureFresh();
-    }, [ensureFresh])
+    }, [ensureFresh, hasLoaded, loading, error])
   );
+
+  const listState = deriveHomeListState({
+    hasLoaded,
+    loading,
+    error,
+    count: documents.length,
+  });
+  const showStatValues = hasLoaded;
 
   // Statistics
   const stats = useMemo(() => {
@@ -122,7 +145,7 @@ export default function BerandaScreen() {
             <View style={[styles.statIconCircle, { backgroundColor: colors.surface }]}>
               <Ionicons name="document-text-outline" size={18} color={colors.info} />
             </View>
-            <Text style={[styles.statNumber, { color: colors.text.primary }]}>{stats.all}</Text>
+            <Text style={[styles.statNumber, { color: colors.text.primary }]}>{showStatValues ? stats.all : '–'}</Text>
             <Text style={[styles.statLabel, { color: colors.text.secondary }]}>Total</Text>
           </Pressable>
 
@@ -137,7 +160,7 @@ export default function BerandaScreen() {
             <View style={[styles.statIconCircle, { backgroundColor: colors.surface }]}>
               <Ionicons name="time-outline" size={18} color={colors.warn} />
             </View>
-            <Text style={[styles.statNumber, { color: colors.text.primary }]}>{stats.wait}</Text>
+            <Text style={[styles.statNumber, { color: colors.text.primary }]}>{showStatValues ? stats.wait : '–'}</Text>
             <Text style={[styles.statLabel, { color: colors.text.secondary }]}>Menunggu</Text>
           </Pressable>
 
@@ -152,7 +175,7 @@ export default function BerandaScreen() {
             <View style={[styles.statIconCircle, { backgroundColor: colors.surface }]}>
               <Ionicons name="checkmark-circle-outline" size={18} color={colors.ok} />
             </View>
-            <Text style={[styles.statNumber, { color: colors.text.primary }]}>{stats.done}</Text>
+            <Text style={[styles.statNumber, { color: colors.text.primary }]}>{showStatValues ? stats.done : '–'}</Text>
             <Text style={[styles.statLabel, { color: colors.text.secondary }]}>Selesai</Text>
           </Pressable>
 
@@ -167,7 +190,7 @@ export default function BerandaScreen() {
             <View style={[styles.statIconCircle, { backgroundColor: colors.surface }]}>
               <Ionicons name="close-circle-outline" size={18} color={colors.err} />
             </View>
-            <Text style={[styles.statNumber, { color: colors.text.primary }]}>{stats.reject}</Text>
+            <Text style={[styles.statNumber, { color: colors.text.primary }]}>{showStatValues ? stats.reject : '–'}</Text>
             <Text style={[styles.statLabel, { color: colors.text.secondary }]}>Ditolak</Text>
           </Pressable>
         </View>
@@ -273,7 +296,46 @@ export default function BerandaScreen() {
           </Pressable>
         </View>
 
-        {recentDocuments.length === 0 ? (
+        {listState === 'loading' ? (
+          <View style={styles.recentList}>
+            {[0, 1].map((i) => (
+              <View
+                key={`ph-${i}`}
+                style={[
+                  styles.recentCard,
+                  styles.placeholderCard,
+                  { backgroundColor: colors.surface, borderColor: colors.line },
+                ]}>
+                <View
+                  style={[styles.placeholderBar, styles.placeholderBarTitle, { backgroundColor: colors.surface3 }]}
+                />
+                <View
+                  style={[styles.placeholderBar, styles.placeholderBarMeta, { backgroundColor: colors.surface2 }]}
+                />
+              </View>
+            ))}
+          </View>
+        ) : listState === 'error' ? (
+          <View
+            style={[
+              styles.emptyRecentCard,
+              { backgroundColor: colors.errSoft, borderColor: colors.err },
+            ]}>
+            <Ionicons name="cloud-offline-outline" size={24} color={colors.err} />
+            <Text style={[styles.emptyTitle, { color: colors.text.primary }]}>Gagal memuat</Text>
+            <Text style={[styles.emptyDesc, { color: colors.text.secondary }]}>{error}</Text>
+            <Pressable
+              onPress={() => void refresh()}
+              testID="beranda-coba-lagi"
+              style={({ pressed }) => [
+                styles.emptyActionBtn,
+                { backgroundColor: colors.primary },
+                pressed && styles.pressed,
+              ]}>
+              <Text style={styles.emptyActionLabel}>Coba lagi</Text>
+            </Pressable>
+          </View>
+        ) : listState === 'empty' ? (
           <View style={[styles.emptyRecentCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
             <View style={[styles.emptyIconCircle, { backgroundColor: colors.surface2 }]}>
               <Ionicons name="document-text-outline" size={26} color={colors.text.subtle} />
@@ -568,6 +630,12 @@ const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
       shadowRadius: 4,
       elevation: 1,
     },
+    // Placeholder statis saat data pertama belum selesai dimuat (13.10).
+    // Tanpa animasi/pustaka baru; hanya blok abu-abu.
+    placeholderCard: { minHeight: 74, justifyContent: 'center', gap: spacing.md },
+    placeholderBar: { height: 12, borderRadius: 6 },
+    placeholderBarTitle: { width: '62%', height: 14 },
+    placeholderBarMeta: { width: '38%' },
     recentTop: {
       flexDirection: 'row',
       alignItems: 'center',

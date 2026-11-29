@@ -73,7 +73,7 @@ export function AppBar({ title = 'VeriDoc' }: Props) {
 const makeStyles = (colors: typeof import('@/constants/theme').colors) =>
   StyleSheet.create({
   bar: {
-    height: 56,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,

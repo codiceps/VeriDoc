@@ -1,8 +1,10 @@
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ErrorView } from '@/components/ErrorView';
 import { LoadingView } from '@/components/LoadingView';
 import { ServerSettingsLink } from '@/components/ServerSettingsLink';
+import { spacing } from '@/constants/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** Pembungkus tipis LoadingView untuk fase bootstrap sesi. */
@@ -18,9 +20,14 @@ type ErrorProps = {
 /** Pembungkus tipis ErrorView untuk bootstrap gagal (mis. offline); token tidak dihapus oleh AuthContext. */
 export function SessionErrorView({ message, onRetry }: ErrorProps) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = makeStyles(colors);
   return (
-    <View style={styles.centered}>
+    <View
+      style={[
+        styles.centered,
+        { paddingBottom: Math.max(insets.bottom, spacing.lg) },
+      ]}>
       <ErrorView message={message} onRetry={onRetry} title="Sesi tidak dapat dimuat" />
       <ServerSettingsLink />
     </View>

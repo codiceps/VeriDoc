@@ -232,19 +232,19 @@ export function buildTimeline(doc: DocumentLike, log: TimelineEntry[]): Timeline
 
   let ttd: TimelineStage;
   if (rej.stage === 'ttd') {
-    ttd = { key: 'ttd', title: 'Ditandatangani pejabat berwenang', note: formatDateTimeIndo(rej.time), state: 'error' };
+    ttd = { key: 'ttd', title: 'Ditandatangani', note: formatDateTimeIndo(rej.time), state: 'error' };
   } else if (rej.stage === 'verifikasi') {
-    ttd = { key: 'ttd', title: 'Ditandatangani pejabat berwenang', note: null, state: 'pending' };
+    ttd = { key: 'ttd', title: 'Ditandatangani', note: null, state: 'pending' };
   } else if (signTime) {
-    ttd = { key: 'ttd', title: 'Ditandatangani pejabat berwenang', note: formatDateTimeIndo(signTime), state: 'done' };
+    ttd = { key: 'ttd', title: 'Ditandatangani', note: formatDateTimeIndo(signTime), state: 'done' };
   } else if (doc.status === 'PENDING_TTD') {
-    ttd = { key: 'ttd', title: 'Ditandatangani pejabat berwenang', note: 'Menunggu tanda tangan digital pejabat berwenang', state: 'current' };
+    ttd = { key: 'ttd', title: 'Ditandatangani', note: 'Menunggu tanda tangan digital', state: 'current' };
   } else if (doc.status === 'SELESAI') {
     // Log tidak lengkap tapi dokumen sudah SELESAI: tandai done dengan waktu
     // updated_at (tanpa log tanda tangan yang bisa dipercaya).
-    ttd = { key: 'ttd', title: 'Ditandatangani pejabat berwenang', note: formatDateTimeIndo(doc.updated_at ?? null), state: 'done' };
+    ttd = { key: 'ttd', title: 'Ditandatangani', note: formatDateTimeIndo(doc.updated_at ?? null), state: 'done' };
   } else {
-    ttd = { key: 'ttd', title: 'Ditandatangani pejabat berwenang', note: null, state: 'pending' };
+    ttd = { key: 'ttd', title: 'Ditandatangani', note: null, state: 'pending' };
   }
 
   let selesai: TimelineStage;

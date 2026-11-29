@@ -539,3 +539,38 @@ f. UTF-8: `grep -rn "â\|Ã" mobile/src` → KOSONG; `file` melaporkan
 5. Layar "Sesi tidak dapat dimuat" (mis. backend mati saat buka app) → tautan
    "Pengaturan server" muncul.
 6. (BELUM DIUJI) `adb reverse tcp:3001 tcp:3001` + `http://localhost:3001/api`.
+
+## 13.8 Netral penandatangan + urutan resolver refresh — BELUM DIUJI DI HP
+
+- **Tujuan:** aplikasi tidak menyebut jabatan penandatangan yang bisa salah
+  (SKL akan ditandatangani pejabat lain, bukan Kaprodi).
+- **Diperiksa:** `api/client.ts` `refreshAccessToken` sudah `await loadApiUrl()`
+  (baris 102) SEBELUM `${getApiBaseUrl()}/auth/refresh` (baris 104) — tidak
+  perlu diperbaiki.
+- **Perubahan teks (tampil ke pengguna):**
+  - `app/(tabs)/index.tsx`: "...lalu Kaprodi menandatangani..." →
+    "...lalu pejabat berwenang menandatangani...".
+  - `app/(tabs)/notifikasi.tsx`: 3 baris bantuan → "menunggu tanda tangan
+    pejabat berwenang", "ditandatangani pejabat berwenang", "ditolak (oleh BAAK
+    atau pejabat berwenang)".
+  - `app/(tabs)/profil.tsx`: FAQ → "BAAK memverifikasi, lalu pejabat berwenang
+    menandatangani.".
+  - `utils/documentStatus.ts`: judul tahap timeline "Ditandatangani Kaprodi" →
+    "Ditandatangani pejabat berwenang" (5 tempat) + catatan "Menunggu tanda
+    tangan digital pejabat berwenang".
+- **Tidak diubah:** status internal `PENDING_TTD`, kunci data, role union
+  `'kaprodi'` (`api/auth.ts`), label peran `ROLE_LABELS.kaprodi` (nama peran,
+  bukan klaim penandatangan), komentar contoh di `utils/securityProof.ts`.
+- **Bukti agent:** harness murni (/tmp, tak di-commit): URL manual tersimpan
+  `10.1.2.3:3001` + panggilan pertama = refresh → `getApiBaseUrl()` =
+  `http://10.1.2.3:3001/api` (LULUS; bukan alamat build). `npx tsc --noEmit`
+  exit 0; `npx expo lint` exit 0 (0 error/0 warning);
+  `npx expo export --platform android` exit 0.
+
+### Skenario uji HP 13.8 (dilakukan pengguna)
+
+1. Buka tinjauan permohonan → timeline menampilkan "Ditandatangani pejabat
+   berwenang" (bukan Kaprodi) di semua status (menunggu/selesai/ditolak).
+2. Bantuan notifikasi & FAQ Profil menyebut "pejabat berwenang".
+3. Simpan alamat manual, tutup app, buka lagi (masih login) → request refresh
+   pertama memakai alamat manual (bukan alamat build) dan sesi tetap jalan.

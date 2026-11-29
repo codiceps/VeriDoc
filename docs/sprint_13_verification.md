@@ -542,6 +542,11 @@ f. UTF-8: `grep -rn "â\|Ã" mobile/src` → KOSONG; `file` melaporkan
 
 ## 13.8 Netral penandatangan + urutan resolver refresh — BELUM DIUJI DI HP
 
+> Revisi (tambahan 13.8): judul langkah timeline dibuat paling netral
+> ("Ditandatangani", catatan "Menunggu tanda tangan digital"). `api/auth.ts`
+> (tipe role `'kaprodi'`) dan `ROLE_LABELS.kaprodi` di `profil.tsx` TIDAK diubah
+> — itu nama peran akun, bukan teks penandatangan surat. Komentar kode dibiarkan.
+
 - **Tujuan:** aplikasi tidak menyebut jabatan penandatangan yang bisa salah
   (SKL akan ditandatangani pejabat lain, bukan Kaprodi).
 - **Diperiksa:** `api/client.ts` `refreshAccessToken` sudah `await loadApiUrl()`
@@ -555,9 +560,12 @@ f. UTF-8: `grep -rn "â\|Ã" mobile/src` → KOSONG; `file` melaporkan
     atau pejabat berwenang)".
   - `app/(tabs)/profil.tsx`: FAQ → "BAAK memverifikasi, lalu pejabat berwenang
     menandatangani.".
-  - `utils/documentStatus.ts`: judul tahap timeline "Ditandatangani Kaprodi" →
-    "Ditandatangani pejabat berwenang" (5 tempat) + catatan "Menunggu tanda
-    tangan digital pejabat berwenang".
+  - `utils/documentStatus.ts`: judul langkah timeline "Ditandatangani Kaprodi" →
+    "Ditandatangani" (5 tempat), catatan "Menunggu tanda tangan digital".
+- **Tes judul timeline:** harness lokal `.expo/headless2/test_doc_status.cjs`
+  (gitignored, tidak di-commit) mencocokkan string
+  `...|Ditandatangani Kaprodi|...` — sudah disesuaikan ke `...|Ditandatangani|...`,
+  hasil ulang: **34 lulus, 0 gagal**.
 - **Tidak diubah:** status internal `PENDING_TTD`, kunci data, role union
   `'kaprodi'` (`api/auth.ts`), label peran `ROLE_LABELS.kaprodi` (nama peran,
   bukan klaim penandatangan), komentar contoh di `utils/securityProof.ts`.
@@ -569,8 +577,8 @@ f. UTF-8: `grep -rn "â\|Ã" mobile/src` → KOSONG; `file` melaporkan
 
 ### Skenario uji HP 13.8 (dilakukan pengguna)
 
-1. Buka tinjauan permohonan → timeline menampilkan "Ditandatangani pejabat
-   berwenang" (bukan Kaprodi) di semua status (menunggu/selesai/ditolak).
+1. Buka tinjauan permohonan → timeline menampilkan "Ditandatangani" (bukan
+   jabatan) di semua status (menunggu/selesai/ditolak).
 2. Bantuan notifikasi & FAQ Profil menyebut "pejabat berwenang".
 3. Simpan alamat manual, tutup app, buka lagi (masih login) → request refresh
    pertama memakai alamat manual (bukan alamat build) dan sesi tetap jalan.

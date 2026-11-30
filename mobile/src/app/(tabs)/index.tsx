@@ -438,9 +438,21 @@ export default function BerandaScreen() {
       </ScrollView>
 
       {/* ═══ MODALS ═══ */}
-      <Modal visible={activeModal !== null} transparent animationType="slide">
+      <Modal
+        visible={activeModal !== null}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => setActiveModal(null)}>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+          <View
+            style={[
+              styles.modalContent,
+              {
+                backgroundColor: colors.surface,
+                paddingBottom: Math.max(insets.bottom, 24) + spacing.xl,
+              },
+            ]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalHeading, { color: colors.text.primary }]}>
                 {activeModal === 'panduan' && 'Panduan Pengajuan'}

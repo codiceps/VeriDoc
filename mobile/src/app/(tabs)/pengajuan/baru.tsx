@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -84,10 +85,29 @@ export default function PengajuanBaruScreen() {
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [fileNotice, setFileNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const mountedRef = useRef(true);
   const submitInFlightRef = useRef(false);
   const pickerBusyRef = useRef(false);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setKeyboardOpen(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardOpen(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const scrollToBottomOnFocus = useCallback(() => {
+    setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }, 150);
+  }, []);
 
   // Pre-select type from navigation param if given (e.g. from Beranda Quick Actions)
   useEffect(() => {
@@ -366,11 +386,18 @@ export default function PengajuanBaruScreen() {
         </View>
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? undefined : 'padding'}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView
+          ref={scrollRef}
           style={styles.scroll}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled">
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: keyboardOpen ? 120 : 32 },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive">
           {/* ── STEP 1: Pilih Jenis Surat ── */}
           {state.phase === PHASE_PICK && (
             <View>
@@ -447,6 +474,7 @@ export default function PengajuanBaruScreen() {
                     field={field}
                     value={state.values[field.name] ?? ''}
                     error={state.fieldErrors[field.name]}
+                    onFocus={scrollToBottomOnFocus}
                     onChangeText={(text) => dispatch({ type: 'SET_VALUE', name: field.name, value: text })}
                   />
                 ))}
@@ -590,7 +618,7 @@ export default function PengajuanBaruScreen() {
         </ScrollView>
 
         {/* ── Wizard Footer Bar ── */}
-        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 20) }]}>
           <View style={styles.footerInfo}>
             <Text style={styles.footerStepText}>
               Langkah <Text style={{ fontWeight: '700', color: colors.text.primary }}>{currentStepNumber}</Text> / 4
@@ -661,11 +689,13 @@ function FieldInput({
   field,
   value,
   error,
+  onFocus,
   onChangeText,
 }: {
   field: FieldDef;
   value: string;
   error?: string;
+  onFocus?: () => void;
   onChangeText: (text: string) => void;
 }) {
   const { colors } = useTheme();
@@ -701,6 +731,7 @@ function FieldInput({
           style={[styles.input, field.multiline && styles.inputMultiline, error ? styles.inputError : null]}
           value={value}
           onChangeText={onChangeText}
+          onFocus={onFocus}
           placeholder={field.placeholder}
           placeholderTextColor={colors.text.muted}
           multiline={field.multiline}

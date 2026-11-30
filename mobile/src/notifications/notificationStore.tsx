@@ -1,3 +1,4 @@
+import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import {
   createContext,
@@ -25,6 +26,7 @@ export type AppNotification = {
 };
 
 type PersistedState = {
+  enabled: boolean;
   readBefore: number;
   readIds: string[];
   clearedBefore: number;
@@ -32,6 +34,7 @@ type PersistedState = {
 };
 
 const EMPTY_PERSISTED: PersistedState = {
+  enabled: true,
   readBefore: 0,
   readIds: [],
   clearedBefore: 0,
@@ -41,6 +44,8 @@ const EMPTY_PERSISTED: PersistedState = {
 const MAX_STORED_IDS = 40;
 
 type NotificationContextValue = {
+  enabled: boolean;
+  setEnabled: (next: boolean) => void;
   notifications: AppNotification[];
   unreadCount: number;
   refreshing: boolean;
@@ -113,6 +118,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           setPersistedEntry({
             userId,
             state: {
+              enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
               readBefore: typeof parsed.readBefore === 'number' ? parsed.readBefore : 0,
               readIds: Array.isArray(parsed.readIds) ? parsed.readIds.slice(-MAX_STORED_IDS) : [],
               clearedBefore: typeof parsed.clearedBefore === 'number' ? parsed.clearedBefore : 0,
@@ -207,9 +213,24 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     return items;
   }, [authStatus, documents, persisted]);
 
+  const enabled = persisted.enabled;
+
+  const setEnabled = useCallback(
+    (nextEnabled: boolean) => {
+      savePersisted({
+        ...persisted,
+        enabled: nextEnabled,
+      });
+      if (nextEnabled) {
+        void Notifications.requestPermissionsAsync().catch(() => {});
+      }
+    },
+    [persisted, savePersisted],
+  );
+
   const unreadCount = useMemo(
-    () => notifications.reduce((acc, item) => acc + (item.read ? 0 : 1), 0),
-    [notifications],
+    () => (enabled ? notifications.reduce((acc, item) => acc + (item.read ? 0 : 1), 0) : 0),
+    [enabled, notifications],
   );
 
   const markAsRead = useCallback(
@@ -254,6 +275,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<NotificationContextValue>(
     () => ({
+      enabled,
+      setEnabled,
       notifications,
       unreadCount,
       refreshing,
@@ -262,7 +285,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       markAllAsRead,
       clearNotifications,
     }),
-    [notifications, unreadCount, refreshing, refresh, markAsRead, markAllAsRead, clearNotifications],
+    [enabled, setEnabled, notifications, unreadCount, refreshing, refresh, markAsRead, markAllAsRead, clearNotifications],
   );
 
   return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;

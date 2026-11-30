@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,6 +18,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { AppBar } from '@/components/AppBar';
 import { useDialog } from '@/components/AppDialog';
 import { radius, spacing } from '@/constants/theme';
+import { useNotificationFeed } from '@/notifications/notificationStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { MOBILE_ROLE_ERROR_MESSAGE, isServerRejection, mapApiError } from '@/utils/apiError';
 
@@ -42,9 +42,10 @@ function initialsOf(name?: string): string {
 export default function ProfilScreen() {
   const { colors, isDark, toggleLightDark } = useTheme();
   const { showDialog } = useDialog();
+  const { enabled: notifEnabled, setEnabled: setNotifEnabled } = useNotificationFeed();
   const styles = makeStyles(colors);
   const insets = useSafeAreaInsets();
-  const bottomPad = 100 + insets.bottom;
+  const bottomPad = 140 + insets.bottom;
   const { user, logout, refreshUser } = useAuth();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -195,18 +196,24 @@ export default function ProfilScreen() {
             </View>
             <View style={[styles.rowDivider, { backgroundColor: colors.line }]} />
 
-            <Pressable
-              onPress={() => router.push('/notifikasi' as never)}
-              style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}>
+            <View style={styles.menuRow}>
               <View style={[styles.menuIconBox, { backgroundColor: colors.surface3 }]}>
                 <Ionicons name="notifications-outline" size={18} color={colors.text.secondary} />
               </View>
               <View style={styles.menuRowBody}>
                 <Text style={[styles.menuRowTitle, { color: colors.text.primary }]}>Notifikasi</Text>
-                <Text style={[styles.menuRowDesc, { color: colors.text.subtle }]}>Status pengajuan & perizinan</Text>
+                <Text style={[styles.menuRowDesc, { color: colors.text.subtle }]}>
+                  {notifEnabled ? 'Notifikasi aktif' : 'Notifikasi nonaktif'}
+                </Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.text.subtle} />
-            </Pressable>
+              <Switch
+                testID="toggle-notifikasi"
+                value={notifEnabled}
+                onValueChange={setNotifEnabled}
+                trackColor={{ false: colors.surface3, true: colors.primary }}
+                thumbColor="#ffffff"
+              />
+            </View>
           </View>
         </View>
 
@@ -269,9 +276,21 @@ export default function ProfilScreen() {
       </ScrollView>
 
       {/* ═══ MODAL SHEETS ═══ */}
-      <Modal visible={activeModal !== null} transparent animationType="slide">
+      <Modal
+        visible={activeModal !== null}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => setActiveModal(null)}>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+          <View
+            style={[
+              styles.modalContent,
+              {
+                backgroundColor: colors.surface,
+                paddingBottom: Math.max(insets.bottom, 24) + spacing.xl,
+              },
+            ]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalHeading, { color: colors.text.primary }]}>
                 {activeModal === 'profile' && 'Profil Lengkap'}

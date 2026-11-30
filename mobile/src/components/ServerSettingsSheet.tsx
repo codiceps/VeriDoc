@@ -120,8 +120,8 @@ export function ServerSettingsSheet({ visible, onClose, onChanged }: Props) {
       <View style={styles.backdrop}>
         <KeyboardAvoidingView
           style={styles.avoider}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 24) + spacing.md }]}>
             <ScrollView keyboardShouldPersistTaps="handled" testID="server-sheet">
               <Text style={styles.title}>Pengaturan server</Text>
 

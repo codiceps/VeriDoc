@@ -71,7 +71,7 @@ const REJECT_REASONS = [
 
 export default function DashboardKaprodi() {
   const { user, logout } = useAuth();
-  const { notifications, unreadCount, markAsRead, markAllAsRead, lastUpdate } = useNotifications();
+  const { notifications, unreadCount, markAsRead, markAllAsRead, clearNotifications, lastUpdate } = useNotifications();
 
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -638,12 +638,6 @@ export default function DashboardKaprodi() {
       {/* ============ SIDEBAR ============ */}
       <aside className={`kaprodi-sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="brand">
-          <div className="brand-mark">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-          </div>
           <div>
             <div className="brand-name">VeriDoc</div>
             <div className="brand-sub">Panel Kaprodi</div>
@@ -865,30 +859,32 @@ export default function DashboardKaprodi() {
             )}
           </button>
 
-          {/* Interactive Notification Bell Popover */}
+          {/* Interactive Notification Bell Popover (gaya Dashboard Mahasiswa) */}
           <div className="kaprodi-notif-wrap" ref={notifRef}>
             <button
               className="icon-btn"
-              aria-label="Notifikasi"
+              aria-label={`Notifikasi (${unreadCount} belum dibaca)`}
               onClick={() => setNotifOpen(!notifOpen)}
-              title="Notifikasi Antrean"
+              title="Notifikasi"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
-              {unreadCount > 0 && <span className="dot" />}
+              {unreadCount > 0 ? (
+                <span className="kaprodi-notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+              ) : null}
             </button>
 
             {notifOpen && (
               <div className="kaprodi-notif-popover">
                 <div className="kaprodi-notif-head">
                   <div className="kaprodi-notif-title">
-                    Notifikasi Sistem
-                    {unreadCount > 0 && <span className="kaprodi-notif-pill">{unreadCount} Baru</span>}
+                    <span>Notifikasi</span>
+                    {unreadCount > 0 && <span className="kaprodi-notif-pill">{unreadCount} baru</span>}
                   </div>
-                  {notifications.length > 0 && (
-                    <button className="kaprodi-notif-action" onClick={markAllAsRead}>
+                  {unreadCount > 0 && (
+                    <button type="button" className="kaprodi-notif-action" onClick={markAllAsRead}>
                       Tandai dibaca
                     </button>
                   )}
@@ -897,7 +893,16 @@ export default function DashboardKaprodi() {
                 <div className="kaprodi-notif-list">
                   {notifications.length === 0 ? (
                     <div className="kaprodi-notif-empty">
-                      <p>Belum ada notifikasi terkini.</p>
+                      <div className="kaprodi-notif-empty-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                        </svg>
+                      </div>
+                      <div className="kaprodi-notif-empty-title">Belum ada notifikasi</div>
+                      <div className="kaprodi-notif-empty-desc">
+                        Pemberitahuan perubahan status permohonan surat akan muncul secara live di sini.
+                      </div>
                     </div>
                   ) : (
                     notifications.map((n) => {
@@ -928,14 +933,17 @@ export default function DashboardKaprodi() {
                                 <line x1="6" y1="6" x2="18" y2="18" />
                               </svg>
                             ) : (
-                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 16, height: 16 }}>
-                                <path d="M12 20h9" />
-                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <circle cx="12" cy="12" r="9" />
+                                <polyline points="12 7 12 12 15 14" />
                               </svg>
                             )}
                           </div>
                           <div className="kaprodi-notif-body">
-                            <div className="kaprodi-notif-item-title">{n.title}</div>
+                            <div className="kaprodi-notif-item-title">
+                              <span>{n.title}</span>
+                              {!n.read && <span className="unread-dot" />}
+                            </div>
                             <div className="kaprodi-notif-item-msg">{n.message}</div>
                             <div className="kaprodi-notif-time">{relTime(n.timestamp)}</div>
                           </div>
@@ -944,24 +952,35 @@ export default function DashboardKaprodi() {
                     })
                   )}
                 </div>
+
+                <div className="kaprodi-notif-footer">
+                  <button
+                    type="button"
+                    className="kaprodi-notif-all"
+                    onClick={() => {
+                      setFilter('all');
+                      setNotifOpen(false);
+                    }}
+                  >
+                    Semua Permohonan
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </button>
+                  {notifications.length > 0 && (
+                    <button
+                      type="button"
+                      className="kaprodi-notif-clear"
+                      onClick={() => clearNotifications && clearNotifications()}
+                    >
+                      Bersihkan
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>
 
-          {/* Kaprodi User avatar chip */}
-          <div
-            className="avatar"
-            style={{
-              background: 'linear-gradient(135deg,#7C3AED,#22D3EE)',
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              fontSize: '.75rem',
-            }}
-            title={user?.name}
-          >
-            {initials(user?.name || 'Kaprodi')}
-          </div>
         </header>
 
         {/* Content Body */}
@@ -1393,7 +1412,7 @@ export default function DashboardKaprodi() {
 
                     <div className="kaprodi-letter-body">
                       <p>
-                        Ketua Program Studi Teknik Informatika Fakultas Ilmu Komputer & Teknologi Informasi Universitas VeriDoc Indonesia menerangkan bahwa mahasiswa tersebut di bawah ini:
+                        Ketua Program Studi {selectedApp.data_fields?.program_studi || selectedApp.data_fields?.prodi || 'Rekayasa Perangkat Lunak'} Universitas VeriDoc Indonesia menerangkan bahwa mahasiswa tersebut di bawah ini:
                       </p>
 
                       <table className="kaprodi-letter-table">
@@ -1439,7 +1458,7 @@ export default function DashboardKaprodi() {
 
                       <p>
                         {selectedApp.jenis_surat === 'surat_aktif_kuliah'
-                          ? 'Adalah benar tercatat sebagai mahasiswa aktif pada Program Studi Teknik Informatika pada tahun akademik berjalan, dan tidak sedang dikenakan sanksi akademis.'
+                          ? `Adalah benar mahasiswa yang bersangkutan tercatat aktif mengikuti kegiatan perkuliahan pada Program Studi ${selectedApp.data_fields?.program_studi || selectedApp.data_fields?.prodi || 'Rekayasa Perangkat Lunak'} pada semester berjalan, dan tidak sedang dikenakan sanksi akademis.`
                           : 'Adalah benar telah dinyatakan lulus yudisium dan telah menyelesaikan seluruh beban studi akademik sesuai ketentuan kurikulum yang berlaku.'}
                       </p>
 
@@ -1616,7 +1635,7 @@ export default function DashboardKaprodi() {
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
                       </span>
-                      <span>Kekuatan hukum mengikat sesuai UU ITE No. 11/2008 Pasal 11</span>
+                      <span>Tanda tangan digital RSA-2048 diverifikasi publik melalui QR Code</span>
                     </div>
                   </div>
 
@@ -1755,7 +1774,7 @@ export default function DashboardKaprodi() {
                       <path d="M3 3v5h5" />
                       <path d="M3.05 13A9 9 0 1 0 6 5.3L3 8" />
                     </svg>
-                    {showRejectInput ? 'Konfirmasi Kembalikan' : 'Kembalikan untuk Revisi'}
+                    {showRejectInput ? 'Konfirmasi Tolak' : 'Tolak Permohonan'}
                   </button>
                   <button
                     className="btn btn-success"

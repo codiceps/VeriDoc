@@ -74,6 +74,7 @@ export default function DashboardBAAK() {
     unreadCount,
     markAsRead,
     markAllAsRead,
+    clearNotifications,
     lastUpdate,
   } = useNotifications();
 
@@ -529,12 +530,6 @@ export default function DashboardBAAK() {
       {/* ============ SIDEBAR ============ */}
       <aside className={`baak-sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="brand">
-          <div className="brand-mark">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-          </div>
           <div>
             <div className="brand-name">VeriDoc</div>
             <div className="brand-sub">Panel BAAK</div>
@@ -742,11 +737,11 @@ export default function DashboardBAAK() {
             )}
           </button>
 
-          {/* Notification dropdown */}
+          {/* Notification dropdown (gaya Dashboard Mahasiswa) */}
           <div className="baak-notif-wrap" ref={notifDropdownRef}>
             <button
               className="icon-btn"
-              aria-label="Notifikasi"
+              aria-label={`Notifikasi (${unreadCount} belum dibaca)`}
               onClick={() => setNotifOpen((prev) => !prev)}
               title="Notifikasi"
             >
@@ -755,9 +750,7 @@ export default function DashboardBAAK() {
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
               {unreadCount > 0 ? (
-                <span className="dot" style={{ background: 'var(--danger-color)' }} />
-              ) : counts.pending > 0 ? (
-                <span className="dot" style={{ background: 'var(--warning-color)' }} />
+                <span className="baak-notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
               ) : null}
             </button>
 
@@ -765,7 +758,7 @@ export default function DashboardBAAK() {
               <div className="baak-notif-dropdown">
                 <div className="baak-notif-head">
                   <div className="baak-notif-title">
-                    Notifikasi BAAK
+                    <span>Notifikasi</span>
                     {unreadCount > 0 && <span className="baak-notif-pill">{unreadCount} baru</span>}
                   </div>
                   {unreadCount > 0 && (
@@ -782,15 +775,22 @@ export default function DashboardBAAK() {
                 <div className="baak-notif-list">
                   {notifications.length === 0 ? (
                     <div className="baak-notif-empty">
-                      Belum ada notifikasi terkini. Antrean aktif: {counts.pending} permohonan.
+                      <div className="baak-notif-empty-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                        </svg>
+                      </div>
+                      <div className="baak-notif-empty-title">Belum ada notifikasi</div>
+                      <div className="baak-notif-empty-desc">
+                        Pemberitahuan perubahan status permohonan surat akan muncul secara live di sini.
+                      </div>
                     </div>
                   ) : (
                     notifications.map((item) => {
-                      const isPending = item.status === 'PENDING_VERIFIKASI';
-                      const isApproved = item.status === 'PENDING_TTD';
                       const isDone = item.status === 'SELESAI';
                       const isReject = item.status === 'DITOLAK';
-                      const cls = isPending ? 'pending' : isApproved ? 'forwarded' : isDone ? 'completed' : isReject ? 'rejected' : 'pending';
+                      const cls = isDone ? 'completed' : isReject ? 'rejected' : 'pending';
 
                       return (
                         <button
@@ -798,7 +798,7 @@ export default function DashboardBAAK() {
                           type="button"
                           className={`baak-notif-item ${!item.read ? 'unread' : ''}`}
                           onClick={() => {
-                            if (markAsRead) {
+                            if (!item.read && markAsRead) {
                               markAsRead(item.id);
                             }
                             if (item.documentId) {
@@ -808,10 +808,27 @@ export default function DashboardBAAK() {
                           }}
                         >
                           <div className={`baak-notif-icon ${cls}`}>
-                            {isDone ? '✓' : isReject ? '✕' : isApproved ? '↗' : '!'}
+                            {isDone ? (
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <polyline points="20 6 9 17 4 12" />
+                              </svg>
+                            ) : isReject ? (
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                              </svg>
+                            ) : (
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <circle cx="12" cy="12" r="9" />
+                                <polyline points="12 7 12 12 15 14" />
+                              </svg>
+                            )}
                           </div>
                           <div className="baak-notif-body">
-                            <div className="baak-notif-item-title">{item.title}</div>
+                            <div className="baak-notif-item-title">
+                              <span>{item.title}</span>
+                              {!item.read && <span className="unread-dot" />}
+                            </div>
                             <div className="baak-notif-item-msg">{item.message}</div>
                             <div className="baak-notif-time">{relTime(item.timestamp)}</div>
                           </div>
@@ -820,22 +837,33 @@ export default function DashboardBAAK() {
                     })
                   )}
                 </div>
+
+                <div className="baak-notif-footer">
+                  <button
+                    type="button"
+                    className="baak-notif-all"
+                    onClick={() => {
+                      setFilter('all');
+                      setNotifOpen(false);
+                    }}
+                  >
+                    Semua Permohonan
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </button>
+                  {notifications.length > 0 && (
+                    <button
+                      type="button"
+                      className="baak-notif-clear"
+                      onClick={() => clearNotifications && clearNotifications()}
+                    >
+                      Bersihkan
+                    </button>
+                  )}
+                </div>
               </div>
             )}
-          </div>
-
-          <div
-            className="avatar"
-            style={{
-              background: avatarColor(user?.name || 'BAAK'),
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              fontSize: '.75rem',
-            }}
-            title={user?.name}
-          >
-            {initials(user?.name || 'BAAK')}
           </div>
         </header>
 
